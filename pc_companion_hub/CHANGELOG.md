@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.38.9
+- Wartung: Alle Python-Pakete und das Basisimage (Alpine 3.24) haben jetzt feste Versionen, statt bei jedem Build die neuesten zu nehmen. Tests laufen bei jeder Änderung automatisch auf GitHub. An der Oberfläche ändert sich nichts.
+
 ## 0.38.8
 - Bildbetrachter: Doppeltippen/Pinch auf den schwarzen Rand zoomte das Bild aus dem Rahmen heraus (Leisten verdeckt, Bild am oberen Rand). Verschieben ist jetzt auf die tatsächliche Bildgröße begrenzt, ein kleiner Zoom lässt das Bild mittig.
 

@@ -1,9 +1,11 @@
-ARG BUILD_FROM=ghcr.io/home-assistant/base:latest
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 FROM ${BUILD_FROM}
 
+# Feste Versionen: requirements.txt; Basisimage je Architektur: build.yaml
+COPY requirements.txt /tmp/requirements.txt
 RUN apk add --no-cache python3 py3-pip tailscale \
-    && pip install --no-cache-dir --break-system-packages \
-        "fastapi>=0.110" "uvicorn[standard]>=0.29" "websockets>=12" "httpx>=0.27" "segno>=1.6" "tzdata"
+    && pip install --no-cache-dir --break-system-packages -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 
 COPY app /app/app
 COPY run.sh /run.sh
