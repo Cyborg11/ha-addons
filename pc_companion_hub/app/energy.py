@@ -89,7 +89,7 @@ class EnergyMeter:
             st[kind] = {**cur, "t0": t, "wh": 0.0}
 
     def _close(self, pc: str, kind: str, ev: dict, t: float) -> None:
-        if ev["wh"] < MIN_EVENT_WH:
+        if ev["wh"] < MIN_EVENT_WH or self.db is None:
             return
         try:
             self.db.execute("INSERT INTO energy_event VALUES (?,?,?,?,?,?,?)", [pc, kind, str(ev["name"])[:100], ev.get("tool"), int(ev["t0"]), int(t), ev["wh"]])
@@ -103,6 +103,8 @@ class EnergyMeter:
 
     def _flush_locked(self, t: float) -> None:
         self._last_flush = t
+        if self.db is None:                      # Datenbank nicht nutzbar (siehe __init__): nichts zu schreiben, Beenden darf nicht scheitern
+            return
         try:
             for (pc, day), wh in self._pending_day.items():
                 self.db.execute("INSERT INTO energy_day (pc, day, wh, cpu) VALUES (?,?,?,?) ON CONFLICT(pc, day) DO UPDATE SET wh = wh + excluded.wh, "
