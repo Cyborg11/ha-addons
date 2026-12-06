@@ -33,6 +33,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 | Fernbedienung light | `remote_input.enabled: true` am Agenten **und** `confirm_pin` im Add-on, siehe „Fernbedienung“ |
 | Zwischenablage vom PC holen | `clipboard.allow_read: true` |
 | Job-Abbruch | die Tools (SIG, MediaAI) über `ai-core` mit `aicore.pcc` |
+| Agent-Status (Steuerung › Steuern › PC-Companion) | keine (Agent mit Feature `agent_status`); nur Vollzugriff, Abfrage jede Minute, solange der Bereich offen ist |
 
 Nur-Ansicht-Geräte sehen davon nur die Galerie, die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
 

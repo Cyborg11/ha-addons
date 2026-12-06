@@ -1,0 +1,76 @@
+"use strict";
+// Agent-Status (PC-Companion Phase 11.4): Version, alter Stand, Laufzeit, Takt, LHM, MQTT, Auto-Update, letzte Meldungen.
+// Steht unter Steuerung › Steuern im Bereich „PC-Companion“, nur mit Vollzugriff und Agent-Feature agent_status. Abfrage alle 60 s.
+(function () {
+  const $ = id => document.getElementById(id);
+  const box = $("agentinfo");
+  if (!box) return;
+  let timer = 0, busy = false;
+  const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const dur = s => s < 90 ? s + " Sek." : s < 5400 ? Math.round(s / 60) + " Min." : s < 172800 ? Math.round(s / 3600) + " Std." : Math.round(s / 86400) + " Tage";
+  const when = t => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const REASON = { upload: "Upload läuft", remote: "Fernbedienung offen", job: "KI-Job läuft" };
+
+  function row(label, value, cls) {
+    const r = mk("div", null, "airow" + (cls ? " " + cls : ""));
+    r.append(mk("span", label, "muted"), mk("span", value));
+    return r;
+  }
+
+  function render(d) {
+    box.textContent = "";
+    if (d.stale) {
+      const w = mk("div", "Der Agent läuft noch mit einem älteren Stand (" + ((d.version || {}).commit || "?") + "), im Ordner liegt " + (d.head || "?") +
+        ". „Agent neu starten“ übernimmt ihn; das Auto-Update macht das sonst beim nächsten Lauf.", "aiwarn");
+      box.append(w);
+    }
+    const v = d.version ? d.version.commit + " vom " + new Date(d.version.date).toLocaleDateString("de-DE") : "unbekannt";
+    box.append(row("Version", v + " · Python " + d.python));
+    box.append(row("Läuft seit", dur(d.uptime_s) + " (" + when(d.started) + ")"));
+    const loop = d.loop || {};
+    box.append(row("Takt", loop.period_s != null ? loop.period_s.toFixed(2) + " s je Messung" + (loop.slow ? " · " + loop.slow + "× zu langsam" : "") : "–",
+      loop.period_s != null && d.interval_s && loop.period_s > d.interval_s * 1.5 ? "bad" : ""));
+    const l = d.lhm || {};
+    box.append(row("LibreHardwareMonitor", !l.enabled ? "aus" : l.ok ? "verbunden" : l.ok === false ? "nicht erreichbar" + (l.since ? " seit " + when(l.since) : "") : "…",
+      l.enabled && l.ok === false ? "bad" : ""));
+    box.append(row("GPU (NVML)", d.nvml && d.nvml.ok ? (d.nvml.gpu || "ok") + (d.nvml.reinits ? " · " + d.nvml.reinits + "× neu verbunden" : "") : "keine Werte", d.nvml && d.nvml.ok ? "" : "bad"));
+    box.append(row("MQTT", !d.mqtt ? "aus" : d.mqtt.connected ? "verbunden" : "getrennt", d.mqtt && !d.mqtt.connected ? "bad" : ""));
+    const u = d.update || {};
+    box.append(row("Auto-Update", u.last || "noch kein Eintrag", u.failed_commit ? "bad" : ""));
+    if (u.failed_commit) box.append(row("", "Commit " + u.failed_commit + " startete nicht und wird übersprungen.", "bad"));
+    if (d.busy) box.append(row("Beschäftigt", (d.busy_reasons || []).map(r => REASON[r] || r).join(", ") + " – Neustarts durch das Auto-Update warten"));
+    const errs = d.errors || [];
+    if (errs.length) {
+      const det = mk("details", null, "aierrs");
+      det.append(mk("summary", "Letzte Meldungen (" + errs.length + ")"));
+      for (const e of errs.slice(0, 10)) det.append(mk("div", when(e.t) + " · " + e.level + " · " + e.msg, e.level === "WARNING" ? "muted" : "bad"));
+      box.append(det);
+    }
+  }
+
+  async function load() {
+    if (busy || role !== "full" || !features.includes("agent_status")) return;
+    busy = true;
+    try {
+      const r = await fetch(pcq("api/agent"), { headers: authHeaders() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || ("Fehler " + r.status));
+      render(d);
+    } catch (e) { box.textContent = ""; box.append(mk("div", "Agent-Status nicht abrufbar: " + e.message, "muted")); }
+    busy = false;
+  }
+
+  const ctrl = document.querySelector('[data-view="ctrl"]');
+  const sub = document.querySelector('.subview[data-sub="control"]');
+  function sync() {
+    clearInterval(timer); timer = 0;
+    const show = role === "full" && features.includes("agent_status");
+    box.hidden = !show;
+    if (show && !ctrl.hidden && !sub.hidden) { load(); timer = setInterval(() => { if (!document.hidden) load(); }, 60000); }
+  }
+  const mo = new MutationObserver(sync);
+  mo.observe(ctrl, { attributes: true, attributeFilter: ["hidden"] });
+  mo.observe(sub, { attributes: true, attributeFilter: ["hidden"] });
+  window.addEventListener("pcc:pc", () => { box.textContent = ""; sync(); });
+  window.addEventListener("pcc:features", sync);
+})();

@@ -409,3 +409,9 @@ body.readonly #scenebox{display:none!important}
 .ccp.completed{color:var(--dim);text-decoration:line-through}.ccp.in_progress{color:var(--ok);font-weight:600}
 .ccsub.run{padding:4px 0}.cctool2{font-size:12px}
 @keyframes ccpulse{70%{box-shadow:0 0 0 7px rgba(52,232,164,0)}100%{box-shadow:0 0 0 0 rgba(52,232,164,0)}}
+/* Agent-Status (Phase 11.4) */
+.agentinfo{margin-top:12px;display:flex;flex-direction:column;gap:4px;font-size:.9em}
+.airow{display:flex;gap:10px;justify-content:space-between}.airow>span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.airow.bad>span:last-child,.aierrs .bad{color:var(--crit)}
+.aiwarn{border:1px solid var(--warn);border-radius:10px;padding:8px 10px;margin-bottom:4px}
+.aierrs summary{cursor:pointer;margin-top:4px}.aierrs div{margin-top:4px;overflow-wrap:anywhere}

@@ -506,6 +506,11 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     async def claude_overview(request: Request, hub: Hub = Depends(get_hub)):
         return await relay(request, hub, "GET", "/api/claude")
 
+    @app.get("/api/agent", dependencies=[Depends(require_write)])
+    async def agent_status(request: Request, hub: Hub = Depends(get_hub)):
+        """Agent-Status (Version, alter Stand, Takt, LHM, MQTT, Auto-Update, letzte Meldungen); nur Vollzugriff."""
+        return await relay(request, hub, "GET", "/api/agent")
+
     @app.get("/api/gallery", dependencies=[Depends(require_ui_token)])
     async def gallery_list(request: Request, hub: Hub = Depends(get_hub)):
         return await relay(request, hub, "GET", "/api/gallery", params=take(request, GALLERY_PARAMS))
