@@ -161,6 +161,7 @@ def test_unusable_database_disables_the_meter_quietly(tmp_path):
     m.feed("pc", snap())
     m.feed("pc", snap())
     assert m.summary("pc")["today"]["kwh"] == 0
+    m.flush()                                                                                            # Beenden des Hubs: darf nicht scheitern
 
 
 def test_summary_limits(rig):
