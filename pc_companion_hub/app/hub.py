@@ -24,6 +24,11 @@ UPDATE_POLL_S = 10            # Abstand der Nachfragen, ob das Update eines Spie
 UPDATE_START_S = 180          # so lange darf Steam brauchen, bis das Update überhaupt als „läuft“ erscheint
 UPDATE_MAX_S = 6 * 3600       # längste Wartezeit auf ein Update, danach wird nicht mehr gestartet
 RESULT_SHOW_S = 120           # so lange meldet der Hub das Ergebnis eines Spielstarts an die Oberfläche
+# Eine Verbindung je PC mit Keep-Alive (Phase 11.9): eine Galerie-Seite mit 40 Vorschaubildern braucht dann wenige statt 40 TCP-Verbindungen
+AGENT_LIMITS = httpx.Limits(max_connections=12, max_keepalive_connections=6, keepalive_expiry=30.0)
+# Kopfzeilen, die beim Durchreichen von Dateien vom Agenten zum Browser gehen (Name, Länge, Teilbereiche, Schutz-Header)
+STREAM_HEADERS = ("content-type", "content-length", "content-disposition", "content-range", "accept-ranges", "last-modified",
+                  "etag", "content-security-policy", "x-content-type-options")
 
 
 def wake_params(opts: dict) -> tuple[str, int, int]:
@@ -80,6 +85,8 @@ class Hub:
         self.on_snapshot = None               # Rückruf(pc_id, snapshot), z. B. für den Langzeitverlauf
         self.on_status = None                 # Rückruf(hub) nach jeder Statusprüfung
         self._upstream: asyncio.Task | None = None
+        self.transport: httpx.AsyncBaseTransport | None = None   # Tests: httpx.MockTransport
+        self._http: httpx.AsyncClient | None = None
 
     # --- Zustand -----------------------------------------------------------
     def message(self) -> dict:
@@ -296,7 +303,7 @@ class Hub:
     async def poll_once(self, client: httpx.AsyncClient) -> None:
         online = False
         try:
-            r = await client.get(f"{self.http_base}/health")
+            r = await client.get(f"{self.http_base}/health", timeout=2.0)
             data = r.json()
             online = r.status_code == 200
             self.api_version = data.get("api_version")
@@ -330,23 +337,27 @@ class Hub:
                 self._upstream.cancel()
         await self.broadcast()
 
+    def http(self) -> httpx.AsyncClient:
+        """Gemeinsamer Client je PC (Keep-Alive); entsteht beim ersten Aufruf im laufenden Event-Loop, endet mit aclose()."""
+        if self._http is None or self._http.is_closed:
+            self._http = httpx.AsyncClient(timeout=15.0, limits=AGENT_LIMITS, transport=self.transport)
+        return self._http
+
+    async def aclose(self) -> None:
+        if self._http is not None and not self._http.is_closed:
+            await self._http.aclose()
+
     async def run(self) -> None:
         if not self.opts.get("agent_host"):
             return
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            while True:
-                await self.poll_once(client)
-                await asyncio.sleep(POLL_INTERVAL_S)
+        while True:
+            await self.poll_once(self.http())
+            await asyncio.sleep(POLL_INTERVAL_S)
 
     async def agent_action(self, name: str, body: dict | None) -> tuple[int, dict]:
         """Leitet eine Aktion an den Agenten weiter (Agent-Token bleibt im Hub)."""
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                r = await client.post(
-                    f"{self.http_base}/api/action/{name}",
-                    json=body or {},
-                    headers={"Authorization": f"Bearer {self.opts.get('agent_token', '')}"},
-                )
+            r = await self.http().post(f"{self.http_base}/api/action/{name}", json=body or {}, headers=self._agent_headers(), timeout=10.0)
             try:
                 data = r.json()
             except Exception:
@@ -360,8 +371,7 @@ class Hub:
 
     async def agent_upload_targets(self) -> tuple[int, dict]:
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                r = await client.get(f"{self.http_base}/api/upload/targets", headers=self._agent_headers())
+            r = await self.http().get(f"{self.http_base}/api/upload/targets", headers=self._agent_headers(), timeout=5.0)
             return r.status_code, r.json()
         except Exception as e:
             return 502, {"detail": f"Agent nicht erreichbar: {e.__class__.__name__}"}
@@ -376,8 +386,7 @@ class Hub:
             params["target"] = target
         try:
             timeout = httpx.Timeout(connect=5.0, read=900.0, write=900.0, pool=5.0)
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                r = await client.post(f"{self.http_base}/api/upload", params=params, headers=headers, content=stream)
+            r = await self.http().post(f"{self.http_base}/api/upload", params=params, headers=headers, content=stream, timeout=timeout)
             try:
                 return r.status_code, r.json()
             except Exception:
@@ -387,8 +396,7 @@ class Hub:
 
     async def agent_job_preview(self, job_id: str) -> tuple[int, bytes, str]:
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                r = await client.get(f"{self.http_base}/api/job/{job_id}/preview", headers=self._agent_headers())
+            r = await self.http().get(f"{self.http_base}/api/job/{job_id}/preview", headers=self._agent_headers(), timeout=10.0)
             return r.status_code, r.content, r.headers.get("content-type", "application/octet-stream")
         except Exception:
             return 502, b"", "text/plain"
@@ -397,9 +405,8 @@ class Hub:
                           extra_headers: dict | None = None) -> tuple[int, bytes, str, dict]:
         """Wie agent_request, liefert zusätzlich die Antwort-Header (ETag) und kann Header wie If-None-Match mitschicken."""
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                r = await client.request(method, f"{self.http_base}{path}", params=params, json=body,
-                                         headers={**self._agent_headers(), **(extra_headers or {})})
+            r = await self.http().request(method, f"{self.http_base}{path}", params=params, json=body,
+                                          headers={**self._agent_headers(), **(extra_headers or {})}, timeout=timeout)
             return r.status_code, r.content, r.headers.get("content-type", "application/octet-stream"), dict(r.headers)
         except Exception as e:
             return 502, json.dumps({"detail": f"Agent nicht erreichbar: {e.__class__.__name__}"}).encode(), "application/json", {}
@@ -409,6 +416,34 @@ class Hub:
         """Reicht einen Aufruf an den Agenten durch (der Agent-Token bleibt im Hub). Gibt (Status, Inhalt, Content-Type) zurück."""
         code, content, ctype, _ = await self.agent_fetch(method, path, params, body, timeout)
         return code, content, ctype
+
+    async def agent_stream(self, path: str, params: dict | None = None, extra_headers: dict | None = None,
+                           timeout: float = 60.0) -> tuple[int, dict, object, object]:
+        """Datei vom Agenten durchreichen, ohne sie im Speicher des Pi zu sammeln (Phase 11.9).
+        Gibt (Status, Kopfzeilen, Byte-Iterator, schließen) zurück; ``schließen`` muss nach dem Senden aufgerufen werden."""
+        client = self.http()
+        req = client.build_request("GET", f"{self.http_base}{path}", params=params, headers={**self._agent_headers(), **(extra_headers or {})},
+                                   timeout=httpx.Timeout(timeout, connect=5.0))
+        try:
+            r = await client.send(req, stream=True)
+        except Exception as e:                                             # noqa: BLE001
+            body = json.dumps({"detail": f"Agent nicht erreichbar: {e.__class__.__name__}"}).encode()
+
+            async def one():
+                yield body
+
+            async def nothing():
+                return None
+            return 502, {"content-type": "application/json"}, one(), nothing
+        headers = {k: v for k, v in r.headers.items() if k.lower() in STREAM_HEADERS}
+
+        async def body():
+            if r.is_stream_consumed:                       # schon gelesen (z. B. Testtransport mit festem Inhalt)
+                yield r.content
+                return
+            async for chunk in r.aiter_raw():              # roh: Länge und Kodierung bleiben wie vom Agenten gemeldet
+                yield chunk
+        return r.status_code, headers, body(), r.aclose
 
     def stop(self) -> None:
         if self._upstream:
