@@ -13,7 +13,8 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
@@ -214,6 +215,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         energy.flush()
         for h in hubs.values():
             h.stop()
+            await h.aclose()
 
     app = FastAPI(title="PC-Companion Hub", lifespan=lifespan)
 
@@ -453,6 +455,23 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             headers["ETag"] = rh["etag"]
         return Response(content=content if code != 304 else b"", status_code=code, media_type=ctype, headers=headers)
 
+    async def relay_file(request: Request, hub: Hub, path: str, *, params: dict | None = None, what: str | None = None,
+                         detail: str | None = None, timeout: float = 60.0) -> Response:
+        """Wie relay, aber für Dateien: streamt vom Agenten zum Browser (kein Puffern im Speicher des Pi) und reicht Dateiname,
+        Länge, Range (Vor- und Zurückspulen in Videos) und die Schutz-Header des Agenten durch."""
+        if hub.status != "online":
+            raise HTTPException(status_code=409, detail="PC ist nicht online")
+        fwd = {k: v for k, v in (("Range", request.headers.get("range")), ("If-None-Match", request.headers.get("if-none-match")),
+                                 ("If-Modified-Since", request.headers.get("if-modified-since"))) if v}
+        code, headers, chunks, close = await hub.agent_stream(path, params, fwd, timeout)
+        if what:
+            record(request, what, pc=hub.name or hub.pc_id, detail=detail, ok=code < 300)
+        headers = {**headers, "Cache-Control": "no-store"}
+        if code == 304:
+            await close()
+            return Response(status_code=304, headers={k: v for k, v in headers.items() if k.lower() in ("etag", "cache-control")})
+        return StreamingResponse(chunks, status_code=code, headers=headers, background=BackgroundTask(close))
+
     def take(request: Request, allowed: tuple[str, ...]) -> dict:
         return {k: v for k, v in request.query_params.items() if k in allowed}
 
@@ -527,12 +546,12 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     @app.get("/api/browse/file", dependencies=[Depends(require_write)])
     async def browse_file(request: Request, hub: Hub = Depends(get_hub)):
         params = take(request, ("folder", "path", "download"))
-        return await relay(request, hub, "GET", "/api/browse/file", params=params, what="Datei geladen",
-                           detail=f"{params.get('folder', '')}/{params.get('path', '')}"[:200], timeout=120.0)
+        return await relay_file(request, hub, "/api/browse/file", params=params, what="Datei geladen",
+                                detail=f"{params.get('folder', '')}/{params.get('path', '')}"[:200], timeout=120.0)
 
     @app.get("/api/gallery/file", dependencies=[Depends(require_ui_token)])
     async def gallery_file(request: Request, hub: Hub = Depends(get_hub)):
-        return await relay(request, hub, "GET", "/api/gallery/file", params=take(request, GALLERY_PARAMS), timeout=60.0)
+        return await relay_file(request, hub, "/api/gallery/file", params=take(request, GALLERY_PARAMS), timeout=60.0)
 
     # ---- Steam (Phase 9): Lesen mit Ansichtsrecht, alles Verändernde nur mit Schreibrecht und im Protokoll ----
     async def steam_label(hub: Hub, appid: int) -> str:
@@ -684,7 +703,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     async def screenshot(request: Request, hub: Hub = Depends(get_hub)):
         # Live-Bild während einer offenen Fernbedienungs-Sitzung: nicht jedes Bild einzeln protokollieren (das Öffnen der Sitzung steht schon im Protokoll)
         live = request.query_params.get("live") == "1" and remote_until.get(hub.pc_id, 0) > time.time()
-        return await relay(request, hub, "GET", "/api/screenshot", params=take(request, ("width",)), what=None if live else "Screenshot", timeout=25.0)
+        return await relay_file(request, hub, "/api/screenshot", params=take(request, ("width",)), what=None if live else "Screenshot", timeout=25.0)
 
     @app.get("/api/clipboard", dependencies=[Depends(require_write)])
     async def clipboard_get(request: Request, hub: Hub = Depends(get_hub)):

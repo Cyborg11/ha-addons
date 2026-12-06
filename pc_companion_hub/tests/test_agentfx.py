@@ -41,6 +41,18 @@ def client(tmp_path):
 
             hub.agent_fetch = fetch
 
+            async def stream(path, params=None, extra_headers=None, timeout=60.0, fake=fake):
+                code, content, ctype = await fake("GET", path, params, None, timeout)
+
+                async def body():
+                    yield content
+
+                async def close():
+                    return None
+                return code, {"content-type": ctype}, body(), close
+
+            hub.agent_stream = stream
+
             async def fake_action(name, body, pid=pid):
                 calls.append({"pc": pid, "action": name, "body": body})
                 return 200, {"ok": True}

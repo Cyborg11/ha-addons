@@ -121,10 +121,15 @@ def test_view_only_devices_and_anonymous_are_refused(client):
 
 
 def test_live_screenshots_are_not_logged_one_by_one_but_plain_ones_are(client):
-    async def fetch(method, path, params=None, body=None, timeout=15.0, extra_headers=None):
-        return 200, b"JPEG", "image/jpeg", {}
+    async def stream(path, params=None, extra_headers=None, timeout=60.0):
+        async def body():
+            yield b"JPEG"
+
+        async def close():
+            return None
+        return 200, {"content-type": "image/jpeg"}, body(), close
     for h in client.app.state.hubs.values():
-        h.agent_fetch = fetch
+        h.agent_stream = stream
     assert client.get("/api/screenshot?live=1", headers=MASTER).status_code == 200
     assert audit_text(client).count("Screenshot") == 1                                   # ohne Sitzung zählt „live“ nicht
     client.post("/api/remote/session", headers={**MASTER, **PIN}, json={})

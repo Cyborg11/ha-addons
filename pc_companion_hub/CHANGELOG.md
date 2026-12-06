@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.40.0
+- Schneller und sparsamer über Tailscale: Der Hub hält je PC eine Verbindung zum Agenten offen (Keep-Alive), statt für jeden Aufruf eine neue aufzubauen. Eine Galerie-Seite mit 40 Vorschaubildern braucht damit wenige statt 40 Verbindungen.
+- Dateien aus Dateibrowser und Galerie sowie Screenshots fließen direkt vom PC zum Handy, statt erst ganz im Speicher des Pi zu landen. Videos lassen sich vor- und zurückspulen (Range). Dateiname und Schutz-Header des Agenten kommen jetzt mit an: Downloads heißen wieder wie die Datei.
+
 ## 0.39.0
 - Steuerung › Steuern › PC-Companion: **Agent-Status** mit Version, Laufzeit, Messtakt, LibreHardwareMonitor, GPU, MQTT, letztem Auto-Update und den letzten Warnungen. Läuft der Agent noch mit einem älteren Stand als im Ordner (z. B. nach `git pull` von Hand), steht ein Hinweis dabei; „Agent neu starten“ übernimmt ihn. Ist der Agent beschäftigt (Upload, Fernbedienung, KI-Job), steht das ebenfalls dort, das Auto-Update wartet dann mit dem Neustart. Nur mit Vollzugriff, braucht die neue Agent-Version (Feature `agent_status`).
 

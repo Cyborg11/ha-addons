@@ -26,7 +26,18 @@ def client(tmp_path):
                     return 200, b"hallo", "application/octet-stream", {}
                 return 200, json.dumps({"folder": "Doku", "path": "", "items": [], "total": 0, "truncated": False, "folders": ["Doku"]}).encode(), "application/json", {}
 
-            h.agent_fetch = fetch
+            async def stream(path, params=None, extra_headers=None, timeout=60.0):
+                calls.append(("GET", path, params))
+
+                async def body():
+                    yield b"hal"
+                    yield b"lo"
+
+                async def close():
+                    calls.append(("closed", path, None))
+                return 200, {"content-type": "application/octet-stream", "content-disposition": 'attachment; filename="a.png"'}, body(), close
+
+            h.agent_fetch, h.agent_stream = fetch, stream
         c.calls = calls
         yield c
 
@@ -41,7 +52,9 @@ def test_listing_and_download_relay_only_known_parameters_and_log_the_download(c
     assert client.calls[-1] == ("GET", "/api/browse", {"folder": "Doku", "path": "Bilder"})
     r = client.get("/api/browse/file?folder=Doku&path=Bilder/a.png&download=true&x=y", headers=MASTER)
     assert r.status_code == 200 and r.content == b"hallo"
-    assert client.calls[-1][2] == {"folder": "Doku", "path": "Bilder/a.png", "download": "true"}
+    assert r.headers["content-disposition"] == 'attachment; filename="a.png"' and r.headers["cache-control"] == "no-store"
+    assert client.calls[-2][2] == {"folder": "Doku", "path": "Bilder/a.png", "download": "true"}
+    assert client.calls[-1] == ("closed", "/api/browse/file", None)          # Verbindung zum Agenten wird nach dem Senden geschlossen
     raw = json.dumps(client.get("/api/audit", headers=MASTER).json(), ensure_ascii=False)
     assert "Datei geladen" in raw and "Doku/Bilder/a.png" in raw
 
