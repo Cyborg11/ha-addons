@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.0
+- Steuerung › Steuern › PC-Companion: **Agent-Status** mit Version, Laufzeit, Messtakt, LibreHardwareMonitor, GPU, MQTT, letztem Auto-Update und den letzten Warnungen. Läuft der Agent noch mit einem älteren Stand als im Ordner (z. B. nach `git pull` von Hand), steht ein Hinweis dabei; „Agent neu starten“ übernimmt ihn. Ist der Agent beschäftigt (Upload, Fernbedienung, KI-Job), steht das ebenfalls dort, das Auto-Update wartet dann mit dem Neustart. Nur mit Vollzugriff, braucht die neue Agent-Version (Feature `agent_status`).
+
 ## 0.38.9
 - Wartung: Alle Python-Pakete und das Basisimage (Alpine 3.24) haben jetzt feste Versionen, statt bei jedem Build die neuesten zu nehmen. Tests laufen bei jeder Änderung automatisch auf GitHub. An der Oberfläche ändert sich nichts.
 
