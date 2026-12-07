@@ -428,7 +428,7 @@
     try { await call("DELETE", "api/steam/games/" + m.pending_launch.appid + "/launch"); } catch (e) { /* der Hub meldet den Stand ohnehin gleich */ }
   }
   function paintOfflineGames(m) {
-    const list = m.status === "offline" && m.wol_configured && !m.pending_launch ? recent() : [];
+    const list = m.status === "offline" && m.offline_reason !== "agent_down" && m.wol_configured && !m.pending_launch ? recent() : [];
     const key = current + "|" + list.map(g => g.appid).join(",");
     $("offgames").hidden = !list.length;
     if (key === offKey) return;

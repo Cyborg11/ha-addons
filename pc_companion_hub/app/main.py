@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
 from . import energy as energy_mod, scenes as scenes_mod, schedules as schedules_mod
+from .tsdiag import HostMemory, Tailnet
 from .wol import send_magic_packet
 
 try:                                     # QR-Code der Kopplung; ohne segno bleibt der Link zum Abtippen
@@ -136,6 +137,9 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         price_ct = 0.0
     for pid_, h_ in hubs.items():                 # „zuletzt online“ auch nach einem Neustart des Hubs kennen
         h_.last_seen = history.last_t(pid_)
+    tailnet, host_memory = Tailnet(), HostMemory(data_dir / "agent_hosts.json")    # Offline-Diagnose (Phase 11.9)
+    for h_ in hubs.values():
+        h_.tailnet, h_.host_memory = tailnet, host_memory
     ha = notify_mod.HaNotifier(opts.get("notify_service", ""), os.environ.get("SUPERVISOR_TOKEN"),
                                os.environ.get("HA_API_URL", "http://supervisor/core/api"))
     notifier = notify_mod.Notifier(opts, ha.send if ha.configured else _no_send)
@@ -216,6 +220,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         for h in hubs.values():
             h.stop()
             await h.aclose()
+        await tailnet.aclose()
 
     app = FastAPI(title="PC-Companion Hub", lifespan=lifespan)
 

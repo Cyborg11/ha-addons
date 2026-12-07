@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.0
+- Neuer Zustand **Agent aus**: Antwortet der Agent nicht, der PC aber schon, zeigt der Hub das gelb an, statt „PC ist aus“. Statt des Aufwecken-Knopfs steht dort, was zu tun ist (am PC anmelden, Aufgabe „PC-Companion Agent“ prüfen). Dafür fragt der Hub den PC über seinen eigenen Tailscale-Knoten per Tailscale-Ping, den der Tailscale-Dienst am PC unabhängig von Agent und Windows-Firewall beantwortet. Nur mit `tailscale_authkey` (eigener Knoten); sonst bleibt alles wie bisher.
+- Wake-on-LAN robuster: Das Magic Packet geht dreimal im Abstand von 1 s raus, jeweils an Port 9 und 7.
+
 ## 0.40.0
 - Schneller und sparsamer über Tailscale: Der Hub hält je PC eine Verbindung zum Agenten offen (Keep-Alive), statt für jeden Aufruf eine neue aufzubauen. Eine Galerie-Seite mit 40 Vorschaubildern braucht damit wenige statt 40 Verbindungen.
 - Dateien aus Dateibrowser und Galerie sowie Screenshots fließen direkt vom PC zum Handy, statt erst ganz im Speicher des Pi zu landen. Videos lassen sich vor- und zurückspulen (Range). Dateiname und Schutz-Header des Agenten kommen jetzt mit an: Downloads heißen wieder wie die Datei.

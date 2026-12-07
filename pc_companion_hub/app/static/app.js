@@ -304,6 +304,10 @@ const pcName = id => {
   return (p && p.name) || (s && (s.name || s.host)) || "PC";
 };
 const STATUS_TEXT = { online: "online", offline: "offline", waking: "startet" };
+// Offline-Diagnose (Hub 0.41): PC antwortet über Tailscale, nur der Agent nicht. Gelb wie „startet“, Aufwecken hilft hier nicht.
+const agentDown = m => !!m && m.status === "offline" && m.offline_reason === "agent_down";
+const stateText = m => agentDown(m) ? "Agent aus" : (STATUS_TEXT[m.status] || m.status);
+const stateClass = m => agentDown(m) ? "waking" : m.status;
 
 // Nur-Ansicht-Geräte: Steuerung, Dateien und Aufwecken verschwinden (der Hub lehnt sie ohnehin ab)
 function applyRole(r) {
@@ -396,9 +400,9 @@ function renderOverview() {
     const c = ovCards[p.id], m = states[p.id];
     c.name.textContent = p.name || pcName(p.id);
     const st = m ? m.status : "offline";
-    c.dot.className = "dot st-" + st;
-    c.state.textContent = m ? (STATUS_TEXT[st] || st) + (st === "waking" && m.waking_left != null ? " (" + m.waking_left + " s)" : "") : "…";
-    c.wake.hidden = !(m && st === "offline" && m.wol_configured);
+    c.dot.className = "dot st-" + (m ? stateClass(m) : st);
+    c.state.textContent = m ? stateText(m) + (st === "waking" && m.waking_left != null ? " (" + m.waking_left + " s)" : "") : "…";
+    c.wake.hidden = !(m && st === "offline" && m.wol_configured && !agentDown(m));
     const s = m && m.snapshot;
     c.stats.textContent = "";
     if (st === "online" && s) {
@@ -434,8 +438,8 @@ function applyState(m) {
   window.dispatchEvent(new CustomEvent("pcc:status", { detail: m.status }));
   window.dispatchEvent(new CustomEvent("pcc:state", { detail: m }));
   const badge = $("badge");
-  badge.textContent = STATUS_TEXT[m.status] || m.status;
-  badge.className = "badge " + m.status;
+  badge.textContent = stateText(m);
+  badge.className = "badge " + stateClass(m);
   $("warn").hidden = m.api_ok;
   setFeatures(m.features);
   renderTools(m.tools || []);
@@ -458,8 +462,15 @@ function applyState(m) {
     show("offline");
     $("host").textContent = m.name || m.host || "PC-Companion";
     $("sub").textContent = "";
+    const down = agentDown(m);
+    $("offtitle").textContent = down ? "Agent antwortet nicht" : "PC ist aus";
+    $("wake").hidden = down;
     $("wake").disabled = !m.wol_configured;
-    $("wakemsg").textContent = m.wol_configured ? "" : "MAC-Adresse im Add-on nicht konfiguriert.";
+    $("wakemsg").textContent = down ? "Der PC ist an und über Tailscale erreichbar, nur der Agent läuft nicht."
+      : (m.wol_configured ? "" : "MAC-Adresse im Add-on nicht konfiguriert.");
+    $("offhint").textContent = down
+      ? "Nach einem Neustart startet der Agent erst mit der Anmeldung: am PC anmelden. Sonst in der Aufgabenplanung „PC-Companion Agent“ prüfen oder agent\\restart_agent.ps1 ausführen."
+      : "Läuft der PC, aber der Agent nicht (Absturz, Neustart ohne Anmeldung), hilft Aufwecken nicht – dann am PC anmelden oder den Agenten starten.";
     paintOffline(m);
     for (const k in hist) hist[k].length = 0;
   }
