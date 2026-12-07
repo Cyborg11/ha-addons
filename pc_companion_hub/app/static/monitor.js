@@ -19,7 +19,16 @@
       if (hc.supported === false) box.append(mk("div", "Der Agent kann (noch) keine Gesundheitsprüfung – bitte aktualisieren.", "muted"));
       else if (hc.checked == null) box.append(mk("div", "Erste Prüfung läuft …", "muted"));
       else if (!hc.issues.length) box.append(mk("div", "Alles in Ordnung.", "muted"));
-      for (const i of hc.issues || []) box.append(mk("div", (i.level === "bad" ? "⛔ " : "⚠️ ") + i.text, i.level === "bad" ? "bad" : ""));
+      for (const i of hc.issues || []) {
+        const line = mk("div", (i.level === "bad" ? "⛔ " : "⚠️ ") + i.text, i.level === "bad" ? "bad" : "");
+        if (/^disk-(full|low):/.test(i.id || "") && typeof features !== "undefined" && features.includes("steam")) {      // volles Laufwerk: direkt zum Aufräumen
+          const b = mk("button", "Aufräumen", "linkbtn");
+          b.type = "button";
+          b.onclick = () => { showTab("steam"); if (window.pccOpenCleanup) window.pccOpenCleanup(); };
+          line.append(" ", b);
+        }
+        box.append(line);
+      }
       const sm = $("mon_disks");
       sm.textContent = "";
       for (const d of hc.disks || []) sm.append(row(d.mount + " (" + Math.round(d.total_gb) + " GB)", Math.round(d.free_gb) + " GB frei"));

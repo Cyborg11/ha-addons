@@ -28,6 +28,7 @@
   async function execute(st) {
     const [name, arg] = [cmd.split(":")[0], cmd.includes(":") ? cmd.slice(cmd.indexOf(":") + 1) : ""];
     if (name === "tab") { if (TABS.includes(arg)) showTab(arg); return; }
+    if (name === "cleanup") { showTab("steam"); if (window.pccOpenCleanup) window.pccOpenCleanup(); return; }      // „Laufwerk wird voll“
     if (role !== "full") { toast("Dieses Gerät darf nur ansehen.", false); return; }
     if (name === "wake") {
       if (st.status === "online") { toast("Der PC ist schon online.", true); return; }
@@ -38,6 +39,22 @@
     } else if (name === "cancel-job" && ID.test(arg)) {
       if (st.status !== "online") { toast("Der PC ist nicht online.", false); return; }
       if (confirm("Den laufenden KI-Job abbrechen?")) await post("api/job/" + encodeURIComponent(arg) + "/cancel", "Abbruch angefordert");
+    } else if (name === "launch" && /^[1-9][0-9]{0,9}$/.test(arg)) {                // „Download fertig“ → Spiel starten
+      if (st.status !== "online") { toast("Der PC ist nicht online.", false); return; }
+      let raw = "";
+      try { const r = await fetch(pcq("api/steam/games/" + arg), { headers: authHeaders() }); if (r.ok) raw = String((await r.json()).name || ""); } catch (e) { /* Name ist nur Komfort */ }
+      const game = raw ? "„" + raw + "“" : "Spiel " + arg;
+      if (!confirm(game + " jetzt starten?")) return;
+      if (window.pccGuard && !await window.pccGuard("game", Number(arg), raw || "Spiel " + arg, "starten")) return;      // GPU-Konflikt-Wächter wie im Tab
+      try {
+        let r = await fetch(pcq("api/steam/games/" + arg + "/launch"), { method: "POST", headers: authHeaders() });
+        let d = await r.json().catch(() => ({}));
+        if (r.status === 409 && confirm((d.detail || "Konflikt") + "\n\n" + game + " trotzdem starten?")) {
+          r = await fetch(pcq("api/steam/games/" + arg + "/launch"), { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ force: true }) });
+          d = await r.json().catch(() => ({}));
+        }
+        toast(r.ok ? game + " wird gestartet ✓" : "Fehlgeschlagen: " + (d.detail || r.status), r.ok);
+      } catch (e) { toast("Hub nicht erreichbar", false); }
     } else if (name === "scene" && ID.test(arg)) {
       if (confirm("Szene ausführen?")) await post("api/scenes/" + encodeURIComponent(arg) + "/run", "Szene gestartet");
     } else toast("Unbekannte Aktion.", false);

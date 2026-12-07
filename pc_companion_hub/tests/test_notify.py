@@ -297,3 +297,115 @@ def test_unconfigured_notify_service_accepts_actions(tmp_path):
     import asyncio
     from app import main as hub_main
     assert asyncio.run(hub_main._no_send("t", "m", "tag", [{"action": "URI"}]))[0] is False
+
+
+# ---- Steam: „Download fertig“ (Phase 11.11)
+def steam(appid=None, name="Hades", progress=0.5):
+    return {"gpu": {"temp_c": 50}, "steam": {"running": None, "downloading": {"appid": appid, "name": name, "progress": progress} if appid else None}}
+
+
+def run_steam(opts, steps, info):
+    """Wie run_actions(), mit Ersatz für den Agenten (game_info) und ohne Wartezeit nach dem Download."""
+    sent, asked = [], []
+
+    async def fake_send(title, message, tag=None, actions=None):
+        sent.append((title, message, tag, actions))
+        return True, "ok"
+
+    async def fake_info(pc, appid):
+        asked.append((pc, appid))
+        return info(appid) if callable(info) else info
+
+    async def go():
+        n = notify.Notifier(opts, fake_send)
+        n.game_info = fake_info
+        await steps(n)
+        for _ in range(5):
+            await asyncio.sleep(0)
+
+    asyncio.run(go())
+    return sent, asked
+
+
+@pytest.fixture()
+def no_settle(monkeypatch):
+    monkeypatch.setattr(notify, "DL_SETTLE_S", 0)
+
+
+def test_steam_download_finished_is_reported_with_launch_button(clock, no_settle):
+    async def steps(n):
+        n.on_snapshot("pc", "Gaming-PC", steam(1145360))
+        clock.t += 120
+        n.on_snapshot("pc", "Gaming-PC", steam(1145360, progress=0.99))
+        clock.t += 10
+        n.on_snapshot("pc", "Gaming-PC", steam(None))
+        n.on_snapshot("pc", "Gaming-PC", steam(None))                 # nur einmal prüfen
+
+    sent, asked = run_steam({"public_url": BASE}, steps, {"state": "installed", "name": "Hades", "launchable": True})
+    assert asked == [("pc", 1145360)]
+    assert len(sent) == 1 and sent[0][0] == "Download fertig" and sent[0][1] == "Gaming-PC: Hades ist fertig geladen."
+    assert sent[0][2] == "pcc-pc-steam-1145360"
+    assert sent[0][3] == [{"action": "URI", "title": "Spiel starten", "uri": BASE + "/#do=launch:1145360&pc=pc"},
+                          {"action": "URI", "title": "Spiele", "uri": BASE + "/#do=tab:steam&pc=pc"}]
+
+
+def test_steam_short_download_paused_or_switched_off_is_silent(clock, no_settle):
+    async def short(n):                                                # unter einer Minute: keine Meldung, keine Nachfrage
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 30; n.on_snapshot("pc", "A", steam(None))
+
+    assert run_steam({}, short, {"state": "installed"}) == ([], [])
+
+    async def paused(n):                                               # verschwindet, ist aber nicht installiert (pausiert)
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300; n.on_snapshot("pc", "A", steam(None))
+
+    sent, asked = run_steam({}, paused, {"state": "paused"})
+    assert asked == [("pc", 10)] and sent == []
+
+    async def off(n):
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300; n.on_snapshot("pc", "A", steam(None))
+
+    assert run_steam({"notify_steam": False}, off, {"state": "installed"}) == ([], [])
+
+
+def test_steam_queue_switch_reports_the_first_game_and_agent_errors_are_silent(clock, no_settle):
+    async def steps(n):
+        n.on_snapshot("pc", "A", steam(10, "Eins")); clock.t += 300
+        n.on_snapshot("pc", "A", steam(20, "Zwei"))                    # Steam lädt als Nächstes ein anderes Spiel
+        n.on_snapshot("pc", "A", {"gpu": {}})                          # Snapshot ohne Steam-Feld ändert nichts
+
+    sent, asked = run_steam({}, steps, lambda appid: {"state": "installed", "name": "Eins"} if appid == 10 else None)
+    assert asked == [("pc", 10)] and [s[1] for s in sent] == ["A: Eins ist fertig geladen."]
+    assert sent[0][3] is None                                          # ohne public_url keine Knöpfe
+
+    async def boom_steps(n):
+        async def boom(pc, appid):
+            raise RuntimeError("Agent weg")
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300
+        n.game_info = boom
+        n.on_snapshot("pc", "A", steam(None))
+
+    assert run_steam({}, boom_steps, None)[0] == []
+
+
+def test_steam_paused_then_finished_later_is_still_reported_but_not_twice(clock, no_settle):
+    state = {"v": "paused"}
+
+    async def steps(n):
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300; n.on_snapshot("pc", "A", steam(None))
+        await asyncio.sleep(0); await asyncio.sleep(0)
+        state["v"] = "installed"
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300; n.on_snapshot("pc", "A", steam(None))
+        await asyncio.sleep(0); await asyncio.sleep(0)
+        n.on_snapshot("pc", "A", steam(10)); clock.t += 300; n.on_snapshot("pc", "A", steam(None))     # innerhalb einer Stunde: still
+
+    sent, asked = run_steam({}, steps, lambda appid: {"state": state["v"], "name": "X"})
+    assert len(asked) == 2 and len(sent) == 1
+
+
+def test_disk_health_issue_gets_cleanup_button(clock):
+    async def steps(n):
+        n.on_health("pc", "A", [])
+        n.on_health("pc", "A", [{"id": "disk-low:D:", "level": "warn", "text": "Laufwerk D: wird voll"}])
+
+    sent = run_actions({"public_url": BASE}, steps)
+    assert [a["title"] for a in sent[0][3]] == ["Aufräumen", "Dashboard"] and sent[0][3][0]["uri"] == BASE + "/#do=cleanup&pc=pc"

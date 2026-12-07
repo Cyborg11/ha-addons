@@ -96,6 +96,7 @@
       saveRecent();
       if (!view.hidden) paintGrid();
       if (!$("st_sheet").hidden) paintSheet();
+      if ($("st_clean").open) paintClean();
     } catch (e) { $("st_msg").textContent = e.message; }
     loading = false;
   }
@@ -290,6 +291,37 @@
   $("st_dl_open").onclick = async () => {
     try { await call("POST", "api/steam/open/downloads"); $("st_dl_list").prepend(Object.assign(document.createElement("div"), { className: "muted", textContent: "Die Downloads-Seite ist am PC geöffnet." })); }
     catch (e) { $("st_dl_list").prepend(Object.assign(document.createElement("div"), { className: "muted", textContent: e.message })); }
+  };
+
+  /* ---- Aufräumen (Phase 11.11): große, lange nicht gespielte Spiele ---- */
+  const OLD_S = 90 * 86400;
+  const clean = $("st_clean");
+  function paintClean() {
+    const list = $("st_clean_list"), now = Date.now() / 1000;
+    list.textContent = "";
+    const items = games.filter(g => !g.non_steam && g.size_gb).sort(cmp.size);
+    let free = 0, n = 0;
+    for (const g of items) {
+      const old = !!g.last_played && now - g.last_played > OLD_S;         // „noch nie gespielt“ kann auch frisch installiert sein: nicht markieren
+      if (old) { free += g.size_gb; n++; }
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "cleanitem" + (old ? " old" : "");
+      const sub = document.createElement("small");
+      sub.className = "muted";
+      sub.textContent = g.last_played ? "zuletzt gespielt " + ago(now - g.last_played) : "noch nie gespielt";
+      b.append(row(g.name, fmtGb(g.size_gb)), sub);
+      b.onclick = () => openSheet(g.appid);
+      list.append(b);
+    }
+    if (n) { const t = document.createElement("div"); t.className = "cleantotal"; t.textContent = n + (n === 1 ? " Spiel" : " Spiele") + " seit über 90 Tagen nicht gespielt – zusammen " + fmtGb(free) + "."; list.prepend(t); }
+    if (!items.length) list.append(Object.assign(document.createElement("div"), { className: "muted", textContent: games.length ? "Keine Steam-Spiele mit bekannter Größe." : "Noch keine Spiele geladen." }));
+    $("st_clean_sum").textContent = n ? fmtGb(free) + " frei machbar" : "";
+  }
+  clean.addEventListener("toggle", () => { if (clean.open) paintClean(); });
+  window.pccOpenCleanup = () => {                                         // aus „Laufwerk wird voll“ (Gesundheit, Meldung)
+    clean.open = true; paintClean();
+    if (!games.length || loadedPc !== current) load(true);
+    setTimeout(() => clean.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
   /* ---- Bilder ändern (SteamGridDB) ---- */
