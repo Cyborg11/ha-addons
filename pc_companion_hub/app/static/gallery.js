@@ -3,7 +3,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const PAGE = 24;
-  let folder = "", game = "", sort = (store.get("pcc_gsort") === "asc" ? "asc" : "desc"), games = [], folders = [], items = [], total = 0, loading = false, loadedPc = "", loadedAt = 0;
+  let folder = "", game = "", sort = (store.get("pcc_gsort") === "asc" ? "asc" : "desc"), games = [], folders = [], items = [], total = 0, loading = false, loadedPc = "", loadedAt = 0, profTimer = 0;
   const thumbs = new Map();                 // Bildname -> Blob-URL (damit Bilder nicht doppelt geladen werden)
   let viewerUrl = null;
 
@@ -263,6 +263,12 @@
       sel.value = folder;
       $("gal_more").hidden = items.length >= total;
       $("gal_count").textContent = total ? items.length + " von " + total + " Bildern" : "Keine Bilder gefunden.";
+      clearTimeout(profTimer);
+      if (d.loading) {                                        // Agent lädt die Profil-Bilder des Spiels im Hintergrund (Phase 11.11)
+        $("gal_count").textContent = (total ? items.length + " von " + total + " Bildern · " : "") + "lädt von Steam …";
+        const want = game;
+        profTimer = setTimeout(() => { if (!document.hidden && !view.hidden && folder === "steam-profile" && game === want) load(true); }, 3000);
+      }
       const ar = d.archive;                                   // Steam-Archiv: Fortschritt des Hintergrund-Downloads
       if (ar) $("gal_msg").textContent = ar.error && !ar.complete ? "Archiv: " + ar.downloaded + " von " + ar.total + " geladen – " + ar.error
         : ar.complete ? "Archiv vollständig: " + ar.downloaded + " Screenshots" : "Archiv lädt im Hintergrund: " + ar.downloaded + " von " + ar.total;

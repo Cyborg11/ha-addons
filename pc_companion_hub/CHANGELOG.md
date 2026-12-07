@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.0
+- Meldung **Download fertig**: Hat Steam ein Spiel oder Update fertig geladen, kommt eine Meldung mit dem Knopf „Spiel starten“ (Deep-Link `#do=launch:<appid>`, mit Rückfrage und GPU-Wächter). Gemeldet wird nur, wenn der Download mindestens eine Minute lief und das Spiel danach installiert ist, nicht bei Pause. Neue Option `notify_steam` (Standard an).
+- Tab „Spiele“, neuer Bereich **Aufräumen**: Steam-Spiele nach Größe, „seit über 90 Tagen nicht gespielt“ markiert, mit der Summe des frei werdenden Platzes. Antippen öffnet das Spiel mit „Deinstallieren“. „Laufwerk wird voll“ führt mit dem Knopf **Aufräumen** (Gesundheitskarte und Meldung) direkt dorthin.
+- Galerie › Steam-Profil: Beim Spielfilter lädt der Agent die Bilder jetzt im Hintergrund. Die Galerie zeigt „lädt von Steam …“ und fragt nach, statt bis zu einer Minute zu warten (braucht den neuen Agenten).
+
 ## 0.41.0
 - Neuer Zustand **Agent aus**: Antwortet der Agent nicht, der PC aber schon, zeigt der Hub das gelb an, statt „PC ist aus“. Statt des Aufwecken-Knopfs steht dort, was zu tun ist (am PC anmelden, Aufgabe „PC-Companion Agent“ prüfen). Dafür fragt der Hub den PC über seinen eigenen Tailscale-Knoten per Tailscale-Ping, den der Tailscale-Dienst am PC unabhängig von Agent und Windows-Firewall beantwortet. Nur mit `tailscale_authkey` (eigener Knoten); sonst bleibt alles wie bisher.
 - Wake-on-LAN robuster: Das Magic Packet geht dreimal im Abstand von 1 s raus, jeweils an Port 9 und 7.

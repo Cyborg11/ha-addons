@@ -1,5 +1,5 @@
 name: "PC-Companion Hub"
-version: "0.41.0"
+version: "0.42.0"
 slug: pc_companion_hub
 description: "Dashboard und Wake-on-LAN für den PC-Companion-Agenten (Gaming-PC)"
 url: "https://github.com/Cyborg11/PCCompanion"
@@ -39,6 +39,7 @@ options:
   notify_pc_state: true
   notify_temp_c: 85
   notify_hang_min: 20
+  notify_steam: true
   public_url: ""
   tailscale_authkey: ""
   tailscale_hostname: "pc-companion"
@@ -73,6 +74,7 @@ schema:
   notify_pc_state: bool?
   notify_temp_c: int(0,120)?
   notify_hang_min: int(0,600)?
+  notify_steam: bool?
   public_url: str?
   tailscale_authkey: password?
   tailscale_hostname: str?

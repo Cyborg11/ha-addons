@@ -147,6 +147,19 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     def pc_label(h: Hub) -> str:
         return h.name or h.agent_host or h.pc_id
 
+    async def steam_game_info(pc_id: str, appid: int) -> dict | None:
+        """Für die Meldung „Download fertig“: Zustand des Spiels beim Agenten (nur lesen)."""
+        h = hubs.get(pc_id)
+        if not h or h.status != "online":
+            return None
+        code, content, _ = await h.agent_request("GET", f"/api/steam/games/{int(appid)}")
+        try:
+            return json.loads(content) if code == 200 else None
+        except ValueError:
+            return None
+
+    notifier.game_info = steam_game_info
+
     def on_snapshot(pc_id: str, snap: dict) -> None:
         history.feed(pc_id, snap)
         energy.feed(pc_id, snap)

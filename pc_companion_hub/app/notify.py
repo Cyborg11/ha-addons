@@ -19,6 +19,9 @@ HANG_GPU_PCT = 5            # darunter gilt die GPU als untätig
 HEALTH_REPEAT_S = 86400     # dieselbe Auffälligkeit wird frühestens nach einem Tag erneut gemeldet
 HEALTH_QUIET = {"uptime"}    # nur anzeigen, nicht melden
 HOT_HYSTERESIS = 3         # unter Grenze minus 3 °C gilt als abgekühlt
+DL_MIN_S = 60               # ein Steam-Download muss so lange beobachtet sein, sonst keine Meldung (kurze Updates, Flattern)
+DL_SETTLE_S = 20            # nach dem Ende so lange warten, bis Steam den Zustand in die Manifest-Datei geschrieben hat
+DL_REPEAT_S = 3600          # dasselbe Spiel höchstens einmal pro Stunde melden
 SERVICE_RE = re.compile(r"([a-z_]+)\.([a-z0-9_]+)")
 
 
@@ -117,12 +120,16 @@ class Notifier:
             self.hang_min = max(0, min(int(opts.get("notify_hang_min", 20)), 600))
         except (TypeError, ValueError):
             self.hang_min = 20
+        self.steam = opts.get("notify_steam", True) is not False
         self.send = send                      # async (title, message, tag)
+        self.game_info = None                 # async (pc, appid) -> Spiel vom Agenten (state, name, launchable) oder None; setzt main.py
         self.recs: dict[str, dict] = {}
+        self._tasks: set = set()
 
     def _rec(self, pc: str) -> dict:
         return self.recs.setdefault(pc, {"cur": None, "since": 0.0, "announced": None, "jobs": {}, "hot_since": None,
-                                          "last_hot": 0.0, "expect_off": 0.0, "hang": {}, "health": {}})
+                                          "last_hot": 0.0, "expect_off": 0.0, "hang": {}, "health": {},
+                                          "dl": {"appid": None, "since": 0.0, "name": "", "notified": {}}})
 
     def link(self, pc: str, cmd: str) -> str:
         """Deep-Link in die PWA: ``<public_url>/#do=<Befehl>&pc=<PC>``; die PWA fragt vor dem Ausführen einmal nach."""
@@ -139,6 +146,50 @@ class Notifier:
             asyncio.get_running_loop().create_task(self.send(*args))
         except RuntimeError:
             pass                              # kein Event-Loop (z. B. in Tests ohne Loop)
+
+    def _spawn(self, coro) -> None:
+        try:
+            task = asyncio.get_running_loop().create_task(coro)
+        except RuntimeError:
+            coro.close()                      # kein Event-Loop (z. B. in Tests ohne Loop)
+            return
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _steam_check(self, pc: str, name: str, r: dict, snap: dict, t: float) -> None:
+        """Merkt sich, was Steam gerade lädt. Verschwindet ein Download, der mindestens DL_MIN_S lief, fragt _steam_done beim Agenten nach."""
+        st = snap.get("steam")
+        if not isinstance(st, dict):
+            return                            # ohne Steam-Feld nichts ändern (älterer Agent, Steam nicht gefunden)
+        dl = st.get("downloading") if isinstance(st.get("downloading"), dict) else None
+        cur = dl.get("appid") if dl and isinstance(dl.get("appid"), int) and 0 < dl["appid"] < 2 ** 32 else None
+        d = r["dl"]
+        if cur == d["appid"]:
+            if dl and dl.get("name"):
+                d["name"] = str(dl["name"])[:120]
+            return
+        prev, since, game = d["appid"], d["since"], d["name"]
+        d["appid"], d["since"], d["name"] = cur, t, str(dl.get("name") or "")[:120] if cur else ""
+        if prev is None or t - since < DL_MIN_S or t - d["notified"].get(prev, -DL_REPEAT_S) < DL_REPEAT_S:
+            return
+        d["notified"][prev] = t               # schon jetzt sperren: kein zweiter Prüfauftrag, solange dieser wartet
+        self._spawn(self._steam_done(pc, name, prev, game))
+
+    async def _steam_done(self, pc: str, name: str, appid: int, game: str) -> None:
+        """Meldet „Download fertig“, wenn das Spiel jetzt installiert ist (nicht bei Pause oder Abbruch)."""
+        await asyncio.sleep(DL_SETTLE_S)
+        info = None
+        if self.game_info:
+            try:
+                info = await self.game_info(pc, appid)
+            except Exception:                 # noqa: BLE001 - Agent weg: dann eben keine Meldung
+                info = None
+        if not isinstance(info, dict) or info.get("state") != "installed":
+            self._rec(pc)["dl"]["notified"].pop(appid, None)       # pausiert oder abgebrochen: später darf es noch gemeldet werden
+            return
+        label = str(info.get("name") or game or f"AppID {appid}")[:120]
+        items = ([("Spiel starten", f"launch:{appid}")] if info.get("launchable") else []) + [("Spiele", "tab:steam")]
+        self._fire("Download fertig", f"{name}: {label} ist fertig geladen.", f"pcc-{pc}-steam-{appid}", self._actions(pc, items))
 
     def expect_power_action(self, pc: str) -> None:
         self._rec(pc)["expect_off"] = now() + EXPECT_OFF_S
@@ -176,7 +227,8 @@ class Notifier:
             if first and i.get("level") != "bad":
                 continue                      # beim Start des Hubs schon bestehende Hinweise nicht melden (nur Dringendes)
             self._fire("Gesundheit: " + ("dringend" if i.get("level") == "bad" else "Hinweis"), f"{name}: {str(i.get('text', ''))[:200]}",
-                       f"pcc-{pc}-health-{re.sub(r'[^a-z0-9]+', '-', str(iid).lower())[:40]}", self._actions(pc, [("Dashboard", "tab:dash")]))
+                       f"pcc-{pc}-health-{re.sub(r'[^a-z0-9]+', '-', str(iid).lower())[:40]}",
+                       self._actions(pc, ([("Aufräumen", "cleanup")] if str(iid).startswith(("disk-full:", "disk-low:")) else []) + [("Dashboard", "tab:dash")]))
 
     def _hang_check(self, pc: str, name: str, r: dict, snap: dict, t: float) -> None:
         """Ein Job „läuft“, sein Fortschritt steht seit hang_min Minuten und die GPU ist untätig → vermutlich hängt er."""
@@ -212,6 +264,8 @@ class Notifier:
     def on_snapshot(self, pc: str, name: str, snap: dict) -> None:
         r, t = self._rec(pc), now()
         self._hang_check(pc, name, r, snap, t)
+        if self.steam:
+            self._steam_check(pc, name, r, snap, t)
         if self.jobs:
             jobs = snap.get("jobs") or ([snap["job"]] if snap.get("job") else [])
             for j in jobs:

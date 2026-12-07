@@ -45,9 +45,9 @@ Der Hub kann dir über die Home-Assistant-Companion-App Nachrichten schicken. Ei
 2. Im Add-on `notify_service` auf diesen Namen setzen und speichern.
 3. Im Tab „Steuerung“ → „Benachrichtigungen“ auf „Testbenachrichtigung senden“ tippen.
 
-Gemeldet wird: **KI-Job fertig/fehlgeschlagen** (`notify_jobs`), **PC online/offline** (`notify_pc_state`; der Zustand muss 20 s stabil sein, nach einem Herunterfahren oder Ruhezustand über den Hub gibt es keine Offline-Meldung) und **GPU zu heiß** (`notify_temp_c`, Standard 85 °C, 0 schaltet ab; nach 60 s über der Grenze, höchstens alle 30 Minuten). Beim Start des Hubs werden bestehende Zustände und alte Jobs nicht gemeldet.
+Gemeldet wird: **KI-Job fertig/fehlgeschlagen** (`notify_jobs`), **PC online/offline** (`notify_pc_state`; der Zustand muss 20 s stabil sein, nach einem Herunterfahren oder Ruhezustand über den Hub gibt es keine Offline-Meldung) und **GPU zu heiß** (`notify_temp_c`, Standard 85 °C, 0 schaltet ab; nach 60 s über der Grenze, höchstens alle 30 Minuten) und **Download fertig** (`notify_steam`, Standard an): Steam hat ein Spiel oder Update fertig geladen, das mindestens eine Minute lief. Der Hub fragt danach beim Agenten nach, ob das Spiel installiert ist; ein pausierter Download wird also nicht gemeldet. Mit dem Knopf „Spiel starten“. Beim Start des Hubs werden bestehende Zustände und alte Jobs nicht gemeldet.
 
-Überwachung (Phase 10.7): **KI-Job hängt vielleicht** (`notify_hang_min`, Standard 20, 0 schaltet ab): der Job meldet „läuft“, sein Fortschritt steht so lange still und die GPU bleibt unter 5 % Last; arbeitet die GPU noch, wird nicht gemeldet. **Gesundheit** (Agent mit Feature `health`): alle 5 Minuten werden Laufwerke (fast voll, SMART), ausstehender Neustart und LibreHardwareMonitor geprüft; neue Auffälligkeiten kommen als Meldung (dieselbe frühestens nach einem Tag erneut). Beides steht auch in der Karte **Gesundheit & Statistik** auf dem Dashboard, dort mit Spielzeit pro Woche, Job-Dauer im Trend und Auslastung pro Tag (nur Läufe ab etwa 0,2 Wh Strom; Auslastung aus dem 14-Tage-Verlauf).
+Überwachung (Phase 10.7): **KI-Job hängt vielleicht** (`notify_hang_min`, Standard 20, 0 schaltet ab): der Job meldet „läuft“, sein Fortschritt steht so lange still und die GPU bleibt unter 5 % Last; arbeitet die GPU noch, wird nicht gemeldet. **Gesundheit** (Agent mit Feature `health`): alle 5 Minuten werden Laufwerke (fast voll, SMART), ausstehender Neustart und LibreHardwareMonitor geprüft; neue Auffälligkeiten kommen als Meldung (dieselbe frühestens nach einem Tag erneut). Bei „Laufwerk wird voll“ führt der Knopf **Aufräumen** (in der Meldung und auf der Karte) zum Bereich „Aufräumen“ im Tab „Spiele“: alle Steam-Spiele nach Größe, Spiele, die seit über 90 Tagen nicht gespielt wurden, sind markiert und zusammengezählt. Antippen öffnet das Spiel mit „Deinstallieren“. Beides steht auch in der Karte **Gesundheit & Statistik** auf dem Dashboard, dort mit Spielzeit pro Woche, Job-Dauer im Trend und Auslastung pro Tag (nur Läufe ab etwa 0,2 Wh Strom; Auslastung aus dem 14-Tage-Verlauf).
 
 ## Verlauf
 
@@ -150,7 +150,7 @@ Nach 5 falschen Eingaben ist die Aktion 5 Minuten gesperrt. Aufwecken, Starten u
 
 ## Benachrichtigungen mit Aktionen
 
-Ist `public_url` gesetzt (die Adresse, unter der du die PWA am Handy öffnest), tragen die Meldungen Knöpfe. Sie öffnen die PWA mit einem Befehl im Link (`#do=standby`, `wake`, `cancel-job:<id>`, `tab:<name>`, `scene:<id>`) und `&pc=<PC>`.
+Ist `public_url` gesetzt (die Adresse, unter der du die PWA am Handy öffnest), tragen die Meldungen Knöpfe. Sie öffnen die PWA mit einem Befehl im Link (`#do=standby`, `wake`, `cancel-job:<id>`, `launch:<appid>`, `cleanup`, `tab:<name>`, `scene:<id>`) und `&pc=<PC>`.
 Die PWA fragt vor jeder Aktion einmal bestätigend nach. Sie meldet dich dafür nicht neu an: Das Handy muss bei der PWA angemeldet sein. Auf iOS zeigt Home Assistant keine URI-Knöpfe; dort öffnet das Tippen auf die Meldung die PWA.
 
 ## Fernbedienung
