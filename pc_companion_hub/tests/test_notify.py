@@ -409,3 +409,72 @@ def test_disk_health_issue_gets_cleanup_button(clock):
 
     sent = run_actions({"public_url": BASE}, steps)
     assert [a["title"] for a in sent[0][3]] == ["Aufräumen", "Dashboard"] and sent[0][3][0]["uri"] == BASE + "/#do=cleanup&pc=pc"
+
+
+# ---- Claude Code (Phase 11.12)
+def cc(status, sid="s1", waiting_for=None, name="Umsetzung", project="PCCompanion"):
+    return {"sessions": [{"id": sid, "alive": True, "status": status, "waiting_for": waiting_for, "name": name, "project": project}]}
+
+
+def test_claude_waiting_after_long_work_is_reported_once_with_reason(clock):
+    async def steps(n):
+        n.on_claude("pc", "Gaming-PC", cc("busy")); clock.t += 400
+        n.on_claude("pc", "Gaming-PC", cc("waiting", waiting_for="approve Bash")); clock.t += 20
+        n.on_claude("pc", "Gaming-PC", cc("waiting", waiting_for="approve Bash")); clock.t += 20
+        n.on_claude("pc", "Gaming-PC", cc("waiting", waiting_for="approve Bash"))          # nicht noch einmal
+
+    sent = run_actions({"notify_claude": True, "public_url": BASE}, steps)
+    assert [(s[0], s[1]) for s in sent] == [("Claude wartet auf dich", "Gaming-PC – Umsetzung (PCCompanion): Freigabe: Bash")]
+    assert sent[0][2] == "pcc-pc-claude-s1" and sent[0][3] == [{"action": "URI", "title": "Claude", "uri": BASE + "/#do=tab:claude&pc=pc"}]
+
+
+def test_claude_short_work_quick_approval_default_off_and_startup_are_silent(clock):
+    async def short(n):                                    # nur 2 Minuten gearbeitet
+        n.on_claude("pc", "A", cc("busy")); clock.t += 120
+        n.on_claude("pc", "A", cc("waiting", waiting_for="input needed")); clock.t += 20
+        n.on_claude("pc", "A", cc("waiting", waiting_for="input needed")); clock.t += 20
+        n.on_claude("pc", "A", cc("idle"))
+
+    assert run_actions({"notify_claude": True}, short) == []
+
+    async def quick(n):                                     # Freigabe sofort erteilt: nur einmal „waiting“ gesehen
+        n.on_claude("pc", "A", cc("busy")); clock.t += 400
+        n.on_claude("pc", "A", cc("waiting", waiting_for="approve Edit")); clock.t += 20
+        n.on_claude("pc", "A", cc("busy"))
+
+    assert run_actions({"notify_claude": True}, quick) == []
+
+    async def long_work(n):
+        n.on_claude("pc", "A", cc("busy")); clock.t += 400
+        n.on_claude("pc", "A", cc("idle"))
+
+    assert run_actions({}, long_work) == []                 # Standard: aus
+
+    async def startup(n):                                    # Hub startet, Sitzung wartet schon
+        n.on_claude("pc", "A", cc("waiting", waiting_for="approve Bash")); clock.t += 60
+        n.on_claude("pc", "A", cc("waiting", waiting_for="approve Bash")); n.on_claude("pc", "A", cc("idle"))
+
+    assert run_actions({"notify_claude": True}, startup) == []
+
+
+def test_claude_finished_after_work_and_next_message_needs_new_work(clock):
+    async def steps(n):
+        n.on_claude("pc", "A", cc("busy")); clock.t += 600
+        n.on_claude("pc", "A", cc("waiting", waiting_for="dialog open")); clock.t += 20
+        n.on_claude("pc", "A", cc("waiting", waiting_for="dialog open")); clock.t += 60
+        n.on_claude("pc", "A", cc("busy")); clock.t += 60       # nach der Freigabe nur noch kurz gearbeitet
+        n.on_claude("pc", "A", cc("idle"))
+        n.on_claude("pc", "A", cc("busy")); clock.t += 360
+        n.on_claude("pc", "A", cc("idle"))
+        n.on_claude("pc", "A", {"sessions": []})                   # Sitzung weg: Zustand vergessen
+        n.on_claude("pc", "A", {"sessions": [{"id": "s1", "alive": False, "status": "ended"}]})
+
+    sent = run_actions({"notify_claude": True, "notify_claude_min": 5}, steps)
+    assert [(s[0], s[1]) for s in sent] == [("Claude wartet auf dich", "A – Umsetzung (PCCompanion): Dialog offen"),
+                                            ("Claude ist fertig", "A – Umsetzung (PCCompanion): nach 6 Min. Arbeit.")]
+
+
+def test_claude_reason_translation():
+    r = notify.Notifier.claude_reason
+    assert r("approve Bash") == "Freigabe: Bash" and r("input needed") == "Rückfrage" and r("sandbox request") == "Sandbox-Freigabe"
+    assert r(None) == "Eingabe" and r("etwas Neues") == "etwas Neues" and len(r("x" * 500)) <= 80

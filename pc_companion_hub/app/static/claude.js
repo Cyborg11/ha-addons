@@ -5,7 +5,9 @@
   let timer = 0, busy = false;
   const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const ago = s => s < 5 ? "gerade eben" : s < 60 ? "vor " + s + " Sek." : s < 3600 ? "vor " + Math.round(s / 60) + " Min." : s < 86400 ? "vor " + Math.round(s / 3600) + " Std." : "vor " + Math.round(s / 86400) + " Tg.";
-  const STATE = { busy: "arbeitet", idle: "wartet", shell: "Befehl läuft", ended: "beendet" };
+  const STATE = { busy: "arbeitet", waiting: "wartet auf dich", idle: "bereit", shell: "Befehl läuft", ended: "beendet" };
+  const REASON = { "input needed": "Rückfrage", "dialog open": "Dialog offen", "sandbox request": "Sandbox-Freigabe", "worker request": "Anfrage eines Unter-Agenten", "goal proposal": "Zielvorschlag" };
+  const reason = w => !w ? "" : /^approve /i.test(w) ? "Freigabe: " + w.slice(8) : (REASON[w.toLowerCase()] || w);
   const MARK = { completed: "✓", in_progress: "▶", pending: "○" };
 
   function toolLine(t) {
@@ -19,7 +21,7 @@
   function card(s) {
     const c = mk("div", null, "cccard " + (s.status || ""));
     const head = mk("div", null, "cchead");
-    head.append(mk("span", "", "ccdot"), mk("b", s.name), mk("span", STATE[s.status] || s.status, "ccstate"));
+    head.append(mk("span", "", "ccdot"), mk("b", s.name), mk("span", (STATE[s.status] || s.status) + (s.status === "waiting" && s.waiting_for ? " · " + reason(s.waiting_for) : ""), "ccstate"));
     c.append(head);
     c.append(mk("div", [s.project, s.branch, s.entrypoint === "cli" ? "Terminal" : s.entrypoint === "claude-desktop" ? "Desktop-App" : s.entrypoint, ago(s.updated_s)].filter(Boolean).join(" · "), "muted ccmeta"));
     const t = toolLine(s.tool);
@@ -56,7 +58,7 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.detail || ("Fehler " + r.status));
       $("cc_msg").textContent = "";
-      $("cc_sum").textContent = d.sessions.length ? d.busy + " arbeiten · " + d.subagents_running + " Unter-Agenten laufen · " + d.sessions.length + " Sitzungen" : "";
+      $("cc_sum").textContent = d.sessions.length ? (d.waiting ? d.waiting + " warten auf dich · " : "") + d.busy + " arbeiten · " + d.subagents_running + " Unter-Agenten laufen · " + d.sessions.length + " Sitzungen" : "";
       const box = $("cc_list");
       box.textContent = "";
       for (const s of d.sessions) box.append(card(s));

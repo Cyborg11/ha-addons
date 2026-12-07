@@ -22,6 +22,9 @@ HOT_HYSTERESIS = 3         # unter Grenze minus 3 °C gilt als abgekühlt
 DL_MIN_S = 60               # ein Steam-Download muss so lange beobachtet sein, sonst keine Meldung (kurze Updates, Flattern)
 DL_SETTLE_S = 20            # nach dem Ende so lange warten, bis Steam den Zustand in die Manifest-Datei geschrieben hat
 DL_REPEAT_S = 3600          # dasselbe Spiel höchstens einmal pro Stunde melden
+CLAUDE_WAIT_S = 15          # so lange muss eine Claude-Code-Sitzung schon warten (kurze Freigaben, die sofort erledigt sind, bleiben still)
+CLAUDE_REASONS = {"input needed": "Rückfrage", "dialog open": "Dialog offen", "sandbox request": "Sandbox-Freigabe",
+                  "worker request": "Anfrage eines Unter-Agenten", "goal proposal": "Zielvorschlag"}
 SERVICE_RE = re.compile(r"([a-z_]+)\.([a-z0-9_]+)")
 
 
@@ -121,6 +124,11 @@ class Notifier:
         except (TypeError, ValueError):
             self.hang_min = 20
         self.steam = opts.get("notify_steam", True) is not False
+        self.claude = opts.get("notify_claude", False) is True                  # Standard aus (Phase 11.12)
+        try:
+            self.claude_min = max(0, min(int(opts.get("notify_claude_min", 5)), 240))
+        except (TypeError, ValueError):
+            self.claude_min = 5
         self.send = send                      # async (title, message, tag)
         self.game_info = None                 # async (pc, appid) -> Spiel vom Agenten (state, name, launchable) oder None; setzt main.py
         self.recs: dict[str, dict] = {}
@@ -129,7 +137,7 @@ class Notifier:
     def _rec(self, pc: str) -> dict:
         return self.recs.setdefault(pc, {"cur": None, "since": 0.0, "announced": None, "jobs": {}, "hot_since": None,
                                           "last_hot": 0.0, "expect_off": 0.0, "hang": {}, "health": {},
-                                          "dl": {"appid": None, "since": 0.0, "name": "", "notified": {}}})
+                                          "dl": {"appid": None, "since": 0.0, "name": "", "notified": {}}, "claude": {}})
 
     def link(self, pc: str, cmd: str) -> str:
         """Deep-Link in die PWA: ``<public_url>/#do=<Befehl>&pc=<PC>``; die PWA fragt vor dem Ausführen einmal nach."""
@@ -190,6 +198,48 @@ class Notifier:
         label = str(info.get("name") or game or f"AppID {appid}")[:120]
         items = ([("Spiel starten", f"launch:{appid}")] if info.get("launchable") else []) + [("Spiele", "tab:steam")]
         self._fire("Download fertig", f"{name}: {label} ist fertig geladen.", f"pcc-{pc}-steam-{appid}", self._actions(pc, items))
+
+    @staticmethod
+    def claude_reason(waiting_for) -> str:
+        """Worauf Claude Code wartet, auf Deutsch (``approve Bash`` → „Freigabe: Bash“)."""
+        w = " ".join(str(waiting_for or "").split())[:80]
+        if w.lower().startswith("approve "):
+            return "Freigabe: " + w[8:]
+        return CLAUDE_REASONS.get(w.lower(), w or "Eingabe")
+
+    def on_claude(self, pc: str, name: str, overview: dict) -> None:
+        """Claude-Code-Sitzungen (aus /api/claude): Meldung, wenn eine Sitzung nach mindestens claude_min Minuten Arbeit
+        auf dich wartet (Freigabe, Rückfrage) oder fertig ist. Danach braucht es wieder claude_min Minuten Arbeit."""
+        if not self.claude:
+            return
+        recs, t = self._rec(pc)["claude"], now()
+        seen = set()
+        for s in (overview or {}).get("sessions") or []:
+            sid = str(s.get("id") or "")[:64] if isinstance(s, dict) else ""
+            if not sid or not s.get("alive"):
+                continue
+            seen.add(sid)
+            st = s.get("status")
+            r = recs.setdefault(sid, {"busy_since": None, "wait_since": None, "told": False})
+            if st == "busy":
+                r["wait_since"], r["told"] = None, False
+                r["busy_since"] = r["busy_since"] or t
+                continue
+            worked = t - r["busy_since"] if r["busy_since"] else 0
+            label = str(s.get("name") or "Sitzung")[:80] + (f" ({str(s.get('project'))[:60]})" if s.get("project") and s.get("project") != s.get("name") else "")
+            tag = f"pcc-{pc}-claude-{re.sub(r'[^a-z0-9]+', '-', sid.lower())[:24]}"
+            actions = self._actions(pc, [("Claude", "tab:claude")])
+            if st == "waiting":
+                r["wait_since"] = r["wait_since"] or t
+                if not r["told"] and r["busy_since"] and t - r["wait_since"] >= CLAUDE_WAIT_S and r["wait_since"] - r["busy_since"] >= self.claude_min * 60:
+                    r["told"], r["busy_since"] = True, None
+                    self._fire("Claude wartet auf dich", f"{name} – {label}: {self.claude_reason(s.get('waiting_for'))}", tag, actions)
+                continue
+            if st == "idle" and r["busy_since"] and worked >= self.claude_min * 60:
+                self._fire("Claude ist fertig", f"{name} – {label}: nach {int(worked // 60)} Min. Arbeit.", tag, actions)
+            r["busy_since"], r["wait_since"], r["told"] = None, None, False
+        for gone in [k for k in recs if k not in seen]:
+            del recs[gone]
 
     def expect_power_action(self, pc: str) -> None:
         self._rec(pc)["expect_off"] = now() + EXPECT_OFF_S

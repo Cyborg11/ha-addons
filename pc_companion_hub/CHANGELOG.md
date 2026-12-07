@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0
+- Meldungen für **Claude Code** (Option `notify_claude`, Standard aus): „Claude wartet auf dich“, wenn eine Sitzung nach mindestens `notify_claude_min` Minuten Arbeit (Standard 5) eine Freigabe oder Antwort braucht, mit dem Grund (z. B. „Freigabe: Bash“), und „Claude ist fertig“, wenn sie danach zur Ruhe kommt. Den Zustand schreibt Claude Code selbst in seine Sitzungsdatei, der Hub fragt ihn alle 20 s beim Agenten ab. Braucht den neuen Agenten.
+- Tab „Claude“: wartende Sitzungen stehen oben, gelb markiert und mit Grund; „idle“ heißt jetzt „bereit“.
+
 ## 0.42.0
 - Meldung **Download fertig**: Hat Steam ein Spiel oder Update fertig geladen, kommt eine Meldung mit dem Knopf „Spiel starten“ (Deep-Link `#do=launch:<appid>`, mit Rückfrage und GPU-Wächter). Gemeldet wird nur, wenn der Download mindestens eine Minute lief und das Spiel danach installiert ist, nicht bei Pause. Neue Option `notify_steam` (Standard an).
 - Tab „Spiele“, neuer Bereich **Aufräumen**: Steam-Spiele nach Größe, „seit über 90 Tagen nicht gespielt“ markiert, mit der Summe des frei werdenden Platzes. Antippen öffnet das Spiel mit „Deinstallieren“. „Laufwerk wird voll“ führt mit dem Knopf **Aufräumen** (Gesundheitskarte und Meldung) direkt dorthin.
