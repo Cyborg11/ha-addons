@@ -401,7 +401,7 @@ body.readonly #scenebox{display:none!important}
 .cchead{display:flex;align-items:center;gap:8px}.cchead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccdot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none}
 .cccard.busy .ccdot{background:var(--ok);box-shadow:0 0 0 0 rgba(52,232,164,.6);animation:ccpulse 1.6s infinite}
-.cccard.shell .ccdot{background:#4aa8ff}.cccard.ended{opacity:.55}
+.cccard.shell .ccdot{background:#4aa8ff}.cccard.waiting{border-color:rgba(255,180,84,.45)}.cccard.waiting .ccdot{background:var(--warn)}.cccard.waiting .ccstate{color:var(--warn)}.cccard.ended{opacity:.55}
 .ccstate{font-size:12px;color:var(--dim)}.ccmeta{font-size:12px}
 .cctool{font-size:13px;overflow:hidden;text-overflow:ellipsis}.cctool b{color:var(--ok)}.ccrun{color:var(--ok);font-size:12px;margin-left:6px}
 .cctext{font-size:13px;color:var(--dim);font-style:italic}

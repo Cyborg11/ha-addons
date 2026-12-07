@@ -222,10 +222,26 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
                     log.exception("Gesundheitsprüfung fehlgeschlagen")
             await asyncio.sleep(40)
 
+    async def claude_loop() -> None:
+        """Fragt alle 20 s die Claude-Code-Übersicht der online erreichbaren PCs ab (nur mit notify_claude und Feature claude_code)."""
+        if not notifier.claude:
+            return
+        while True:
+            await asyncio.sleep(20)
+            for pid, h in hubs.items():
+                try:
+                    if h.status != "online" or "claude_code" not in h.features:
+                        continue
+                    code, content, _ = await h.agent_request("GET", "/api/claude", None, None, 15.0)
+                    if code == 200:
+                        notifier.on_claude(pid, pc_label(h), json.loads(content))
+                except Exception:                                          # noqa: BLE001 - nie den Hub stören
+                    log.exception("Claude-Code-Übersicht nicht gelesen")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         tasks = [asyncio.create_task(h.run()) for h in hubs.values()] + [asyncio.create_task(scheduler.run()), asyncio.create_task(energy_ha_loop()),
-                                                                          asyncio.create_task(health_loop())]
+                                                                          asyncio.create_task(health_loop()), asyncio.create_task(claude_loop())]
         yield
         for t in tasks:
             t.cancel()
