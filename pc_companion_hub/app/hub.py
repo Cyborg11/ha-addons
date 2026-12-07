@@ -8,6 +8,8 @@ import time
 import httpx
 import websockets
 
+from .tsdiag import find_peer_ip
+
 EXPECTED_API_VERSION = 1
 WAKE_TIMEOUT_S = 120
 POLL_INTERVAL_S = 2.5
@@ -23,6 +25,7 @@ LAUNCH_RETRY_S = 5            # Abstand der Startversuche, wenn der Agent (noch)
 UPDATE_POLL_S = 10            # Abstand der Nachfragen, ob das Update eines Spiels fertig ist
 UPDATE_START_S = 180          # so lange darf Steam brauchen, bis das Update überhaupt als „läuft“ erscheint
 UPDATE_MAX_S = 6 * 3600       # längste Wartezeit auf ein Update, danach wird nicht mehr gestartet
+DIAG_INTERVAL_S = 15          # Abstand der Tailscale-Pings, solange der Agent nicht antwortet (Offline-Diagnose)
 RESULT_SHOW_S = 120           # so lange meldet der Hub das Ergebnis eines Spielstarts an die Oberfläche
 # Eine Verbindung je PC mit Keep-Alive (Phase 11.9): eine Galerie-Seite mit 40 Vorschaubildern braucht dann wenige statt 40 TCP-Verbindungen
 AGENT_LIMITS = httpx.Limits(max_connections=12, max_keepalive_connections=6, keepalive_expiry=30.0)
@@ -87,6 +90,12 @@ class Hub:
         self._upstream: asyncio.Task | None = None
         self.transport: httpx.AsyncBaseTransport | None = None   # Tests: httpx.MockTransport
         self._http: httpx.AsyncClient | None = None
+        # Offline-Diagnose (Phase 11.9): "agent_down" = PC antwortet über Tailscale, nur der Agent nicht; sonst None
+        self.offline_reason: str | None = None
+        self.tailnet = None                   # tsdiag.Tailnet, nur mit eigenem Tailscale-Knoten des Hubs
+        self.host_memory = None               # tsdiag.HostMemory
+        self._diag_task: asyncio.Task | None = None
+        self._diag_next = 0.0
 
     # --- Zustand -----------------------------------------------------------
     def message(self) -> dict:
@@ -97,6 +106,7 @@ class Hub:
             "pc": self.pc_id,
             "name": self.name,
             "status": self.status,
+            "offline_reason": self.offline_reason if self.status == "offline" else None,
             "api_ok": self.api_version in (None, EXPECTED_API_VERSION),
             "api_version": self.api_version,
             "api_expected": EXPECTED_API_VERSION,
@@ -314,7 +324,13 @@ class Hub:
         if online:
             self.wake_started = None
             self.last_seen = time.time()
+            if self.host_memory is not None:
+                self.host_memory.remember(self.pc_id, self.agent_host)
         self.status = compute_status(online, self.wake_started, time.time(), self.wake_timeout)
+        if self.status == "offline":
+            self._schedule_diag()
+        else:
+            self.offline_reason = None
         try:
             await self._launch_tick()
         except Exception:
@@ -336,6 +352,36 @@ class Hub:
             if self._upstream and not self._upstream.done():
                 self._upstream.cancel()
         await self.broadcast()
+
+    # --- Offline-Diagnose ----------------------------------------------------
+    def peer_candidates(self) -> list[str | None]:
+        """Woran der Tailscale-Peer des PCs zu erkennen ist: Rechnername laut Agent (auch gemerkt) oder agent_host."""
+        remembered = self.host_memory.get(self.pc_id) if self.host_memory is not None else None
+        return [self.agent_host, remembered, self.opts.get("agent_host")]
+
+    def _schedule_diag(self) -> None:
+        if self.tailnet is None or not self.tailnet.available():
+            self.offline_reason = None
+            return
+        now = self._now()
+        if (self._diag_task is not None and not self._diag_task.done()) or now < self._diag_next:
+            return
+        self._diag_next = now + DIAG_INTERVAL_S
+        self._diag_task = asyncio.create_task(self._diagnose())
+
+    async def _diagnose(self) -> None:
+        reason = None
+        try:
+            ip = find_peer_ip(await self.tailnet.status(), self.peer_candidates())
+            if ip and await self.tailnet.ping(ip):
+                reason = "agent_down"
+        except Exception:                                                  # noqa: BLE001 – Diagnose darf den Hub nie stören
+            reason = None
+        if self.status != "offline":
+            return
+        if reason != self.offline_reason:
+            self.offline_reason = reason
+            await self.broadcast()
 
     def http(self) -> httpx.AsyncClient:
         """Gemeinsamer Client je PC (Keep-Alive); entsteht beim ersten Aufruf im laufenden Event-Loop, endet mit aclose()."""
@@ -448,3 +494,5 @@ class Hub:
     def stop(self) -> None:
         if self._upstream:
             self._upstream.cancel()
+        if self._diag_task:
+            self._diag_task.cancel()

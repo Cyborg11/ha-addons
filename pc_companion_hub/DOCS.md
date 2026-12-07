@@ -82,7 +82,7 @@ Bei mehreren PCs zeigt die Leiste oben je PC einen Knopf mit Statuspunkt, dazu �
 
 Die Oberfläche liegt auf Port **8099**: `http://<pi-ip>:8099/`. Beim ersten Öffnen die `pin` eingeben (oder das `ui_token`). Das Add-on läuft mit `host_network`, damit das Wake-on-LAN-Paket ins LAN gelangt; der Port lässt sich daher nicht umlegen.
 
-Zustände: **online** (Live-Daten), **offline** (Knopf „PC aufwecken“, zuletzt gesehen, letzte Werte, Verlauf), **startet** (Balken und Countdown bis 120 s).
+Zustände: **online** (Live-Daten), **offline** (Knopf „PC aufwecken“, zuletzt gesehen, letzte Werte, Verlauf), **startet** (Balken und Countdown bis 120 s), **Agent aus** (gelb: der PC ist an, nur der Agent antwortet nicht, z. B. nach einem Neustart ohne Anmeldung oder einem Absturz; kein Aufwecken-Knopf, dafür ein Hinweis, was am PC zu tun ist). „Agent aus“ erkennt der Hub nur mit seinem eigenen Tailscale-Knoten (`tailscale_authkey`, siehe unten): Antwortet der Agent nicht, schickt er alle 15 s einen Tailscale-Ping an den PC, den der Tailscale-Dienst dort unabhängig von Agent und Windows-Firewall beantwortet. Den PC findet er über den Rechnernamen, den der Agent zuletzt gemeldet hat (gemerkt in `/data/agent_hosts.json`), oder über `host`, wenn das die Tailscale-Adresse oder der Tailscale-Name ist. Ohne eigenen Tailscale-Knoten sieht ein PC ohne Agent weiter wie „offline“ aus.
 Reiter: **Dashboard**, **KI-Tools** (Web-Oberflächen aus `tools`, Programme des Agenten, Job-Verlauf), **Steuerung** (Unterreiter Steuern · Werkzeuge · Geräte & Protokoll), **Galerie**, **Spiele** (nur wenn der Agent Steam findet) und **Dateien**.
 Das Sonnen-Symbol hält den Bildschirm an (Wake Lock) – für ein altes Handy als Dauer-Display im Querformat.
 
@@ -123,6 +123,8 @@ tools:
 Das Master-Dashboard aus ai-core lauscht laut `master.json` auf der Tailscale-Adresse des PCs (Port 7880). Öffne die Links über **dieselbe Adresse**, die du in `tools` einträgst: Die Einmalanmeldung (SSO) von ai-core hängt am Cookie dieser Adresse. Das Handy muss im Tailscale-VPN sein. Eine Einbettung in die Seite selbst (iframe) funktioniert wegen der Cookie-Regeln (`SameSite=Strict`) nicht, daher öffnen die Kacheln die Seiten direkt.
 
 ## Wake-on-LAN-Checkliste
+
+Der Hub sendet das Magic Packet dreimal im Abstand von 1 s, jeweils an Port 9 und 7.
 
 BIOS „Wake on LAN“ aktivieren · Netzwerkadapter: „Nur Magic Packet“ · Windows-Schnellstart aus · LAN-Kabel · MAC notieren.
 
