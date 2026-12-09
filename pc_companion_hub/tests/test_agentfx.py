@@ -104,11 +104,22 @@ def test_top5_is_relayed_with_only_known_parameters(client):
 def test_gallery_only_passes_known_parameters(client):
     client.get("/api/gallery/file?folder=sig&name=a/b.png&download=true&pc=ki-pc&token=x&path=/etc", headers=MASTER)
     last = client.calls[-1]
-    assert last["pc"] == "ki-pc" and last["params"] == {"folder": "sig", "name": "a/b.png", "download": "true"}
+    assert last["pc"] == "ki-pc" and last["params"] == {"folder": "sig", "name": "a/b.png", "download": "true", "private": "1"}
     client.get("/api/gallery?folder=steam-screenshots&game=489830&evil=1", headers=MASTER)
-    assert client.calls[-1]["params"] == {"folder": "steam-screenshots", "game": "489830"}
+    assert client.calls[-1]["params"] == {"folder": "steam-screenshots", "game": "489830", "private": "1"}
     client.get("/api/gallery?folder=sig&sort=asc&evil=1", headers=MASTER)
-    assert client.calls[-1]["params"] == {"folder": "sig", "sort": "asc"}
+    assert client.calls[-1]["params"] == {"folder": "sig", "sort": "asc", "private": "1"}
+    client.get("/api/gallery/meta?folder=sig&name=a.png&evil=1", headers=MASTER)
+    assert client.calls[-1]["path"] == "/api/gallery/meta" and client.calls[-1]["params"] == {"folder": "sig", "name": "a.png", "private": "1"}
+
+
+def test_private_gallery_folders_only_for_full_access(client):
+    """Nur-Ansicht-Geräte: der Hub fragt ohne private=1, und ein mitgeschicktes private=1 kommt nie beim Agenten an."""
+    h = {"Authorization": "Bearer " + view_token(client)}
+    for path in ("/api/gallery?folder=sig&private=1", "/api/gallery/thumb?folder=sig&name=a.png&private=1",
+                 "/api/gallery/meta?folder=sig&name=a.png&private=true", "/api/gallery/file?folder=sig&name=a.png&private=1"):
+        client.get(path, headers=h)
+        assert "private" not in client.calls[-1]["params"], path
 
 
 def test_binary_responses_keep_their_content_type(client):

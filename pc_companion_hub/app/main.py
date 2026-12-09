@@ -564,13 +564,26 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         """Agent-Status (Version, alter Stand, Takt, LHM, MQTT, Auto-Update, letzte Meldungen); nur Vollzugriff."""
         return await relay(request, hub, "GET", "/api/agent")
 
+    def gallery_params(request: Request) -> dict:
+        """Galerie-Parameter für den Agenten. ``private=1`` (Ordner mit ``private: true``, z. B. die SIG-Ausgabe) setzt nur der Hub,
+        und nur für Vollzugriff (Phase 11.14): Nur-Ansicht-Geräte sehen diese Ordner nicht, auch nicht mit einem eigenen Parameter."""
+        params = take(request, GALLERY_PARAMS)
+        if request.state.principal.get("role") == "full":
+            params["private"] = "1"
+        return params
+
     @app.get("/api/gallery", dependencies=[Depends(require_ui_token)])
     async def gallery_list(request: Request, hub: Hub = Depends(get_hub)):
-        return await relay(request, hub, "GET", "/api/gallery", params=take(request, GALLERY_PARAMS))
+        return await relay(request, hub, "GET", "/api/gallery", params=gallery_params(request))
 
     @app.get("/api/gallery/thumb", dependencies=[Depends(require_ui_token)])
     async def gallery_thumb(request: Request, hub: Hub = Depends(get_hub)):
-        return await relay(request, hub, "GET", "/api/gallery/thumb", params=take(request, GALLERY_PARAMS))
+        return await relay(request, hub, "GET", "/api/gallery/thumb", params=gallery_params(request))
+
+    @app.get("/api/gallery/meta", dependencies=[Depends(require_ui_token)])
+    async def gallery_meta(request: Request, hub: Hub = Depends(get_hub)):
+        """Prompt, Seed, Modell eines Bildes (Agent ab Phase 11.14; ältere antworten 404)."""
+        return await relay(request, hub, "GET", "/api/gallery/meta", params=gallery_params(request))
 
     # ---- Dateibrowser (Phase 10.9): nur lesen, wegen privater Dateien nur mit Schreibrecht, Downloads im Protokoll ----
     @app.get("/api/browse", dependencies=[Depends(require_write)])
@@ -585,7 +598,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
 
     @app.get("/api/gallery/file", dependencies=[Depends(require_ui_token)])
     async def gallery_file(request: Request, hub: Hub = Depends(get_hub)):
-        return await relay_file(request, hub, "/api/gallery/file", params=take(request, GALLERY_PARAMS), timeout=60.0)
+        return await relay_file(request, hub, "/api/gallery/file", params=gallery_params(request), timeout=60.0)
 
     # ---- Steam (Phase 9): Lesen mit Ansichtsrecht, alles Verändernde nur mit Schreibrecht und im Protokoll ----
     async def steam_label(hub: Hub, appid: int) -> str:

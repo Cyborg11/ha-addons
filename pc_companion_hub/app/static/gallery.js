@@ -17,10 +17,52 @@
   /* ---- Betrachter ---- */
   let vseq = 0, vnav = null;
   // nav (optional): { pos, total, prev(), next() } – Pfeile, Tastatur und Wischen blättern durch die Galerie
-  window.openViewer = function ({ blob, title, info, filename, load, nav }) {
+  // video: true spielt die Datei als Video ab; meta (optional): () => Promise mit Prompt, Seed, Modell … (Phase 11.14)
+  function stopVideo() {
+    const vid = $("viewer_video");
+    vid.pause(); vid.removeAttribute("src"); vid.load(); vid.hidden = true;
+  }
+  const META_ROWS = [["prompt", "Prompt", true], ["negative", "Negativ", true], ["seed", "Seed", true], ["model", "Modell", false],
+                     ["loras", "LoRAs", false], ["request", "Anfrage", true]];
+  async function copyText(text, btn) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {                                          // ohne sicheren Kontext (http im Heimnetz): über ein Textfeld
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.append(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e2) { /* nichts zu tun */ }
+      ta.remove();
+    }
+    const old = btn.textContent; btn.textContent = "Kopiert"; setTimeout(() => { btn.textContent = old; }, 1200);
+  }
+  function paintMeta(m) {
+    const box = $("viewer_meta"), body = $("viewer_meta_body");
+    body.textContent = "";
+    if (!m || !m.source) { box.hidden = true; return; }
+    for (const [key, label, copy] of META_ROWS) {
+      const val = Array.isArray(m[key]) ? m[key].join(", ") : m[key];
+      if (!val) continue;
+      const row = document.createElement("div"), k = document.createElement("small"), v = document.createElement("span");
+      row.className = "vmrow"; k.textContent = label; v.textContent = val;
+      row.append(k, v);
+      if (copy) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "linkbtn"; b.textContent = "Kopieren";
+        b.onclick = () => copyText(String(val), b);
+        row.append(b);
+      }
+      body.append(row);
+    }
+    box.hidden = !body.childElementCount;
+  }
+  window.openViewer = function ({ blob, title, info, filename, load, nav, video, meta }) {
     const v = $("viewer"), my = ++vseq;
     if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
     v.hidden = false;
+    stopVideo();
+    $("viewer_img").hidden = !!video;
+    $("viewer_zoomin").hidden = $("viewer_zoomout").hidden = !!video;
+    paintMeta(null);
+    if (meta) meta().then(m => { if (my === vseq) paintMeta(m); }).catch(() => {});
     vnav = nav || null;
     $("viewer_prev").hidden = !(nav && nav.prev);
     $("viewer_next").hidden = !(nav && nav.next);
@@ -29,7 +71,13 @@
     $("viewer_info").textContent = info || "";
     $("viewer_img").removeAttribute("src");
     resetZoom();
-    const show = b => { if (my !== vseq) return; viewerUrl = URL.createObjectURL(b); $("viewer_img").src = viewerUrl; $("viewer_save").onclick = () => saveBlob(b, filename || "bild.png"); };
+    const show = b => {
+      if (my !== vseq) return;
+      viewerUrl = URL.createObjectURL(b);
+      if (video) { const vid = $("viewer_video"); vid.src = viewerUrl; vid.hidden = false; vid.play().catch(() => {}); }
+      else $("viewer_img").src = viewerUrl;
+      $("viewer_save").onclick = () => saveBlob(b, filename || (video ? "video.mp4" : "bild.png"));
+    };
     if (blob) show(blob);
     else if (load) {
       $("viewer_title").textContent = (title || "") + " – lädt …";
@@ -76,9 +124,9 @@
   $("viewer_full").onclick = toggleFull;
   $("viewer_zoomin").onclick = () => { const r = vstage.getBoundingClientRect(); zoomAt(zs * 1.6, r.left + r.width / 2, r.top + r.height / 2); };
   $("viewer_zoomout").onclick = () => { const r = vstage.getBoundingClientRect(); zoomAt(zs / 1.6, r.left + r.width / 2, r.top + r.height / 2); };
-  vstage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(zs * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+  vstage.addEventListener("wheel", e => { if (!$("viewer_video").hidden) return; e.preventDefault(); zoomAt(zs * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
   vstage.addEventListener("pointerdown", e => {
-    if (e.target.closest(".vnav")) return;
+    if (e.target.closest(".vnav, video")) return;      // Videos behalten ihre eigene Bedienung (Spulen, Lautstärke)
     vstage.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 2) {
@@ -120,6 +168,7 @@
     vseq++; vnav = null;
     setClean(false); resetZoom();
     $("viewer").hidden = true;
+    stopVideo();
     if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
   }
   function saveBlob(blob, name) {
@@ -140,7 +189,7 @@
     else if (e.key === "+" || e.key === "=") $("viewer_zoomin").click();
     else if (e.key === "-") $("viewer_zoomout").click();
     else if (e.key === "0") resetZoom();
-    else if (e.key === "f" || e.key === "F") toggleFull();
+    else if ((e.key === "f" || e.key === "F") && e.target.tagName !== "VIDEO") toggleFull();
   });
 
   /* ---- Galerie ---- */
@@ -183,6 +232,8 @@
       title: it.game || (folder === "steam-profile" ? "Steam-Profil" : name), filename: name,
       info: [it.mtime ? fmtDate(it.mtime) : "", it.size ? fmtSize(it.size) : "", it.game ? name : "", it.online && folder !== "steam-profile" ? "☁ auf dem Steam-Profil" : ""].filter(Boolean).join(" · "),
       load: () => fetchBlob("api/gallery/file?" + q({ folder, name: it.name })),
+      video: !!it.video,
+      meta: folder.startsWith("steam-") ? null : () => getJson("api/gallery/meta?" + q({ folder, name: it.name })),
       nav: {
         pos: i + 1, total,
         prev: i > 0 ? () => openAt(i - 1) : null,
@@ -190,7 +241,7 @@
           : (items.length < total ? async () => { await load(false); if (i + 1 < items.length) openAt(i + 1); } : null),
       },
     });
-    for (const j of [i + 1, i - 1]) if (items[j]) fetchBlob("api/gallery/file?" + q({ folder, name: items[j].name })).catch(() => {});   // Nachbarn schon laden
+    for (const j of [i + 1, i - 1]) if (items[j] && !items[j].video) fetchBlob("api/gallery/file?" + q({ folder, name: items[j].name })).catch(() => {});   // Nachbarn schon laden
   }
 
   function addTiles(list, base) {
@@ -213,6 +264,11 @@
         cap.style.paddingLeft = "26px";
       }
       b.append(img, cap);
+      if (it.video) {                                                  // Video: Abspielzeichen über dem Standbild
+        const pl = document.createElement("span");
+        pl.className = "gplay"; pl.textContent = "▶";
+        b.append(pl);
+      }
       b.onclick = () => openAt(idx);
       grid.append(b);
       loadThumb(img, it.name);
