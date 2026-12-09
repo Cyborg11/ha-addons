@@ -229,7 +229,19 @@ async function loadPreview(job) {
   previewBusy = false;
 }
 
+// GPU-Sperre der KI-Tools (Phase 11.13): wer die GPU gerade hält; mit „Spiel hat Vorrang“ hält sie der Agent für das Spiel
+function renderGpuLock(s) {
+  const el = $("gpulock"), h = s.gpu_lock && s.gpu_lock.holder;
+  el.hidden = !h;
+  if (!h) return;
+  const since = h.since ? new Date(h.since * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+  el.textContent = h.by_agent
+    ? "🎮 " + h.owner + " hat Vorrang" + (since ? " seit " + since : "") + ": neue KI-Jobs warten"
+    : "🔒 GPU belegt von " + h.owner + (since ? " seit " + since : "");
+}
+
 function renderJob(s) {
+  renderGpuLock(s);
   const j = s.job, card = $("job");
   card.hidden = !j;
   if (!j) { previewKey = ""; return; }
@@ -242,7 +254,8 @@ function renderJob(s) {
   $("jeta").textContent = j.cancel_requested && (j.state === "running" || j.state === "queued") ? "Abbruch angefordert …" : (j.state === "running" ? fmtEta(j.eta_s) : "");
   $("jcancel").hidden = !(features.includes("job_cancel") && role === "full" && (j.state === "running" || j.state === "queued") && !j.cancel_requested);
   // weitere Jobs nach Zustand: "1 läuft, 1 wartet"; Wartende stehen mit Titel in einer Liste unter dem aktuellen Job
-  const all = s.jobs || [], run = all.filter(x => x.state === "running"), wait = all.filter(x => x.state === "queued" && x.job_id !== j.job_id);
+  const all = s.jobs || [], run = all.filter(x => x.state === "running");
+  const wait = all.filter(x => x.state === "queued" && x.job_id !== j.job_id).sort((a, b) => (a.position || 99) - (b.position || 99));
   const fin = all.filter(x => x.state === "done" || x.state === "error").length;
   const parts = [];
   if (all.length > 1) {
@@ -255,7 +268,7 @@ function renderJob(s) {
   q.textContent = "";
   for (const w of wait.slice(0, 4)) {
     const row = document.createElement("div");
-    row.textContent = "⏳ " + w.tool + (w.title ? ": " + w.title : "") + " – wartet";
+    row.textContent = "⏳ " + (w.position ? w.position + ". " : "") + w.tool + (w.title ? ": " + w.title : "") + " – wartet";
     q.append(row);
   }
   if (wait.length > 4) { const m = document.createElement("div"); m.textContent = "+ " + (wait.length - 4) + " weitere wartend"; q.append(m); }

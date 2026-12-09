@@ -108,7 +108,7 @@ Im Bereich „Datei senden“ Ziel wählen und Dateien aussuchen; der Fortschrit
 
 ## KI-Tools und Job-Status
 
-**Job-Karte:** Meldet ein Programm (SIG, MediaAI) seinen Status per `report_job` an den Agenten, erscheint oben im Dashboard eine Karte mit Fortschritt, Restzeit und Vorschaubild; fertige und fehlgeschlagene Jobs bleiben 2 Minuten sichtbar. Einbindung in die Programme: `docs/sig-integration.md` im PCCompanion-Repo.
+**Job-Karte:** Meldet ein Programm (SIG, MediaAI) seinen Status per `report_job` an den Agenten, erscheint oben im Dashboard eine Karte mit Fortschritt, Restzeit und Vorschaubild; fertige und fehlgeschlagene Jobs bleiben 2 Minuten sichtbar. Wartende Jobs stehen mit ihrer Position darunter. Hält ein KI-Tool die gemeinsame GPU-Sperre von ai-core, steht über der Karte, wer sie seit wann hält; mit der Agent-Option `gpu_lock.game_priority` hält der Agent sie, solange ein Spiel läuft, und neue KI-Jobs warten bis zum Spielende. Einbindung in die Programme: `docs/sig-integration.md` im PCCompanion-Repo.
 
 **Tab „KI-Tools“:** Kacheln, die in einem neuen Tab öffnen. Einrichtung über die Option `tools`:
 

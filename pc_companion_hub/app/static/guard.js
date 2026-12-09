@@ -3,7 +3,7 @@
 // Der Wächter verhindert nichts: „Trotzdem starten“ ist immer möglich. Fehler oder ein älterer Agent ohne Feature führen nie zu einer Sperre.
 (function () {
   const $ = id => document.getElementById(id);
-  const LABEL = { job_running: "KI-Job", game_running: "Spiel", program_running: "Programm", gpu_busy: "GPU belegt" };
+  const LABEL = { job_running: "KI-Job", game_running: "Spiel", program_running: "Programm", gpu_busy: "GPU belegt", gpu_lock: "GPU-Sperre" };
   // Aktion je Konflikt (nur mit Schreibrecht sichtbar): beendet bzw. bricht ab, danach wird neu geprüft
   const FIX = {
     program_running: { label: "Beenden", path: c => "api/programs/" + encodeURIComponent(c.id) + "/stop", ask: c => c.name + " beenden?" },

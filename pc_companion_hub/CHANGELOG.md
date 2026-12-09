@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0
+- Dashboard: Über der Job-Karte steht, wer die **GPU-Sperre** der KI-Tools hält („GPU belegt von smart-image-generator … seit 14:03“). Wartende Jobs zeigen ihre Position. Mit der Agent-Option `gpu_lock.game_priority` hält der Agent die Sperre, solange ein Spiel läuft; dann steht dort „<Spiel> hat Vorrang: neue KI-Jobs warten“.
+- GPU-Wächter: neuer Hinweis „GPU-Sperre“, wenn ein KI-Tool die GPU hält, ohne sich als Job zu melden. Braucht den neuen Agenten (Phase 11.13).
+
 ## 0.43.0
 - Meldungen für **Claude Code** (Option `notify_claude`, Standard aus): „Claude wartet auf dich“, wenn eine Sitzung nach mindestens `notify_claude_min` Minuten Arbeit (Standard 5) eine Freigabe oder Antwort braucht, mit dem Grund (z. B. „Freigabe: Bash“), und „Claude ist fertig“, wenn sie danach zur Ruhe kommt. Den Zustand schreibt Claude Code selbst in seine Sitzungsdatei, der Hub fragt ihn alle 20 s beim Agenten ab. Braucht den neuen Agenten.
 - Tab „Claude“: wartende Sitzungen stehen oben, gelb markiert und mit Grund; „idle“ heißt jetzt „bereit“.

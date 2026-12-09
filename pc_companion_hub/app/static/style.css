@@ -148,6 +148,7 @@ canvas{display:block;width:100%;height:84px;border-radius:12px;background:rgba(0
 .jimg{flex:0 0 88px;height:88px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.3);border:1px solid var(--line)}
 .jimg img{width:100%;height:100%;object-fit:cover;display:block}
 .jbody{flex:1;min-width:0}
+.gpulock{font-size:12px;margin:0 2px 8px}
 .jqueue{margin-top:6px;font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:2px}
 .jhead{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:4px}
 .tool{font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--jc)}
