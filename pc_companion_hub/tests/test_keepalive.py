@@ -136,6 +136,6 @@ def test_file_download_passes_range_and_safe_headers(app_client):
 def test_gallery_file_and_screenshot_are_streamed_through(app_client):
     r = app_client.get("/api/gallery/file?folder=sig&name=a.png", headers=MASTER)
     assert r.status_code == 200 and r.content.startswith(b"\xff\xd8\xff")
-    assert app_client.seen[-1]["path"] == "/api/gallery/file" and app_client.seen[-1]["params"] == {"folder": "sig", "name": "a.png"}
+    assert app_client.seen[-1]["path"] == "/api/gallery/file" and app_client.seen[-1]["params"] == {"folder": "sig", "name": "a.png", "private": "1"}
     assert app_client.get("/api/screenshot?width=800", headers=MASTER).status_code == 200
     assert app_client.seen[-1]["params"] == {"width": "800"}

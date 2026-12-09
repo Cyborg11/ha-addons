@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.0
+- **KI-Galerie:** Die Großansicht zeigt unter dem Bild „Prompt & Parameter“: Prompt, Negativ-Prompt, Seed, Modell, LoRAs und die ursprüngliche Anfrage, jeweils mit „Kopieren“. Die Werte kommen aus der JSON-Datei, die SIG neben jedes Bild legt, oder aus dem PNG (A1111, ComfyUI).
+- **Videos** (mp4, webm) erscheinen in der Galerie mit Standbild und ▶ und lassen sich in der Großansicht abspielen.
+- **Private Ordner:** Ordner, die am Agenten mit `private: true` eingetragen sind (z. B. die SIG-Ausgabe), sehen nur Geräte mit Vollzugriff; Nur-Ansicht-Geräte bekommen sie nicht zu sehen. Braucht den neuen Agenten (Phase 11.14).
+
 ## 0.44.0
 - Dashboard: Über der Job-Karte steht, wer die **GPU-Sperre** der KI-Tools hält („GPU belegt von smart-image-generator … seit 14:03“). Wartende Jobs zeigen ihre Position. Mit der Agent-Option `gpu_lock.game_priority` hält der Agent die Sperre, solange ein Spiel läuft; dann steht dort „<Spiel> hat Vorrang: neue KI-Jobs warten“.
 - GPU-Wächter: neuer Hinweis „GPU-Sperre“, wenn ein KI-Tool die GPU hält, ohne sich als Job zu melden. Braucht den neuen Agenten (Phase 11.13).

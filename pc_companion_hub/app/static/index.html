@@ -602,8 +602,10 @@
   <div class="vstage">
     <button id="viewer_prev" class="vnav" aria-label="Voriges Bild" hidden>‹</button>
     <img id="viewer_img" alt="">
+    <video id="viewer_video" controls playsinline loop hidden></video>
     <button id="viewer_next" class="vnav" aria-label="Nächstes Bild" hidden>›</button>
   </div>
+  <details id="viewer_meta" class="vmeta" hidden><summary>Prompt &amp; Parameter</summary><div id="viewer_meta_body"></div></details>
 </div>
 
 <script src="app.js"></script>

@@ -23,7 +23,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 |---|---|
 | Energie-Plan, Prozesse, Zwischenablage senden, Bildschirm aus | keine |
 | Programme | `programs:` mit den erlaubten Programmen |
-| Galerie | `gallery.folders:` mit Ausgabeordnern; Vorschaubilder brauchen `Pillow`. Die Steam-Screenshots (`steam-screenshots`) haben einen Spielfilter und eine Wolke für Bilder, die schon auf dem öffentlichen Steam-Profil liegen (Ordner `steam-profile`; Agent-Option `steam.profile` für die Profil-Adresse, `steam.profile_screenshots: false` schaltet es ab) |
+| Galerie | `gallery.folders:` mit Ausgabeordnern; Vorschaubilder brauchen `Pillow`. Die Steam-Screenshots (`steam-screenshots`) haben einen Spielfilter und eine Wolke für Bilder, die schon auf dem öffentlichen Steam-Profil liegen (Ordner `steam-profile`; Agent-Option `steam.profile` für die Profil-Adresse, `steam.profile_screenshots: false` schaltet es ab). Seit 0.45.0 auch Videos (mp4, webm) und in der Großansicht „Prompt & Parameter“ mit Kopieren (aus der JSON-Datei neben dem Bild, wie SIG sie schreibt, oder aus dem PNG) |
 | Spiele (Steam) | wird automatisch erkannt (Steam installiert); Einstellungen unter `steam:` in der `config.yaml` des Agenten. Für „Bilder ändern“ (Cover, Header, Hero, Logo) dort `steam.griddb_key` eintragen: kostenloser API-Schlüssel von steamgriddb.com (Profil → Preferences → API). Ohne Schlüssel lässt sich ein eigenes Bild nur zurücksetzen. Eigene Verknüpfungen („Nicht-Steam-Spiele“) werden ebenfalls angezeigt (`steam.shortcuts: false` schaltet sie ab). |
 | Screenshot | `Pillow` |
 | Claude-Code-Übersicht (Reiter „Claude“) | keine; der Agent liest `~/.claude` des Windows-Benutzers, unter dem er läuft (`claude_code.enabled: false` schaltet ab). Nur Vollzugriff, Befehlszeilen werden nicht angezeigt |
@@ -35,7 +35,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 | Job-Abbruch | die Tools (SIG, MediaAI) über `ai-core` mit `aicore.pcc` |
 | Agent-Status (Steuerung › Steuern › PC-Companion) | keine (Agent mit Feature `agent_status`); nur Vollzugriff, Abfrage jede Minute, solange der Bereich offen ist |
 
-Nur-Ansicht-Geräte sehen davon nur die Galerie, die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
+Nur-Ansicht-Geräte sehen davon nur die Galerie (ohne Ordner, die am Agenten mit `private: true` eingetragen sind, etwa die SIG-Ausgabe), die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
 
 ## Benachrichtigungen
 
