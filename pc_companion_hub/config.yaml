@@ -1,5 +1,5 @@
 name: "PC-Companion Hub"
-version: "0.46.1"
+version: "0.47.0"
 slug: pc_companion_hub
 description: "Dashboard und Wake-on-LAN für den PC-Companion-Agenten (Gaming-PC)"
 url: "https://github.com/Cyborg11/PCCompanion"
@@ -85,3 +85,8 @@ schema:
   tools:
     - name: str
       url: str
+      group: str?
+      icon: list(ai|image|video|bot|home|game|chart|drink|server|files|music|link)?
+      on_pc: bool?
+      check: bool?
+  tools_check: bool?

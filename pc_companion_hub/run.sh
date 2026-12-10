@@ -16,12 +16,33 @@ start_tailscale() {
         return 0
     fi
     mkdir -p "$dir" /var/run/tailscale
-    tailscaled --tun=userspace-networking --state="$dir/tailscaled.state" --socket="$sock" >/tmp/tailscaled.log 2>&1 &
-    local i
-    for i in $(seq 1 20); do
-        [ -S "$sock" ] && break
-        sleep 0.5
-    done
+    # Kachel-Hub: HTTP-Proxy nur auf 127.0.0.1 (freier Port), damit der Hub prüfen kann, ob Oberflächen auf Tailscale-Adressen
+    # antworten. Abschaltbar mit tools_check: false. Startet tailscaled damit nicht, geht es ohne Proxy weiter.
+    local proxy_port="" i pid
+    if [ "$(bashio::config 'tools_check')" != "false" ]; then
+        proxy_port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])' 2>/dev/null)"
+    fi
+    if [ -n "$proxy_port" ]; then
+        tailscaled --tun=userspace-networking --outbound-http-proxy-listen="127.0.0.1:$proxy_port" \
+            --state="$dir/tailscaled.state" --socket="$sock" >/tmp/tailscaled.log 2>&1 &
+        pid=$!
+        for i in $(seq 1 20); do
+            [ -S "$sock" ] && break
+            sleep 0.5
+        done
+        if [ ! -S "$sock" ]; then
+            bashio::log.warning "Tailscale: Start mit Proxy für die Kachel-Prüfung fehlgeschlagen, versuche es ohne"
+            kill "$pid" 2>/dev/null
+            proxy_port=""
+        fi
+    fi
+    if [ ! -S "$sock" ]; then
+        tailscaled --tun=userspace-networking --state="$dir/tailscaled.state" --socket="$sock" >>/tmp/tailscaled.log 2>&1 &
+        for i in $(seq 1 20); do
+            [ -S "$sock" ] && break
+            sleep 0.5
+        done
+    fi
     if [ ! -S "$sock" ]; then
         bashio::log.warning "Tailscale: tailscaled startet nicht (siehe /tmp/tailscaled.log)"
         return 0
@@ -42,6 +63,9 @@ start_tailscale() {
         bashio::log.info "Tailscale: Hub per HTTPS erreichbar unter $HUB_TS_URL"
     else
         bashio::log.warning "Tailscale: keine Adresse erhalten (Schlüssel gültig? HTTPS-Zertifikate im Tailscale-Admin aktiviert?)"
+    fi
+    if [ -n "$proxy_port" ]; then
+        export HUB_TS_PROXY="http://127.0.0.1:$proxy_port"
     fi
 }
 start_tailscale || bashio::log.warning "Tailscale konnte nicht eingerichtet werden"

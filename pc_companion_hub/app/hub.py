@@ -8,6 +8,7 @@ import time
 import httpx
 import websockets
 
+from . import tiles as tiles_mod
 from .tsdiag import find_peer_ip
 
 EXPECTED_API_VERSION = 1
@@ -96,6 +97,8 @@ class Hub:
         self.host_memory = None               # tsdiag.HostMemory
         self._diag_task: asyncio.Task | None = None
         self._diag_next = 0.0
+        self.tiles = tiles_mod.clean_tools(opts.get("tools"))   # Kachel-Hub: Kacheln aus der Option tools
+        self.tile_checker: tiles_mod.TileChecker | None = None  # gemeinsame Erreichbarkeitsprüfung (main.py)
 
     # --- Zustand -----------------------------------------------------------
     def message(self) -> dict:
@@ -127,13 +130,13 @@ class Hub:
         }
 
     def tools(self) -> list[dict]:
-        """Kacheln für den Tab „KI-Tools“ (nur http/https-Adressen)."""
-        out = []
-        for t in self.opts.get("tools") or []:
-            url = str(t.get("url", "")).strip()
-            if url.lower().startswith(("http://", "https://")) and t.get("name"):
-                out.append({"name": str(t["name"])[:60], "url": url})
-        return out
+        """Kacheln für den Tab „Tools“ (nur http/https-Adressen) mit Gruppe, Symbol und Zustand."""
+        return [{"name": t["name"], "url": t["url"], "group": t["group"], "icon": t["icon"], "on_pc": t["on_pc"],
+                 "state": tiles_mod.tile_state(t, self.status, self.tile_checker)} for t in self.tiles]
+
+    def tile_urls(self) -> list[str]:
+        """Adressen, die gerade geprüft werden sollen (Kacheln „auf dem PC“ nur, solange er online ist)."""
+        return [t["url"] for t in self.tiles if t["check"] and (not t["on_pc"] or self.status == "online")]
 
     async def broadcast(self) -> None:
         if not self.clients:
