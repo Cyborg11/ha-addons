@@ -69,6 +69,8 @@ def test_static_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "PC-Companion" in r.text
     assert client.get("/manifest.webmanifest").status_code == 200
+    r = client.get("/icon-192.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
 
 
 def test_action_requires_auth_and_online(client):
