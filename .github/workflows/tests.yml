@@ -73,3 +73,5 @@ jobs:
           docker run --rm --entrypoint python3 pcc-hub-test -m pip check
           docker run --rm --entrypoint python3 -w /app -e HUB_NO_AUTOCREATE=1 pcc-hub-test -c "import app.main, uvloop, httptools, watchfiles; print('App laedt im Image')"
           docker run --rm --entrypoint tailscaled pcc-hub-test --version
+      - name: WebSocket-Rauchtest (Hub mit uvicorn, echte Verbindung)
+        run: docker run --rm -v "$GITHUB_WORKSPACE/.github/scripts:/ci:ro" --entrypoint python3 -w /app pcc-hub-test /ci/hub_ws_smoke.py
