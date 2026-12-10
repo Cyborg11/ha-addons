@@ -145,3 +145,22 @@ def test_manifest_shortcuts_use_only_known_deep_links():
     urls = [s["url"] for s in m["shortcuts"]]
     assert urls == ["./#do=wake", "./#do=standby", "./#do=tab:steam"] and len(m["shortcuts"]) <= 4         # Android zeigt höchstens 4
     assert all(s["name"] and s["short_name"] and s["icons"] for s in m["shortcuts"]) and m["start_url"] == "./"
+
+
+def test_manifest_has_png_icons_with_separate_purposes():
+    """Kleinkram Phase 11: PNG 192/512, `maskable` getrennt von `any`; Verknüpfungen mit PNG (Android zeigt SVG dort nicht sicher)."""
+    static = Path(__file__).parent.parent / "app" / "static"
+    m = json.loads((static / "manifest.webmanifest").read_text(encoding="utf-8"))
+    by_purpose = {}
+    for ic in m["icons"]:
+        assert ic["purpose"] in ("any", "maskable"), ic                    # nie mehr "any maskable" in einem Eintrag
+        by_purpose.setdefault(ic["purpose"], set()).add(ic["sizes"])
+        png = (static / ic["src"]).read_bytes()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        w, h = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+        assert f"{w}x{h}" == ic["sizes"], ic["src"]
+    assert by_purpose == {"any": {"192x192", "512x512"}, "maskable": {"192x192", "512x512"}}
+    for s in m["shortcuts"]:
+        assert all(i["type"] == "image/png" and (static / i["src"]).is_file() for i in s["icons"])
+    sw = (static / "sw.js").read_text(encoding="utf-8")
+    assert all(ic["src"] in sw for ic in m["icons"])                         # offline verfügbar

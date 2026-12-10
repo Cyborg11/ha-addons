@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.46.1
+- App-Symbol zusätzlich als PNG (192 und 512 px), getrennt nach normal (abgerundet) und `maskable` (volle Fläche für Android). Die App-Verknüpfungen (Aufwecken, Energiesparmodus, Spiele) haben jetzt PNG-Symbole, die Android zuverlässig anzeigt; iOS bekommt ein eigenes Startbildschirm-Symbol. Nach dem Update ggf. die App neu zum Startbildschirm hinzufügen, damit das neue Symbol erscheint.
+
 ## 0.46.0
 - **Audio-Ausgabe umschalten:** Unter Steuerung › Steuern stehen die aktiven Wiedergabegeräte des PCs (Lautsprecher, Headset, Monitor …); das aktuelle ist markiert, Antippen schaltet um. Das Kommunikationsgerät (Discord, Teams) bleibt, wie es ist. An- und Abstecken erscheint nach spätestens 15 s.
 - **Szenen:** neuer Schritt „PC-Aktion › Audio-Ausgabe wählen“ mit Geräteauswahl (z. B. „Zocken“ schaltet aufs Headset).
