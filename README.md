@@ -10,6 +10,16 @@ Home-Assistant-Add-on-Repository von Cyborg11.
 
 | Add-on | Beschreibung | Stand |
 |---|---|---|
-| `pc_companion_hub` | Hub + PWA für [PC-Companion](https://github.com/Cyborg11/PCCompanion) (Dashboard, Wake-on-LAN) | 0.5.0 |
+| `pc_companion_hub` | Hub + PWA für [PC-Companion](https://github.com/Cyborg11/PCCompanion) (Dashboard, Steuerung, Tools, Wake-on-LAN) | siehe [CHANGELOG](pc_companion_hub/CHANGELOG.md) |
 
-HA installiert immer den Stand von `main`; Updates erscheinen nur, wenn `version` in der `config.yaml` des Add-ons erhöht wurde. Nie direkt auf `main` committen – Branch + Pull Request.
+HA installiert immer den Stand von `main`; Updates erscheinen nur, wenn `version` in der `config.yaml` des Add-ons erhöht wurde.
+
+## Wartung
+
+- **`main` ist geschützt** (Ruleset): Änderungen nur per Pull Request, Squash-Merge, und nur wenn die Checks `pc-companion-hub`
+  (Tests) sowie `addon-image (aarch64)` und `addon-image (amd64)` (Image-Bau wie im Supervisor) grün sind. Kein Force-Push, kein Löschen.
+- **Dependabot** schlägt jeden Montag Paket-Updates vor: kleine Updates (minor, patch) als ein Sammel-PR, Hauptversionen einzeln,
+  dazu Updates der GitHub-Actions. Die Konfiguration steht in `.github/dependabot.yml`.
+- **Vor dem Merge eines Paket-Updates** im PR `version` in `pc_companion_hub/config.yaml` erhöhen und einen Eintrag in
+  `CHANGELOG.md` schreiben, sonst kommt das Update nie bei Home Assistant an. Updates nur der Actions brauchen das nicht.
+- **Das Basisimage** (`pc_companion_hub/build.yaml`, Alpine) aktualisiert Dependabot nicht; das bleibt Handarbeit.

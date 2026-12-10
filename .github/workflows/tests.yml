@@ -1,4 +1,5 @@
 # Hub-Tests bei jedem Pull Request und jedem Push auf main (PC-Companion Phase 11.2).
+# Die Jobs pc-companion-hub und addon-image sind für main Pflicht (Ruleset, Phase 12.2).
 name: Tests
 
 on:
@@ -39,3 +40,36 @@ jobs:
         run: python -m pytest -q -p no:cacheprovider
       - name: JavaScript-Syntax
         run: for f in app/static/*.js; do node --check "$f" || exit 1; done
+
+  # Baut das Add-on-Image wie der Supervisor (Basisimage aus build.yaml, Alpine/musl) und lädt die App darin.
+  # So fällt ein Paket-Update ohne passendes Wheel oder mit unverträglichen Versionen in der CI auf
+  # und nicht erst beim Update auf dem Pi. aarch64 baut nativ auf einem ARM-Runner.
+  addon-image:
+    name: addon-image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pc_companion_hub
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image bauen
+        run: |
+          base=$(sed -n 's/^ *${{ matrix.arch }}: *//p' build.yaml | tr -d '\r')
+          if [ -z "$base" ]; then echo "Kein Basisimage für ${{ matrix.arch }} in build.yaml"; exit 1; fi
+          echo "Basisimage: $base"
+          docker build --pull --build-arg BUILD_FROM="$base" -t pcc-hub-test .
+      - name: Pakete und App im Image prüfen
+        run: |
+          docker run --rm --entrypoint python3 pcc-hub-test --version
+          docker run --rm --entrypoint python3 pcc-hub-test -m pip check
+          docker run --rm --entrypoint python3 -w /app -e HUB_NO_AUTOCREATE=1 pcc-hub-test -c "import app.main, uvloop, httptools, watchfiles; print('App laedt im Image')"
+          docker run --rm --entrypoint tailscaled pcc-hub-test --version

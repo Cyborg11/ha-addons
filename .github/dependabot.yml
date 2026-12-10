@@ -1,0 +1,33 @@
+# Automatische Update-PRs (PC-Companion Phase 12.2).
+# Wöchentlich: kleine Updates (minor, patch) als ein Sammel-PR, Hauptversionen einzeln.
+# Jeder PR läuft durch die CI (Tests und Image-Bau für beide Architekturen).
+# Wichtig: Ein Paket-Update erreicht Home Assistant erst, wenn `version` in pc_companion_hub/config.yaml steigt.
+# Vor dem Merge deshalb Version und CHANGELOG im PR nachziehen (README, Abschnitt Wartung).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /pc_companion_hub
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(hub)"
+    groups:
+      hub-kleine-updates:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]
