@@ -1,4 +1,4 @@
 # Für Tests und CI, nicht im Add-on-Image.
 -r requirements.txt
 pytest==9.2.0
-httpx2==2.18.0
+httpx2==2.18.1

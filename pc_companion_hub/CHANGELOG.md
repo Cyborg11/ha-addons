@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.47.1
+- **Paket-Updates** (erste Runde von Dependabot): websockets 17.4, FastAPI 0.165, Starlette 1.10, uvicorn 0.55, httpx 0.29, Pydantic 2.14.4 und weitere kleine Updates. Keine sichtbare Änderung. Vor dem Merge baute die CI das Image für aarch64 und amd64 und prüfte darin eine echte WebSocket-Verbindung zum Hub.
+
 ## 0.47.0
 - **Kachel-Hub:** Der Reiter „KI-Tools“ heißt jetzt **Tools** und sammelt alle eigenen Web-Oberflächen, nicht nur die des PCs. Kacheln aus der Option `tools` bekommen optional eine Gruppe (z. B. „KI“, „Haus“), ein Symbol und `on_pc: true` für Seiten, die auf dem PC laufen.
 - **Erreichbarkeit:** Ein Punkt an jeder Kachel zeigt, ob die Seite antwortet (grün erreichbar, orange Fehler 5xx, rot nicht erreichbar). Der Hub prüft das alle 30 s, aber nur, solange die App offen ist; ohne Anmeldedaten, nur der Statuscode zählt. Tailscale-Adressen prüft er über seinen eigenen Tailscale-Knoten (`tailscale_authkey`), dazu öffnet er nur auf 127.0.0.1 einen Proxy. Abschaltbar mit `tools_check: false`.

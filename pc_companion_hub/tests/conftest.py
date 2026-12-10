@@ -1,4 +1,4 @@
-"""Tests schreiben nie nach /data (Add-on) bzw. C:\data (Windows): ohne ausdrückliches data_dir landet alles in einem temporären Ordner."""
+r"""Tests schreiben nie nach /data (Add-on) bzw. C:\data (Windows): ohne ausdrückliches data_dir landet alles in einem temporären Ordner."""
 import time
 
 import pytest
