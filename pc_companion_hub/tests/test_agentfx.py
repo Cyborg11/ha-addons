@@ -319,3 +319,23 @@ def test_claude_overview_needs_full_access_and_is_relayed(client):
     n = len(client.calls)
     client.get("/api/claude", headers=MASTER)
     assert len(client.calls) == n + 1 and client.calls[-1]["path"] == "/api/claude"
+
+
+# ---- Audio-Ausgabe (Phase 11.16) ----
+def test_audio_outputs_are_relayed_and_readable_by_view_devices(client):
+    h = {"Authorization": "Bearer " + view_token(client)}
+    assert client.get("/api/audio/outputs?pc=ki-pc&evil=1", headers=h).status_code == 200
+    last = client.calls[-1]
+    assert last["pc"] == "ki-pc" and last["path"] == "/api/audio/outputs" and last["method"] == "GET" and not last["params"]
+    assert client.get("/api/audio/outputs").status_code == 401
+
+
+def test_audio_output_action_needs_write_rights_and_is_logged(client):
+    v = {"Authorization": "Bearer " + view_token(client)}
+    n = len(client.calls)
+    assert client.post("/api/action/audio_output", headers=v, json={"device": "Kraken"}).status_code == 403
+    assert len(client.calls) == n
+    assert client.post("/api/action/audio_output", headers=MASTER, json={"device": "Kraken"}).status_code == 200
+    assert client.calls[-1]["action"] == "audio_output" and client.calls[-1]["body"] == {"device": "Kraken"}
+    raw = json.dumps(client.get("/api/audit", headers=MASTER).json(), ensure_ascii=False)
+    assert "Aktion: audio_output" in raw and "device=Kraken" in raw

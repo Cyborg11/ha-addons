@@ -35,7 +35,7 @@ TRUSTED_PROXY_IPS = {"172.30.32.2"}
 STATIC = Path(__file__).parent / "static"
 ALLOWED_ACTIONS = {
     "lock", "sleep", "standby", "shutdown", "restart", "restart_agent", "cancel_shutdown", "volume", "mute",
-    "media_play_pause", "media_next", "media_prev", "open_url", "clipboard_set", "monitor_off", "display",
+    "media_play_pause", "media_next", "media_prev", "open_url", "clipboard_set", "monitor_off", "display", "audio_output",
 }
 SAFE_ID = re.compile(r"[A-Za-z0-9._:-]{1,80}")
 CRITICAL_ACTIONS = {"shutdown", "restart", "sleep", "standby"}        # mit confirm_pin nur mit PIN
@@ -622,6 +622,11 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         if params.get("for", "game") not in ("game", "program") or ("id" in params and params["id"] and not SAFE_ID.fullmatch(params["id"])):
             raise HTTPException(status_code=400, detail="ungültige Angabe")
         return await relay(request, hub, "GET", "/api/guard", params=params)
+
+    @app.get("/api/audio/outputs", dependencies=[Depends(require_ui_token)])
+    async def audio_outputs(request: Request, hub: Hub = Depends(get_hub)):
+        """Wiedergabegeräte des PCs (Phase 11.16, nur lesend); umgeschaltet wird über die Aktion audio_output."""
+        return await relay(request, hub, "GET", "/api/audio/outputs")
 
     @app.get("/api/steam/status", dependencies=[Depends(require_ui_token)])
     async def steam_status(request: Request, hub: Hub = Depends(get_hub)):
