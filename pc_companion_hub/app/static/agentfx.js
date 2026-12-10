@@ -224,7 +224,33 @@
     } catch (e) { /* Verlauf ist nur Zusatz */ }
   }
 
+  // ---- Audio-Ausgabe (Phase 11.16): Standard-Wiedergabegerät wählen; das aktuelle ist markiert ----
+  async function loadAudio() {
+    const box = $("audio_list"), info = $("audio_msg");
+    if (!features.includes("audio_output")) { box.textContent = ""; return; }
+    let d;
+    try { d = await call("api/audio/outputs"); } catch (e) { info.textContent = "Geräte nicht lesbar: " + e.message; return; }
+    box.textContent = "";
+    info.textContent = (d.outputs || []).length ? "" : "Keine aktiven Wiedergabegeräte.";
+    for (const o of d.outputs || []) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "segbtn" + (o.default ? " on" : "");
+      b.textContent = o.name;
+      b.title = o.default ? "aktuelle Ausgabe" : (o.communications ? "Kommunikationsgerät (Discord, Teams)" : "als Ausgabe wählen");
+      b.onclick = async () => {
+        if (o.default) return;
+        info.textContent = "…";
+        try { await call("api/action/audio_output", "POST", { device: o.id }); info.textContent = "Ausgabe: " + o.name + " ✓"; }
+        catch (e) { info.textContent = "Fehler: " + e.message; }
+        loadAudio();
+      };
+      box.append(b);
+    }
+  }
+
   whileVisible("ctrl", loadProcesses, 8000);
+  whileVisible("ctrl", loadAudio, 15000);                                       // An- und Abstecken erscheint nach spätestens 15 s
   whileVisible("tools", () => { loadHistory(); loadPrograms(); }, 10000);      // Programme (ComfyUI …) stehen bei den KI-Tools
-  window.addEventListener("pcc:features", () => { loadPrograms(); });
+  window.addEventListener("pcc:features", () => { loadPrograms(); if (!document.querySelector('[data-view="ctrl"]').hidden) loadAudio(); });
 })();

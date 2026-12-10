@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const ACTIONS = {
     lock: "Sperren", sleep: "Ruhezustand", standby: "Energiesparmodus", shutdown: "Herunterfahren", restart: "Neustart", monitor_off: "Bildschirm aus", display: "Anzeigeprofil",
-    mute: "Stumm schalten", volume: "Lautstärke setzen", media_play_pause: "Wiedergabe/Pause", media_next: "Nächster Titel", media_prev: "Vorheriger Titel",
+    mute: "Stumm schalten", volume: "Lautstärke setzen", audio_output: "Audio-Ausgabe wählen", media_play_pause: "Wiedergabe/Pause", media_next: "Nächster Titel", media_prev: "Vorheriger Titel",
   };
   const DISPLAY = { extend: "Erweitern", clone: "Duplizieren", internal: "Nur PC-Bildschirm", external: "Nur Zweitbildschirm" };
   const POWER = { standby: "Energiesparmodus", sleep: "Ruhezustand", shutdown: "Herunterfahren" };
@@ -13,7 +13,7 @@
     ["program_stop", "Programm beenden"], ["program_start", "Programm starten"], ["game_launch", "Spiel starten"], ["game_stop", "Spiel beenden"],
     ["action", "PC-Aktion"], ["power_plan", "Energie-Plan"], ["ha_scene", "Home-Assistant-Szene"], ["wait", "Warten"], ["notify", "Nachricht senden"],
   ];
-  let scenes = [], limits = { max_steps: 30, max_wait_s: 300, actions: Object.keys(ACTIONS) }, editing = null, steps = [], lists = { programs: null, games: null };
+  let scenes = [], limits = { max_steps: 30, max_wait_s: 300, actions: Object.keys(ACTIONS) }, editing = null, steps = [], lists = { programs: null, games: null, audio: null };
 
   async function call(method, path, body) {
     const r = await fetch(pcq(path), { method, headers: { ...authHeaders(), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -93,6 +93,9 @@
   async function ensureLists() {
     if (!lists.programs) { try { lists.programs = (await call("GET", "api/programs")).programs || []; } catch (e) { lists.programs = []; } }
     if (!lists.games) { try { lists.games = (await call("GET", "api/steam/games?sort=name")).games || []; } catch (e) { lists.games = []; } }
+    if (!lists.audio) {
+      try { lists.audio = features.includes("audio_output") ? (await call("GET", "api/audio/outputs")).outputs || [] : []; } catch (e) { lists.audio = []; }
+    }
   }
   function field(el, label) {
     const w = document.createElement("label");
@@ -131,10 +134,18 @@
         const w = document.createElement("label"); w.className = "chk"; w.append(c, document.createTextNode(" auch starten, wenn ein anderes Spiel läuft")); out.push(w);
       }
     } else if (t === "action") {
-      out.push(field(select((limits.actions || Object.keys(ACTIONS)).map(a => [a, ACTIONS[a] || a]), st.name || "lock", v => { st.name = v; if (v === "volume" && st.level == null) st.level = 30; if (v !== "volume") delete st.level; if (v === "display" && !st.mode) st.mode = "extend"; if (v !== "display") delete st.mode; render(); }), "Aktion"));
+      out.push(field(select((limits.actions || Object.keys(ACTIONS)).map(a => [a, ACTIONS[a] || a]), st.name || "lock", v => { st.name = v; if (v === "volume" && st.level == null) st.level = 30; if (v !== "volume") delete st.level; if (v === "display" && !st.mode) st.mode = "extend"; if (v !== "display") delete st.mode; if (v !== "audio_output") delete st.device; render(); }), "Aktion"));
       if (!st.name) st.name = "lock";
       if (st.name === "display") out.push(field(select(Object.entries(DISPLAY), st.mode || "extend", v => { st.mode = v; }), "Anzeige"));
       if (st.name === "volume") out.push(field(input("number", st.level == null ? 30 : st.level, v => { st.level = v; }, { min: 0, max: 100 }), "Lautstärke (0–100)"));
+      if (st.name === "audio_output") {                 // gespeichert wird der Gerätename; der Agent findet auch einen eindeutigen Teil davon
+        const opts = (lists.audio || []).map(o => [o.name, o.name]);
+        if (st.device && !opts.some(o => o[0] === st.device)) opts.unshift([st.device, st.device]);
+        if (opts.length) {
+          if (!st.device) st.device = opts[0][0];
+          out.push(field(select(opts, st.device, v => { st.device = v; }), "Ausgabegerät"));
+        } else out.push(field(input("text", st.device || "", v => { st.device = v.trim(); }, { placeholder: "z. B. Kraken", maxLength: 200 }), "Ausgabegerät (Name oder Teil)"));
+      }
     } else if (t === "power_plan") {
       const cur = st.cancel ? "cancel" : (st.after_job || "standby");
       out.push(field(select([...Object.entries(POWER).map(([k, l]) => [k, "Nach dem letzten Job: " + l]), ["cancel", "Energie-Plan aufheben"]], cur, v => {
@@ -204,5 +215,5 @@
   for (const [k, l] of TYPES) $("sc_add").append(new Option(l, k));
 
   let loadedPc = null;
-  window.addEventListener("pcc:state", () => { if (loadedPc !== current) { loadedPc = current; lists = { programs: null, games: null }; load(); } });
+  window.addEventListener("pcc:state", () => { if (loadedPc !== current) { loadedPc = current; lists = { programs: null, games: null, audio: null }; load(); } });
 })();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.46.0
+- **Audio-Ausgabe umschalten:** Unter Steuerung › Steuern stehen die aktiven Wiedergabegeräte des PCs (Lautsprecher, Headset, Monitor …); das aktuelle ist markiert, Antippen schaltet um. Das Kommunikationsgerät (Discord, Teams) bleibt, wie es ist. An- und Abstecken erscheint nach spätestens 15 s.
+- **Szenen:** neuer Schritt „PC-Aktion › Audio-Ausgabe wählen“ mit Geräteauswahl (z. B. „Zocken“ schaltet aufs Headset).
+- Braucht den neuen Agenten (Phase 11.16, Feature `audio_output`). Ältere Agenten zeigen den Bereich nicht.
+
 ## 0.45.0
 - **KI-Galerie:** Die Großansicht zeigt unter dem Bild „Prompt & Parameter“: Prompt, Negativ-Prompt, Seed, Modell, LoRAs und die ursprüngliche Anfrage, jeweils mit „Kopieren“. Die Werte kommen aus der JSON-Datei, die SIG neben jedes Bild legt, oder aus dem PNG (A1111, ComfyUI).
 - **Videos** (mp4, webm) erscheinen in der Galerie mit Standbild und ▶ und lassen sich in der Großansicht abspielen.

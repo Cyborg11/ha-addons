@@ -407,3 +407,21 @@ def test_display_profile_step_needs_a_valid_mode():
     for bad in ({"type": "action", "name": "display"}, {"type": "action", "name": "display", "mode": "mirror"}):
         with pytest.raises(sc.SceneError):
             sc.clean_step(bad)
+
+
+def test_audio_output_step_needs_a_device_and_sends_it():
+    assert sc.clean_step({"type": "action", "name": "audio_output", "device": " Headset (Razer Kraken V3 Pro) "}) == \
+        {"type": "action", "name": "audio_output", "device": "Headset (Razer Kraken V3 Pro)"}
+    for bad in ({"type": "action", "name": "audio_output"}, {"type": "action", "name": "audio_output", "device": "  "},
+                {"type": "action", "name": "audio_output", "device": 5}):
+        with pytest.raises(sc.SceneError):
+            sc.clean_step(bad)
+    assert len(sc.clean_step({"type": "action", "name": "audio_output", "device": "x" * 300})["device"]) == 200
+    assert "audio_output" in sc.SCENE_ACTIONS
+    assert sc.action_body({"name": "audio_output", "device": "Kraken"}) == {"device": "Kraken"}
+    assert sc.action_body({"name": "volume", "level": 5}) == {"level": 5}
+    assert sc.action_body({"name": "display", "mode": "clone"}) == {"mode": "clone"}
+    assert sc.action_body({"name": "lock"}) is None
+    rig = Rig()
+    run = rig.run({"name": "Headset", "steps": [{"type": "action", "name": "audio_output", "device": "Kraken"}]})
+    assert run["state"] == "ok" and rig.actions == [("audio_output", {"device": "Kraken"})]

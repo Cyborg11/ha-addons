@@ -30,6 +30,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 | Dateien am PC (Tab „Dateien“) | `browse.folders:` mit den freigegebenen Ordnern; nur ansehen und herunterladen (bis 100 MB), versteckte Dateien und Verknüpfungen nach außen bleiben unsichtbar; nur mit Vollzugriff, Downloads im Protokoll |
 | Gesundheit & Statistik | keine (Agent mit Feature `health`); `lhm.enabled` für die Prüfung von LibreHardwareMonitor |
 | Anzeige (Erweitern/Duplizieren/Nur …) | keine (Windows) |
+| Audio-Ausgabe (Steuerung › Steuern) | keine (Windows, Agent mit Feature `audio_output`); `audio.hide_outputs` am Agenten blendet Geräte nach Namensteil aus, z. B. `["Steam Streaming"]` |
 | Fernbedienung light | `remote_input.enabled: true` am Agenten **und** `confirm_pin` im Add-on, siehe „Fernbedienung“ |
 | Zwischenablage vom PC holen | `clipboard.allow_read: true` |
 | Job-Abbruch | die Tools (SIG, MediaAI) über `ai-core` mit `aicore.pcc` |
@@ -159,7 +160,7 @@ Maus und Tastatur des PCs vom Handy (Tab „Steuerung“, Panel „Fernbedienung
 
 ## Szenen
 
-Unter **Steuerung → Automatik** legst du Abfolgen an („Zocken“, „Über Nacht rendern“). Jeder Schritt ist ein fester Baustein: Programm/Spiel starten oder beenden, PC-Aktion, Energie-Plan,
+Unter **Steuerung → Automatik** legst du Abfolgen an („Zocken“, „Über Nacht rendern“). Jeder Schritt ist ein fester Baustein: Programm/Spiel starten oder beenden, PC-Aktion (auch Anzeigeprofil, Lautstärke und Audio-Ausgabe), Energie-Plan,
 Home-Assistant-Szene (`scene.<name>`, braucht die Home-Assistant-Anbindung des Add-ons), Warten (bis 300 s), Nachricht senden. Die Szenen liegen im Hub (`/data/scenes.json`), höchstens 20 mit je 30 Schritten.
 Beim Ausführen zeigt eine Karte den Fortschritt; schlägt ein Schritt fehl, stoppt die Szene (die übrigen Schritte werden übersprungen). „PC bei Bedarf aufwecken“ sendet das Magic Packet und wartet auf den Agenten
 (Zeiten wie bei „Aufwecken und starten“). Nur Geräte mit Vollzugriff dürfen Szenen sehen und ausführen; Nur-Ansicht-Geräte sehen sie nicht auf dem Dashboard.
