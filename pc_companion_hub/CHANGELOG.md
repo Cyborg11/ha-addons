@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.0
+- **Kachel-Hub:** Der Reiter „KI-Tools“ heißt jetzt **Tools** und sammelt alle eigenen Web-Oberflächen, nicht nur die des PCs. Kacheln aus der Option `tools` bekommen optional eine Gruppe (z. B. „KI“, „Haus“), ein Symbol und `on_pc: true` für Seiten, die auf dem PC laufen.
+- **Erreichbarkeit:** Ein Punkt an jeder Kachel zeigt, ob die Seite antwortet (grün erreichbar, orange Fehler 5xx, rot nicht erreichbar). Der Hub prüft das alle 30 s, aber nur, solange die App offen ist; ohne Anmeldedaten, nur der Statuscode zählt. Tailscale-Adressen prüft er über seinen eigenen Tailscale-Knoten (`tailscale_authkey`), dazu öffnet er nur auf 127.0.0.1 einen Proxy. Abschaltbar mit `tools_check: false`.
+- **Bei ausgeschaltetem PC** zeigt die Offline-Seite unter „PC aufwecken“ die Kacheln, die nicht am PC hängen (Home Assistant, NAS …).
+- Neue App-Verknüpfung „Tools“ (lange auf das App-Symbol drücken).
+
 ## 0.46.1
 - App-Symbol zusätzlich als PNG (192 und 512 px), getrennt nach normal (abgerundet) und `maskable` (volle Fläche für Android). Die App-Verknüpfungen (Aufwecken, Energiesparmodus, Spiele) haben jetzt PNG-Symbole, die Android zuverlässig anzeigt; iOS bekommt ein eigenes Startbildschirm-Symbol. Nach dem Update ggf. die App neu zum Startbildschirm hinzufügen, damit das neue Symbol erscheint.
 

@@ -277,29 +277,93 @@ function renderJob(s) {
   if (j.has_preview) loadPreview(j);
 }
 
-/* ---------------- KI-Tools (Kacheln) ---------------- */
+/* ---------------- Tools (Kachel-Hub) ---------------- */
+// Feste Symbole (Option icon); ohne Symbol zeigt die Kachel den Anfangsbuchstaben
+const TILE_ICONS = {
+  ai: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
+  bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5"/>',
+  home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 14h.01"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  drink: '<path d="M6 3h12l-1.5 17a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1zM6.5 8h11"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+};
+const TILE_STATE = { up: "erreichbar", error: "antwortet mit Fehler", down: "nicht erreichbar", pc_off: "PC ist aus", waking: "PC startet …" };
 let toolsKey = "";
-function renderTools(list) {
-  const key = JSON.stringify(list);
-  if (key === toolsKey) return;
-  toolsKey = key;
-  const box = $("tiles");
+
+function tileIcon(t) {
+  const s = document.createElement("span");
+  s.className = "ticon";
+  if (TILE_ICONS[t.icon]) {
+    s.innerHTML = '<svg viewBox="0 0 24 24">' + TILE_ICONS[t.icon] + "</svg>";       // nur feste Symbole, nie Text aus der Option
+  } else {
+    let h = 0;
+    for (const ch of t.name) h = (h * 31 + ch.codePointAt(0)) % 360;
+    s.style.background = "hsl(" + h + " 40% 28%)";
+    s.textContent = [...t.name.trim()][0]?.toUpperCase() || "?";
+  }
+  if (t.state) { const i = document.createElement("i"); i.className = "t-" + t.state; s.appendChild(i); }
+  return s;
+}
+
+function tileEl(t, u) {
+  const off = t.state === "pc_off" || t.state === "waking";      // Seite läuft auf dem PC, der ist gerade nicht da: kein Link
+  const el = document.createElement(off ? "div" : "a");
+  el.className = "tile" + (off ? " off" : "");
+  if (!off) { el.href = u.href; el.target = "_blank"; el.rel = "noopener"; }
+  const d = document.createElement("div");
+  d.className = "tbody";
+  const b = document.createElement("b"); b.textContent = t.name;
+  const sm = document.createElement("small");
+  sm.textContent = (TILE_STATE[t.state] ? TILE_STATE[t.state] + " · " : "") + u.host;
+  sm.title = u.host;
+  d.append(b, sm);
+  el.append(tileIcon(t), d);
+  if (!off) el.insertAdjacentHTML("beforeend", '<svg class="go" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>');
+  return el;
+}
+
+function fillTiles(box, list) {
   box.innerHTML = "";
-  $("notools").hidden = list.length > 0;
+  const groups = new Map();                       // Reihenfolge wie in der Option; Kacheln ohne Gruppe zum Schluss
   for (const t of list) {
     let u;
     try { u = new URL(t.url); } catch (e) { continue; }
     if (u.protocol !== "http:" && u.protocol !== "https:") continue;
-    const a = document.createElement("a");
-    a.className = "tile"; a.href = u.href; a.target = "_blank"; a.rel = "noopener";
-    const d = document.createElement("div");
-    const b = document.createElement("b"); b.textContent = t.name;
-    const sm = document.createElement("small"); sm.textContent = u.host;
-    d.append(b, sm);
-    a.append(d);
-    a.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>');
-    box.appendChild(a);
+    const g = t.group || "";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(tileEl(t, u));
   }
+  const named = [...groups.keys()].some(g => g);
+  for (const g of [...groups.keys()].filter(g => g).concat(groups.has("") ? [""] : [])) {
+    if (named) {
+      const h = document.createElement("h4");
+      h.className = "tgroup"; h.textContent = g || "Weitere";
+      box.appendChild(h);
+    }
+    const grid = document.createElement("div");
+    grid.className = "tiles";
+    grid.append(...groups.get(g));
+    box.appendChild(grid);
+  }
+}
+
+// Reiter „Tools“: alle Kacheln. Offline-Seite: nur die, die nicht auf dem PC laufen (Home Assistant, NAS …);
+// für die PC-Kacheln steht dort schon „PC aufwecken“.
+function renderTools(list) {
+  const key = JSON.stringify(list);
+  if (key === toolsKey) return;
+  toolsKey = key;
+  $("notools").hidden = list.length > 0;
+  fillTiles($("tiles"), list);
+  const away = list.filter(t => !t.on_pc);
+  $("offtools").hidden = away.length === 0;
+  fillTiles($("offtiles"), away);
 }
 
 /* ---------------- Mehrere PCs ---------------- */

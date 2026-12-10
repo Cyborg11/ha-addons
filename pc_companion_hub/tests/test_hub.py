@@ -150,7 +150,8 @@ def test_tools_in_message_only_http_urls():
     ])
     with TestClient(create_app(opts)) as c:
         tools = c.get("/api/status", headers=AUTH).json()["tools"]
-    assert tools == [{"name": "Master Dashboard", "url": "http://100.1.2.3:7880"}]
+    assert tools == [{"name": "Master Dashboard", "url": "http://100.1.2.3:7880", "group": None, "icon": None, "on_pc": False,
+                      "state": None}]
 
 
 def test_preview_proxy_auth_and_forward(client):

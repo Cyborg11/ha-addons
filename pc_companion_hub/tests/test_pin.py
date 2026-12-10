@@ -143,7 +143,7 @@ def test_scene_criticality_rules():
 def test_manifest_shortcuts_use_only_known_deep_links():
     m = json.loads((Path(__file__).parent.parent / "app" / "static" / "manifest.webmanifest").read_text(encoding="utf-8"))
     urls = [s["url"] for s in m["shortcuts"]]
-    assert urls == ["./#do=wake", "./#do=standby", "./#do=tab:steam"] and len(m["shortcuts"]) <= 4         # Android zeigt höchstens 4
+    assert urls == ["./#do=wake", "./#do=standby", "./#do=tab:steam", "./#do=tab:tools"] and len(m["shortcuts"]) <= 4         # Android zeigt höchstens 4
     assert all(s["name"] and s["short_name"] and s["icons"] for s in m["shortcuts"]) and m["start_url"] == "./"
 
 

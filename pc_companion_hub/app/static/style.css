@@ -162,8 +162,16 @@ canvas{display:block;width:100%;height:84px;border-radius:12px;background:rgba(0
 .tile{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px;border-radius:14px;text-decoration:none;color:var(--fg);
   background:rgba(255,255,255,.05);border:1px solid var(--line);transition:transform .1s,background .2s}
 .tile:active{transform:scale(.97);background:rgba(255,255,255,.1)}
-.tile b{display:block;font-size:15px}.tile small{display:block;color:var(--dim);font-size:11px;margin-top:3px;word-break:break-all}
-.tile svg{flex:0 0 22px;color:var(--ok)}
+.tile b{display:block;font-size:15px}.tile small{display:block;color:var(--dim);font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile svg.go{flex:0 0 22px;color:var(--ok)}
+.tile .tbody{flex:1;min-width:0}
+.ticon{position:relative;flex:0 0 38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.07);font-weight:700;font-size:17px}
+.ticon svg{width:20px;height:20px}
+.ticon i{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;border:2px solid var(--bg)}
+.ticon i.t-up{background:var(--ok)}.ticon i.t-error,.ticon i.t-waking{background:var(--warn)}.ticon i.t-down{background:var(--crit)}.ticon i.t-pc_off{background:var(--dim)}
+.tile.off{opacity:.6}
+.offtools{margin-top:18px;text-align:left}.offtools h3{margin:0 0 10px;text-align:center}
+.tgroup{margin:16px 0 8px;font-size:12px;font-weight:650;color:var(--dim)}.tgroup:first-child{margin-top:0}
 .hint{color:var(--dim);font-size:13px;line-height:1.5;margin:0}.hint code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
 @media (orientation:landscape) and (max-height:540px){.jimg{flex-basis:56px;height:56px}.job{padding:8px 12px}}
 

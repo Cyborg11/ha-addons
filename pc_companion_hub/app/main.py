@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
-from . import energy as energy_mod, scenes as scenes_mod, schedules as schedules_mod
+from . import energy as energy_mod, scenes as scenes_mod, schedules as schedules_mod, tiles as tiles_mod
 from .tsdiag import HostMemory, Tailnet
 from .wol import send_magic_packet
 
@@ -138,6 +138,10 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     for pid_, h_ in hubs.items():                 # „zuletzt online“ auch nach einem Neustart des Hubs kennen
         h_.last_seen = history.last_t(pid_)
     tailnet, host_memory = Tailnet(), HostMemory(data_dir / "agent_hosts.json")    # Offline-Diagnose (Phase 11.9)
+    # Kachel-Hub: Erreichbarkeit der Kacheln prüfen (abschaltbar mit tools_check: false); Tailscale-Adressen über den Proxy aus run.sh
+    tile_checker = tiles_mod.TileChecker(os.environ.get("HUB_TS_PROXY")) if opts.get("tools_check", True) is not False else None
+    for h_ in hubs.values():
+        h_.tile_checker = tile_checker
     for h_ in hubs.values():
         h_.tailnet, h_.host_memory = tailnet, host_memory
     ha = notify_mod.HaNotifier(opts.get("notify_service", ""), os.environ.get("SUPERVISOR_TOKEN"),
@@ -242,6 +246,8 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     async def lifespan(app: FastAPI):
         tasks = [asyncio.create_task(h.run()) for h in hubs.values()] + [asyncio.create_task(scheduler.run()), asyncio.create_task(energy_ha_loop()),
                                                                           asyncio.create_task(health_loop()), asyncio.create_task(claude_loop())]
+        if tile_checker is not None:
+            tasks.append(asyncio.create_task(tile_checker.run(lambda: [u for h_ in hubs.values() for u in h_.tile_urls()], lambda: bool(clients))))
         yield
         for t in tasks:
             t.cancel()
@@ -250,6 +256,8 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             h.stop()
             await h.aclose()
         await tailnet.aclose()
+        if tile_checker is not None:
+            await tile_checker.aclose()
 
     app = FastAPI(title="PC-Companion Hub", lifespan=lifespan)
 
@@ -261,6 +269,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         return resp
     app.state.hub = hub
     app.state.hubs = hubs
+    app.state.tile_checker = tile_checker
 
     def get_hub(pc: str | None = Query(default=None)) -> Hub:
         if pc is None:
@@ -1038,6 +1047,8 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             return
         await websocket.accept()
         clients.add(websocket)
+        if tile_checker is not None:
+            tile_checker.kick()                 # Kacheln gleich prüfen, nicht erst im nächsten Takt
         if who["kind"] == "device":
             ws_devices[websocket] = who["id"]
         try:

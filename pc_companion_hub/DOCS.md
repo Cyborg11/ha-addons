@@ -56,7 +56,7 @@ Die Karte „Verlauf“ unten im Dashboard zeigt Kennzahlen über Stunden bis 7 
 
 ## Rechte und Protokoll
 
-Jedes gekoppelte Gerät hat eine Rolle: **Vollzugriff** oder **Nur ansehen**. Letzteres eignet sich für ein Wanddisplay oder für Familie: Es zeigt Dashboard und KI-Tools, aber keine Steuerung, keinen Dateitransfer und kein Aufwecken. Die Rolle legst du beim QR-Koppeln fest („Rechte des neuen Geräts“) oder änderst sie in der Geräteliste. Die Anmeldung per PIN und `ui_token` sowie der HA-Zugang haben immer Vollzugriff.
+Jedes gekoppelte Gerät hat eine Rolle: **Vollzugriff** oder **Nur ansehen**. Letzteres eignet sich für ein Wanddisplay oder für Familie: Es zeigt Dashboard und Tools, aber keine Steuerung, keinen Dateitransfer und kein Aufwecken. Die Rolle legst du beim QR-Koppeln fest („Rechte des neuen Geräts“) oder änderst sie in der Geräteliste. Die Anmeldung per PIN und `ui_token` sowie der HA-Zugang haben immer Vollzugriff.
 
 Das **Protokoll** („Steuerung“ → „Protokoll“) listet die letzten Aktionen: wer, wann, welcher PC, Ergebnis. Es ist nur mit Vollzugriff sichtbar.
 
@@ -84,7 +84,7 @@ Bei mehreren PCs zeigt die Leiste oben je PC einen Knopf mit Statuspunkt, dazu �
 Die Oberfläche liegt auf Port **8099**: `http://<pi-ip>:8099/`. Beim ersten Öffnen die `pin` eingeben (oder das `ui_token`). Das Add-on läuft mit `host_network`, damit das Wake-on-LAN-Paket ins LAN gelangt; der Port lässt sich daher nicht umlegen.
 
 Zustände: **online** (Live-Daten), **offline** (Knopf „PC aufwecken“, zuletzt gesehen, letzte Werte, Verlauf), **startet** (Balken und Countdown bis 120 s), **Agent aus** (gelb: der PC ist an, nur der Agent antwortet nicht, z. B. nach einem Neustart ohne Anmeldung oder einem Absturz; kein Aufwecken-Knopf, dafür ein Hinweis, was am PC zu tun ist). „Agent aus“ erkennt der Hub nur mit seinem eigenen Tailscale-Knoten (`tailscale_authkey`, siehe unten): Antwortet der Agent nicht, schickt er alle 15 s einen Tailscale-Ping an den PC, den der Tailscale-Dienst dort unabhängig von Agent und Windows-Firewall beantwortet. Den PC findet er über den Rechnernamen, den der Agent zuletzt gemeldet hat (gemerkt in `/data/agent_hosts.json`), oder über `host`, wenn das die Tailscale-Adresse oder der Tailscale-Name ist. Ohne eigenen Tailscale-Knoten sieht ein PC ohne Agent weiter wie „offline“ aus.
-Reiter: **Dashboard**, **KI-Tools** (Web-Oberflächen aus `tools`, Programme des Agenten, Job-Verlauf), **Steuerung** (Unterreiter Steuern · Werkzeuge · Geräte & Protokoll), **Galerie**, **Spiele** (nur wenn der Agent Steam findet) und **Dateien**.
+Reiter: **Dashboard**, **Tools** (Kacheln aus `tools`, Programme des Agenten, Job-Verlauf), **Steuerung** (Unterreiter Steuern · Werkzeuge · Geräte & Protokoll), **Galerie**, **Spiele** (nur wenn der Agent Steam findet) und **Dateien**.
 Das Sonnen-Symbol hält den Bildschirm an (Wake Lock) – für ein altes Handy als Dauer-Display im Querformat.
 
 ## Anmeldung am Handy
@@ -107,19 +107,41 @@ Im Bereich „Datei senden“ Ziel wählen und Dateien aussuchen; der Fortschrit
 
 **Teilen-Menü (Android):** Die PWA über HTTPS installieren (Tailscale, siehe oben), dann erscheint „PC-Companion“ im Teilen-Menü von Chrome-Apps/Galerie/Dateien. Die geteilten Dateien werden hochgeladen, sobald die App offen und der PC online ist; ist er aus, warten sie im Browser-Speicher.
 
-## KI-Tools und Job-Status
+## Tools (Kachel-Hub) und Job-Status
 
 **Job-Karte:** Meldet ein Programm (SIG, MediaAI) seinen Status per `report_job` an den Agenten, erscheint oben im Dashboard eine Karte mit Fortschritt, Restzeit und Vorschaubild; fertige und fehlgeschlagene Jobs bleiben 2 Minuten sichtbar. Wartende Jobs stehen mit ihrer Position darunter. Hält ein KI-Tool die gemeinsame GPU-Sperre von ai-core, steht über der Karte, wer sie seit wann hält; mit der Agent-Option `gpu_lock.game_priority` hält der Agent sie, solange ein Spiel läuft, und neue KI-Jobs warten bis zum Spielende. Einbindung in die Programme: `docs/sig-integration.md` im PCCompanion-Repo.
 
-**Tab „KI-Tools“:** Kacheln, die in einem neuen Tab öffnen. Einrichtung über die Option `tools`:
+**Reiter „Tools“:** Kacheln für alle eigenen Web-Oberflächen, die in einem neuen Tab öffnen: die KI-Tools auf dem PC, aber auch Home Assistant, Add-ons, NAS oder Raspberry Pis. Einrichtung über die Option `tools`:
 
 ```yaml
 tools:
   - name: Master Dashboard
     url: "http://<pc-tailscale-ip-oder-name>:7880"
+    group: KI
+    icon: ai
+    on_pc: true
   - name: Smart Image Generator
-    url: "http://<pc-tailscale-ip-oder-name>:7871"
+    url: "http://<pc-tailscale-ip-oder-name>:7870"
+    group: KI
+    icon: image
+    on_pc: true
+  - name: Home Assistant
+    url: "http://<ha-adresse>:8123"
+    group: Haus
+    icon: home
 ```
+
+| Feld | Bedeutung |
+|---|---|
+| `name`, `url` | Pflicht; nur `http://` und `https://` |
+| `group` | Überschrift, unter der die Kachel steht (Reihenfolge wie in der Liste; Kacheln ohne Gruppe stehen unter „Weitere“) |
+| `icon` | eines von `ai`, `image`, `video`, `bot`, `home`, `game`, `chart`, `drink`, `server`, `files`, `music`, `link`; ohne Angabe der Anfangsbuchstabe |
+| `on_pc` | `true` für Seiten, die auf dem PC laufen: Ist er aus, prüft der Hub sie nicht und die Offline-Seite zeigt sie nicht (dort steht ja „PC aufwecken“) |
+| `check` | `false` schaltet die Prüfung für diese Kachel ab |
+
+**Erreichbarkeit:** Ein Punkt an der Kachel zeigt, ob die Seite antwortet: grün erreichbar, orange „antwortet mit Fehler“ (5xx), rot nicht erreichbar, ohne Punkt ungeprüft. Der Hub fragt dazu jede Adresse alle 30 s einmal ab, nur solange die App irgendwo offen ist, ohne Anmeldedaten und ohne Weiterleitungen zu folgen; jede Antwort unter 500 (auch eine Anmeldeseite) zählt als erreichbar. Adressen im Tailnet (`100.64.0.0/10`, `*.ts.net`) erreicht der Hub nur über seinen eigenen Tailscale-Knoten (`tailscale_authkey`): Dafür öffnet das Add-on auf `127.0.0.1` einen HTTP-Proxy dieses Knotens. Ohne eigenen Knoten erscheinen solche Kacheln als „nicht erreichbar“, obwohl das Handy sie öffnen kann, dann `check: false` setzen. `tools_check: false` schaltet die Prüfung und den Proxy ganz ab.
+
+**Bei ausgeschaltetem PC** zeigt die Offline-Seite unter „PC aufwecken“ die Kacheln ohne `on_pc`, z. B. Home Assistant und NAS. Die App-Verknüpfung „Tools“ (lange auf das App-Symbol drücken) öffnet den Reiter direkt.
 
 Das Master-Dashboard aus ai-core lauscht laut `master.json` auf der Tailscale-Adresse des PCs (Port 7880). Öffne die Links über **dieselbe Adresse**, die du in `tools` einträgst: Die Einmalanmeldung (SSO) von ai-core hängt am Cookie dieser Adresse. Das Handy muss im Tailscale-VPN sein. Eine Einbettung in die Seite selbst (iframe) funktioniert wegen der Cookie-Regeln (`SameSite=Strict`) nicht, daher öffnen die Kacheln die Seiten direkt.
 
