@@ -16,6 +16,10 @@ if bashio::config.true 'im_dashboard_einbetten'; then
   bashio::log.info "Einbetten in Dashboards ist erlaubt."
 fi
 
+if bashio::config.false 'sensoren_in_home_assistant'; then
+  export TRINK_HA_SENSORS=0
+fi
+
 mkdir -p "${DATA_DIR}"
 
 if bashio::config.true 'benutzer_zuruecksetzen'; then

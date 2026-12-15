@@ -10,12 +10,16 @@
  *   PORT                  Standard: 3000
  *   HOST                  Standard: 0.0.0.0
  *   DATA_DIR              Ordner für alle Daten und Sicherungen, Standard: ./data
+ *   TRINK_HA_SENSORS      0 schaltet die Sensoren in Home Assistant ab (siehe ha.js). Standard: an, sobald ein Zugang da ist.
+ *   TRINK_HA_URL          Adresse der REST-API von Home Assistant, Standard im Add-on: http://supervisor/core/api
+ *   TRINK_HA_TOKEN        Zugriffstoken dafür, Standard im Add-on: SUPERVISOR_TOKEN
  * (TRINK_USER und TRINK_PASSWORD der ersten Version werden als Ersatz für die beiden ersten Angaben akzeptiert.)
  */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const ha = require('./ha');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -93,7 +97,17 @@ function flush() {
 function touch() {
   state.rev++;
   if (!saveTimer) saveTimer = setTimeout(flush, 150);
+  haSync.changed();
 }
+
+/* ---------- Sensoren in Home Assistant ---------- */
+const haSync = ha.createSync({
+  enabled: !/^(0|false|no)$/i.test(process.env.TRINK_HA_SENSORS || ''),
+  url: process.env.TRINK_HA_URL || (process.env.SUPERVISOR_TOKEN ? 'http://supervisor/core/api' : ''),
+  token: process.env.TRINK_HA_TOKEN || process.env.SUPERVISOR_TOKEN || '',
+  dataDir: DATA_DIR,
+  getState: () => state,
+});
 
 /* ---------- Benutzer ---------- */
 let users = readJsonFile(USERS_FILE, { users: [] }).users || [];
@@ -595,10 +609,13 @@ bootstrap().then(() => {
   server.listen(PORT, HOST, () => {
     console.log('Trinkprotokoll läuft auf http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT);
     console.log('Daten: ' + DATA_DIR + ' (' + eventCount() + ' Einträge bei ' + state.order.length + (state.order.length === 1 ? ' Baby, ' : ' Babys, ') + users.length + ' Benutzer)');
+    console.log(haSync.enabled ? 'Sensoren in Home Assistant: an.' : 'Sensoren in Home Assistant: aus.');
+    haSync.start();
   });
 });
 
 function shutdown() {
+  haSync.stop();
   try { flush(); backup(); } catch (e) { console.error(e.message); }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();

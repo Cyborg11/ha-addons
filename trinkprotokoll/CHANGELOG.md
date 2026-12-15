@@ -6,6 +6,12 @@ Format: neueste Version oben. Bei jeder neuen Version `version` in `config.yaml`
 
 - (hier neue Änderungen sammeln)
 
+## 1.5.0
+
+- Neu: Sensoren in Home Assistant für jedes Baby: letzte Mahlzeit, letztes Stillen (mit der Seite, die als Nächstes dran ist), letzte Windel, wach seit, Mahlzeiten und Trinkmenge heute, Gewicht, Temperatur und letztes Medikament. Damit lassen sich die Werte im Dashboard anzeigen und in Automationen nutzen.
+- Jeder Sensor hat das Attribut `ansage` mit einem fertigen Satz zum Vorlesen. In der Dokumentation steht, wie Alexa oder Assist damit auf „Wann hat Emma getrunken?“ antwortet.
+- Neue Option `sensoren_in_home_assistant` (Standard: an). Das Add-on braucht dafür Zugriff auf die API von Home Assistant.
+
 ## 1.4.0
 
 - Neu: Einträge im Verlauf lassen sich bearbeiten. Eintrag antippen, Werte ändern (zum Beispiel die Trinkmenge oder die Uhrzeit), „Änderung speichern“. Es gibt „Rückgängig“ im Hinweis nach dem Speichern. Der ursprüngliche Ersteller des Eintrags bleibt erhalten. Betrachter können nichts bearbeiten.
