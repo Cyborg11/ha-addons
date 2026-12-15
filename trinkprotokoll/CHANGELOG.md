@@ -6,6 +6,13 @@ Format: neueste Version oben. Bei jeder neuen Version `version` in `config.yaml`
 
 - (hier neue Änderungen sammeln)
 
+## 1.6.0
+
+- Neu: Einträge aus Home Assistant. Ein Skript, eine Automation oder eine Taste löst das Ereignis `trinkprotokoll_eintrag` aus (zum Beispiel Flasche mit 120 ml), das Add-on trägt ein und antwortet mit dem Ereignis `trinkprotokoll_eingetragen` und einem Bestätigungssatz zum Vorlesen. Die Werte werden wie in der App geprüft.
+- Eine Flasche ohne Mengenangabe übernimmt Menge und Nahrung der letzten Flasche. So reicht eine feste Alexa-Routine wie „Alexa, Emma hat getrunken“.
+- Die Dokumentation zeigt Skripte für Alexa (wie zuletzt, feste Mengen) und eine Assist-Automation für frei gesprochene Mengen.
+- Neue Option `eintraege_aus_home_assistant` (Standard: an).
+
 ## 1.5.0
 
 - Neu: Sensoren in Home Assistant für jedes Baby: letzte Mahlzeit, letztes Stillen (mit der Seite, die als Nächstes dran ist), letzte Windel, wach seit, Mahlzeiten und Trinkmenge heute, Gewicht, Temperatur und letztes Medikament. Damit lassen sich die Werte im Dashboard anzeigen und in Automationen nutzen.

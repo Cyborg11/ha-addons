@@ -1,6 +1,6 @@
 name: "Trinkprotokoll"
 description: "Trinkprotokoll fürs Baby mit Statistik, Wachstumskurven und Benutzerverwaltung"
-version: "1.5.0"
+version: "1.6.0"
 slug: "trinkprotokoll"
 init: false
 arch:
@@ -21,9 +21,11 @@ options:
   benutzer_zuruecksetzen: false
   im_dashboard_einbetten: false
   sensoren_in_home_assistant: true
+  eintraege_aus_home_assistant: true
 schema:
   admin_user: "str"
   admin_password: "password?"
   benutzer_zuruecksetzen: "bool"
   im_dashboard_einbetten: "bool"
   sensoren_in_home_assistant: "bool"
+  eintraege_aus_home_assistant: "bool"

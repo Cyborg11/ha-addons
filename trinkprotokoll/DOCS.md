@@ -20,6 +20,7 @@ Das Admin-Passwort gilt nur für den allerersten Start. Danach verwaltest du Ben
 | `benutzer_zuruecksetzen` | Notfall bei vergessenem Admin-Passwort: Beim nächsten Start werden alle Benutzer gelöscht und der Admin aus der Konfiguration neu angelegt. Die Einträge bleiben. Danach wieder ausschalten. |
 | `im_dashboard_einbetten` | Erlaubt, die App in einer Karte vom Typ „Webseite“ im Home-Assistant-Dashboard anzuzeigen. Standardmäßig aus. |
 | `sensoren_in_home_assistant` | Legt für jedes Baby Sensoren in Home Assistant an (letzte Mahlzeit, letzte Windel …), siehe unten. Standardmäßig an. |
+| `eintraege_aus_home_assistant` | Nimmt Einträge aus Home Assistant an, etwa per Alexa oder Assist, siehe unten. Standardmäßig an. |
 
 ## Sensoren in Home Assistant
 
@@ -98,6 +99,7 @@ Alexa kann Werte aus Home Assistant nicht von sich aus vorlesen. Üblich ist des
    ```
 
    Alexa antwortet dann zum Beispiel: „Emma hat zuletzt um 14:32 Uhr getrunken: 120 Milliliter Pre-Nahrung aus der Flasche. Das ist 2 Stunden und 10 Minuten her.“
+   Statt Alexa Media Player geht auch die eingebaute Integration **Alexa Devices**: dann die Aktion `notify.send_message` mit der Entität „Sprechen“ deines Echos als Ziel. Sie antwortet aber immer auf diesem einen Echo und nicht auf dem, das gefragt wurde.
 2. Das Skript für Alexa freigeben (Einstellungen → Sprachassistenten → Freigeben). In der Alexa-App erscheint es als Szene.
 3. In der Alexa-App eine Routine anlegen: Auslöser „Sprache“, zum Beispiel „Wann hat Emma getrunken“, Aktion „Smart Home“ → die Szene „Emma letzte Mahlzeit ansagen“.
 
@@ -119,6 +121,99 @@ actions:
 ### Abschalten
 
 Option `sensoren_in_home_assistant` ausschalten und das Add-on neu starten. Bereits angelegte Sensoren verschwinden beim nächsten Neustart von Home Assistant.
+
+## Einträge per Sprache (Alexa, Assist) und aus Home Assistant
+
+Damit niemand für jede Flasche die App öffnen muss, nimmt das Add-on Einträge aus Home Assistant an. Ein Skript, eine Automation oder eine Taste im Dashboard löst dafür das Ereignis `trinkprotokoll_eintrag` aus:
+
+```yaml
+- event: trinkprotokoll_eintrag
+  event_data:
+    baby: Emma        # Name des Babys; bei nur einem Baby darf die Zeile fehlen
+    type: flasche     # Standard: flasche
+    ml: 120           # ohne Angabe: dieselbe Menge wie bei der letzten Flasche
+    von: Alexa        # steht in der App beim Eintrag, Standard: Home Assistant
+```
+
+| `type` | Weitere Felder |
+|---|---|
+| `flasche` | `ml` (1 bis 400, ohne Angabe wie bei der letzten Flasche), `kind`: `muttermilch`, `pre` oder `folge` (ohne Angabe wie bei der letzten Flasche) |
+| `stillen` | `min` (1 bis 180), `side`: `links`, `rechts` oder `beide` |
+| `windel` | `diaper`: `nass` (Standard), `stuhl` oder `beides` |
+| `beikost` | `g` |
+| `medi` | `name`, `dose` (Text, zum Beispiel „2,5 ml“) |
+| `vitd`, `spucken` | keine |
+
+Für alle Arten gehen außerdem `ts` (Zeitpunkt als ISO-Zeit oder Sekunden wie `as_timestamp`, ohne Angabe: jetzt) und `note`.
+
+Das Add-on antwortet mit dem Ereignis `trinkprotokoll_eingetragen`. Darin steht `ok: true` und in `ansage` ein Satz wie „Eingetragen: 120 Milliliter Pre-Nahrung für Emma, um 14:32 Uhr.“, oder `ok: false` und der Grund in `fehler`. Ein mitgeschicktes Feld `kennung` kommt in der Antwort zurück.
+
+### Mit Alexa
+
+Eine Alexa-Routine reagiert nur auf feste Sätze und kann keine gesprochene Zahl an Home Assistant weitergeben. Deshalb gibt es zwei praktische Wege:
+
+- **„Wie zuletzt“:** Ohne `ml` übernimmt das Add-on die Menge und Nahrung der letzten Flasche. „Alexa, Emma hat getrunken“ reicht dann, wenn die Flaschen meist gleich groß sind.
+- **Feste Mengen:** Für häufige Mengen je ein eigenes Skript mit `ml`, zum Beispiel „Alexa, Emma 150 Milliliter“.
+
+Für beides wie beim Vorlesen: Skript anlegen, für Alexa freigeben, in der Alexa-App eine Routine mit dem Satz und der Szene anlegen. Das Skript für „wie zuletzt“, mit Bestätigung über Alexa Media Player:
+
+```yaml
+alias: Emma Flasche wie zuletzt
+mode: single
+sequence:
+  - action: alexa_media.update_last_called
+  - event: trinkprotokoll_eintrag
+    event_data:
+      baby: Emma
+      type: flasche
+      von: Alexa
+  - wait_for_trigger:
+      - trigger: event
+        event_type: trinkprotokoll_eingetragen
+    timeout: 5
+  - action: notify.alexa_media_last_called
+    data:
+      data:
+        type: tts
+      message: >-
+        {% if not wait.trigger %}Das Trinkprotokoll antwortet nicht.
+        {% elif wait.trigger.event.data.ok %}{{ wait.trigger.event.data.ansage }}
+        {% else %}{{ wait.trigger.event.data.fehler }}{% endif %}
+```
+
+Für eine feste Menge unter `event_data` die Zeile `ml: 150` ergänzen, für eine Windel `type: windel` und `diaper: nass`. Dasselbe Skript lässt sich auch als Taste ins Dashboard legen.
+
+Eine frei gesprochene Menge („Alexa, Emma hat 95 Milliliter getrunken“) geht mit Alexa nur über einen eigenen Alexa-Skill. Der braucht ein Amazon-Entwicklerkonto, eine AWS-Lambda-Funktion und einen Home Assistant, der per HTTPS aus dem Internet erreichbar ist.
+
+### Mit Assist (freie Menge)
+
+Der Sprachassistent von Home Assistant versteht Zahlen im Satz. Diese Automation trägt „Emma hat 95 Milliliter getrunken“ ein und antwortet mit der Bestätigung:
+
+```yaml
+alias: "Assist: Emma Flasche eintragen"
+triggers:
+  - trigger: conversation
+    command:
+      - "Emma hat {menge} Milliliter getrunken"
+      - "Emma hat {menge} ml getrunken"
+actions:
+  - event: trinkprotokoll_eintrag
+    event_data:
+      baby: Emma
+      type: flasche
+      ml: "{{ trigger.slots.menge | int(0) }}"
+      von: Assist
+  - wait_for_trigger:
+      - trigger: event
+        event_type: trinkprotokoll_eingetragen
+    timeout: 5
+  - set_conversation_response: >-
+      {% if not wait.trigger %}Das Trinkprotokoll antwortet nicht.
+      {% elif wait.trigger.event.data.ok %}{{ wait.trigger.event.data.ansage }}
+      {% else %}{{ wait.trigger.event.data.fehler }}{% endif %}
+```
+
+Nach einem Neustart von Home Assistant verbindet sich das Add-on innerhalb weniger Sekunden neu. Abschalten lässt sich die Annahme mit der Option `eintraege_aus_home_assistant`.
 
 ## Mehrere Babys und Vergleich
 
