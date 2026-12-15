@@ -6,6 +6,10 @@
  *
  * Die Sensoren haben keine eindeutige ID: Home Assistant vergisst sie bei einem Neustart. Deshalb prüft das Add-on
  * jede Minute, ob sie noch da sind, und legt sie bei Bedarf neu an. Unveränderte Werte werden nicht erneut geschickt.
+ *
+ * Umgekehrt nimmt das Add-on Einträge aus Home Assistant an: Es hört per WebSocket auf das Ereignis
+ * "trinkprotokoll_eintrag" (ausgelöst von Skripten, Automationen, Alexa-Routinen, Assist …) und antwortet mit dem
+ * Ereignis "trinkprotokoll_eingetragen" samt Bestätigungssatz.
  */
 const fs = require('fs');
 const path = require('path');
@@ -125,6 +129,31 @@ function feedAttrs(e) {
     if (SIDE[e.side]) a.seite = SIDE[e.side];
   }
   return Object.assign(a, by(e));
+}
+
+/* Bestätigung für einen neuen Eintrag, zum Vorlesen */
+const LABEL = { stillen: 'Stillen', flasche: 'Flasche', windel: 'Windel', gewicht: 'Gewicht', wachstum: 'Wachstum', spucken: 'Spucken',
+  vitd: 'Vitamin D', schlaf: 'Schlaf', beikost: 'Beikost', temp: 'Temperatur', medi: 'Medikament' };
+function entrySpeech(name, e, now) {
+  const when = spokenWhen(e.ts, now);
+  switch (e.type) {
+    case 'flasche':
+      return 'Eingetragen: ' + (+e.ml || 0) + ' Milliliter' + (KIND[e.kind] ? ' ' + KIND[e.kind] : '') + ' für ' + name + ', ' + when + '.';
+    case 'stillen': {
+      const parts = [+e.min > 0 ? plural(+e.min, 'Minute', 'Minuten') : '', SIDE_SPOKEN[e.side] || ''].filter(Boolean).join(' ');
+      return 'Eingetragen: Stillen für ' + name + ', ' + when + (parts ? ', ' + parts : '') + '.';
+    }
+    case 'windel':
+      return 'Eingetragen: Windel für ' + name + ', ' + when + (DIA[e.diaper] ? ', ' + DIA[e.diaper].replace(' + ', ' und ') : '') + '.';
+    case 'medi':
+      return 'Eingetragen: ' + (e.name || 'Medikament') + (e.dose ? ', ' + e.dose : '') + ' für ' + name + ', ' + when + '.';
+    case 'beikost':
+      return 'Eingetragen: Beikost' + (+e.g > 0 ? ', ' + e.g + ' Gramm' : '') + ' für ' + name + ', ' + when + '.';
+    case 'temp':
+      return 'Eingetragen: ' + num(+e.c) + ' Grad für ' + name + ', ' + when + '.';
+    default:
+      return 'Eingetragen: ' + (LABEL[e.type] || 'Eintrag') + ' für ' + name + ', ' + when + '.';
+  }
 }
 
 /* Liefert alle Sensoren aller Babys als [{ entity_id, state, attributes }]. */
@@ -365,4 +394,200 @@ function createSync(opt) {
   };
 }
 
-module.exports = { buildSensors, createSync, slugify };
+/* ---------- Einträge aus Home Assistant ---------- */
+/* Nimmt einen Eintrag aus Home Assistant an. Prüft wie die App und liefert { ok, ansage } oder { ok: false, fehler }. */
+function createEntryHandler(deps) {
+  const { getState, cleanEvent, newId, touch } = deps;
+  const STR_FIELDS = deps.strFields || {};
+  const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  const now = deps.now || Date.now;
+  let state;
+  const babyName = (id) => String(((state.babies[id].settings || {}).baby || {}).name || '').trim();
+  function lastEvent(b, type) {
+    let last = null;
+    for (const k of Object.keys(b.events)) { const e = b.events[k]; if (e.type === type && (!last || e.ts > last.ts)) last = e; }
+    return last;
+  }
+  function parseTs(v) {
+    if (v === undefined || v === null || v === '') return now();
+    if (typeof v === 'number' || /^\d+(\.\d+)?$/.test(String(v))) {
+      const n = Number(v);
+      return n < 1e11 ? Math.round(n * 1000) : Math.round(n); // Sekunden (as_timestamp) oder Millisekunden
+    }
+    const t = Date.parse(String(v));
+    return Number.isFinite(t) ? t : NaN;
+  }
+  return function addFromHa(d) {
+    state = getState();
+    const no = (fehler) => ({ ok: false, fehler });
+    if (!isObj(d)) return no('Ungültige Daten.');
+    let id;
+    const want = d.baby === undefined || d.baby === null ? '' : String(d.baby).trim();
+    if (want) {
+      const w = want.toLowerCase(), slug = slugify(want);
+      id = state.order.find((x) => x === want || babyName(x).toLowerCase() === w || (slug && slugify(babyName(x)) === slug));
+      if (!id) return no('Ein Baby namens ' + want + ' gibt es nicht.');
+    } else if (state.order.length === 1) {
+      id = state.order[0];
+    } else {
+      return no('Bitte angeben, für welches Baby der Eintrag ist.');
+    }
+    const b = state.babies[id];
+    const name = babyName(id) || 'Baby';
+    const raw = {};
+    for (const k of Object.keys(d)) {
+      if (k === 'baby' || k === 'von' || k === 'kennung' || k === 'by') continue;
+      raw[k] = typeof d[k] === 'number' && STR_FIELDS[k] ? String(d[k]) : d[k];
+    }
+    raw.type = String(d.type || 'flasche').trim().toLowerCase();
+    raw.ts = parseTs(d.ts);
+    if (!Number.isFinite(raw.ts)) return no('Der Zeitpunkt ist ungültig.');
+    if (raw.ts > now() + 5 * 60 * 1000) return no('Der Zeitpunkt liegt in der Zukunft.');
+    if (raw.type === 'flasche') {
+      const last = lastEvent(b, 'flasche');
+      if (raw.ml === undefined || raw.ml === null || raw.ml === '') {
+        if (!last || !(+last.ml > 0)) return no('Bitte die Menge in Milliliter angeben.');
+        raw.ml = +last.ml; // ohne Angabe: dieselbe Menge wie bei der letzten Flasche
+      }
+      if (!raw.kind) raw.kind = (last && last.kind) || 'pre';
+    }
+    if (raw.type === 'windel' && !raw.diaper) raw.diaper = 'nass';
+    const ev = cleanEvent(raw);
+    if (!ev) return no('Ungültiger Eintrag.');
+    if (ev.type === 'flasche' && !(ev.ml >= 1 && ev.ml <= 400)) return no('Die Menge muss zwischen 1 und 400 Milliliter liegen.');
+    if (ev.type === 'stillen' && ev.min !== undefined && !(ev.min >= 1 && ev.min <= 180)) return no('Die Dauer muss zwischen 1 und 180 Minuten liegen.');
+    if (ev.type === 'windel' && !['nass', 'stuhl', 'beides'].includes(ev.diaper)) return no('Windel bitte als nass, stuhl oder beides angeben.');
+    const von = typeof d.von === 'string' ? d.von.trim().slice(0, 30) : '';
+    ev.by = von || 'Home Assistant';
+    const eid = newId();
+    b.events[eid] = ev;
+    touch();
+    return { ok: true, id: eid, baby: name, type: ev.type, ansage: entrySpeech(name, ev, now()) };
+  };
+}
+
+const EVENT_IN = 'trinkprotokoll_eintrag';
+const EVENT_OUT = 'trinkprotokoll_eingetragen';
+
+// http://supervisor/core/api -> ws://supervisor/core/websocket, http://host:8123/api -> ws://host:8123/api/websocket
+function websocketUrl(url) {
+  const u = String(url || '').replace(/\/+$/, '').replace(/^http/i, 'ws');
+  return /\/core\/api$/.test(u) ? u.replace(/\/api$/, '/websocket') : u + '/websocket';
+}
+
+function createListener(opt) {
+  const url = String(opt.url || '').replace(/\/+$/, '');
+  const token = opt.token || '';
+  const log = opt.log || console;
+  const wsUrl = opt.wsUrl || websocketUrl(url);
+  const Ws = opt.WebSocket || globalThis.WebSocket;
+  const enabled = !!(opt.enabled && url && token && Ws);
+  let ws = null, stopped = false, retry = null, delay = 0, announced = false, lost = false;
+
+  async function reply(data) {
+    try {
+      const res = await fetch(url + '/events/' + EVENT_OUT, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(10000),
+      });
+      await res.arrayBuffer().catch(() => null);
+      if (!res.ok) log.error('Home Assistant: Antwort-Ereignis abgelehnt (' + res.status + ').');
+    } catch (e) {
+      log.error('Home Assistant: Antwort-Ereignis nicht gesendet (' + (e.message || e) + ').');
+    }
+  }
+
+  function handle(data) {
+    let result;
+    try {
+      result = opt.onEntry(data || {});
+    } catch (e) {
+      log.error(e);
+      result = { ok: false, fehler: 'Interner Fehler.' };
+    }
+    if (data && data.kennung !== undefined) result.kennung = data.kennung;
+    if (!result.ok) log.log('Eintrag aus Home Assistant abgelehnt: ' + result.fehler);
+    return reply(result);
+  }
+
+  const connectTimeout = opt.connectTimeout || 15000;
+  const pingEvery = opt.pingEvery || 30000;
+  function connect() {
+    if (stopped) return;
+    let open = false, down = false, nextId = 1, waitingPong = false, sock;
+    let timers = [];
+    // Node meldet einen gescheiterten Aufbau nur mit "error", einen Abbruch mit "close": beides führt hierher, einmal.
+    const fail = (why) => {
+      if (down) return;
+      down = true;
+      timers.forEach(clearInterval);
+      timers = [];
+      if (ws === sock) ws = null;
+      try { sock.close(); } catch (e) { /* schon zu */ }
+      again(why || (open ? 'Verbindung getrennt' : 'keine Verbindung'));
+    };
+    try {
+      sock = ws = new Ws(wsUrl);
+    } catch (e) {
+      return again('Verbindung nicht möglich: ' + (e.message || e));
+    }
+    const send = (o) => { try { sock.send(JSON.stringify(o)); } catch (e) { fail(); } };
+    // Aufbau und Anmeldung dürfen nicht ewig hängen
+    timers.push(setTimeout(() => { if (!open) fail('keine Antwort'); }, connectTimeout));
+    sock.addEventListener('message', (m) => {
+      let msg;
+      try { msg = JSON.parse(typeof m.data === 'string' ? m.data : String(m.data)); } catch (e) { return; }
+      if (msg.type === 'auth_required') send({ type: 'auth', access_token: token });
+      else if (msg.type === 'auth_invalid') { log.error('Home Assistant: Anmeldung am WebSocket abgelehnt.'); fail('Anmeldung abgelehnt'); }
+      else if (msg.type === 'auth_ok') send({ id: nextId, type: 'subscribe_events', event_type: EVENT_IN });
+      else if (msg.type === 'result' && msg.id === 1) {
+        if (!msg.success) { log.error('Home Assistant: Abo auf ' + EVENT_IN + ' abgelehnt.'); fail('Abo abgelehnt'); return; }
+        open = true;
+        delay = 0;
+        if (!announced || lost) log.log('Home Assistant: Einträge per Ereignis ' + EVENT_IN + ' aktiv.');
+        announced = true;
+        lost = false;
+        // Tote Verbindungen erkennen (Home Assistant weg, ohne die Verbindung zu schließen)
+        const ping = setInterval(() => {
+          if (waitingPong) return fail('keine Antwort auf Ping');
+          waitingPong = true;
+          send({ id: ++nextId, type: 'ping' });
+        }, pingEvery);
+        if (ping.unref) ping.unref();
+        timers.push(ping);
+      } else if (msg.type === 'pong') waitingPong = false;
+      else if (msg.type === 'event' && msg.id === 1 && msg.event) handle(msg.event.data);
+    });
+    sock.addEventListener('close', () => fail());
+    sock.addEventListener('error', () => fail());
+    timers.forEach((t) => t.unref && t.unref());
+  }
+  function again(why) {
+    if (stopped || retry) return;
+    if (!lost) log.error('Home Assistant: Einträge per Ereignis nicht möglich (' + why + '). Neuer Versuch läuft.');
+    lost = true;
+    delay = Math.min(opt.maxDelay || 15000, delay ? delay * 2 : (opt.firstDelay || 2000));
+    retry = setTimeout(() => { retry = null; connect(); }, delay);
+    if (retry.unref) retry.unref();
+  }
+
+  return {
+    enabled,
+    start() {
+      if (!enabled) return;
+      stopped = false;
+      connect();
+    },
+    stop() {
+      stopped = true;
+      if (retry) clearTimeout(retry);
+      retry = null;
+      if (ws) try { ws.close(); } catch (e) { /* schon zu */ }
+    },
+    handle, // für Tests
+  };
+}
+
+module.exports = { buildSensors, createSync, createListener, createEntryHandler, entrySpeech, slugify, websocketUrl, EVENT_IN, EVENT_OUT };

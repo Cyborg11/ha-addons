@@ -13,6 +13,7 @@
  *   TRINK_HA_SENSORS      0 schaltet die Sensoren in Home Assistant ab (siehe ha.js). Standard: an, sobald ein Zugang da ist.
  *   TRINK_HA_URL          Adresse der REST-API von Home Assistant, Standard im Add-on: http://supervisor/core/api
  *   TRINK_HA_TOKEN        Zugriffstoken dafür, Standard im Add-on: SUPERVISOR_TOKEN
+ *   TRINK_HA_EINTRAEGE    0 schaltet die Annahme von Einträgen aus Home Assistant ab (Ereignis trinkprotokoll_eintrag).
  * (TRINK_USER und TRINK_PASSWORD der ersten Version werden als Ersatz für die beiden ersten Angaben akzeptiert.)
  */
 const http = require('http');
@@ -101,12 +102,24 @@ function touch() {
 }
 
 /* ---------- Sensoren in Home Assistant ---------- */
+const HA_URL = process.env.TRINK_HA_URL || (process.env.SUPERVISOR_TOKEN ? 'http://supervisor/core/api' : '');
+const HA_TOKEN = process.env.TRINK_HA_TOKEN || process.env.SUPERVISOR_TOKEN || '';
+const isOff = (v) => /^(0|false|no)$/i.test(v || '');
 const haSync = ha.createSync({
-  enabled: !/^(0|false|no)$/i.test(process.env.TRINK_HA_SENSORS || ''),
-  url: process.env.TRINK_HA_URL || (process.env.SUPERVISOR_TOKEN ? 'http://supervisor/core/api' : ''),
-  token: process.env.TRINK_HA_TOKEN || process.env.SUPERVISOR_TOKEN || '',
+  enabled: !isOff(process.env.TRINK_HA_SENSORS),
+  url: HA_URL,
+  token: HA_TOKEN,
   dataDir: DATA_DIR,
   getState: () => state,
+});
+
+/* ---------- Einträge aus Home Assistant (Alexa, Assist, Skripte) ---------- */
+const addFromHa = ha.createEntryHandler({ getState: () => state, cleanEvent, newId: () => newId(), touch, strFields: STR_FIELDS });
+const haListen = ha.createListener({
+  enabled: !isOff(process.env.TRINK_HA_EINTRAEGE),
+  url: HA_URL,
+  token: HA_TOKEN,
+  onEntry: addFromHa,
 });
 
 /* ---------- Benutzer ---------- */
@@ -610,12 +623,15 @@ bootstrap().then(() => {
     console.log('Trinkprotokoll läuft auf http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT);
     console.log('Daten: ' + DATA_DIR + ' (' + eventCount() + ' Einträge bei ' + state.order.length + (state.order.length === 1 ? ' Baby, ' : ' Babys, ') + users.length + ' Benutzer)');
     console.log(haSync.enabled ? 'Sensoren in Home Assistant: an.' : 'Sensoren in Home Assistant: aus.');
+    console.log(haListen.enabled ? 'Einträge aus Home Assistant: an.' : 'Einträge aus Home Assistant: aus.');
     haSync.start();
+    haListen.start();
   });
 });
 
 function shutdown() {
   haSync.stop();
+  haListen.stop();
   try { flush(); backup(); } catch (e) { console.error(e.message); }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
