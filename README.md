@@ -11,6 +11,7 @@ Home-Assistant-Add-on-Repository von Cyborg11.
 | Add-on | Beschreibung | Stand |
 |---|---|---|
 | `pc_companion_hub` | Hub + PWA für [PC-Companion](https://github.com/Cyborg11/PCCompanion) (Dashboard, Steuerung, Tools, Wake-on-LAN) | siehe [CHANGELOG](pc_companion_hub/CHANGELOG.md) |
+| `trinkprotokoll` | Trinkprotokoll fürs Baby: Mahlzeiten, Schlaf, Windeln, Wachstum, Temperatur, Medikamente, Statistik, Benutzerverwaltung | siehe [CHANGELOG](trinkprotokoll/CHANGELOG.md) |
 
 HA installiert immer den Stand von `main`; Updates erscheinen nur, wenn `version` in der `config.yaml` des Add-ons erhöht wurde.
 

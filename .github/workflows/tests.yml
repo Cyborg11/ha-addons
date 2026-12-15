@@ -41,6 +41,23 @@ jobs:
       - name: JavaScript-Syntax
         run: for f in app/static/*.js; do node --check "$f" || exit 1; done
 
+  # Trinkprotokoll: Node ohne Abhängigkeiten, Tests mit dem eingebauten Testrunner.
+  trinkprotokoll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: trinkprotokoll
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Tests
+        run: node --test 'tests/*.test.js'
+      - name: JavaScript-Syntax
+        run: for f in app/*.js app/public/*.js; do node --check "$f" || exit 1; done
+
   # Baut das Add-on-Image wie der Supervisor (Basisimage aus build.yaml, Alpine/musl) und lädt die App darin.
   # So fällt ein Paket-Update ohne passendes Wheel oder mit unverträglichen Versionen in der CI auf
   # und nicht erst beim Update auf dem Pi. aarch64 baut nativ auf einem ARM-Runner.
