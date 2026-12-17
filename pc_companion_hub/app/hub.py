@@ -425,14 +425,31 @@ class Hub:
         except Exception as e:
             return 502, {"detail": f"Agent nicht erreichbar: {e.__class__.__name__}"}
 
-    async def agent_upload(self, stream, filename: str, target: str | None, content_length: str | None) -> tuple[int, dict]:
-        """Streamt den Request-Body direkt an den Agenten weiter (nichts landet auf dem Pi)."""
+    async def agent_upload_folder(self, name: str, target: str | None) -> tuple[int, dict]:
+        """Ordner senden, Schritt 1: Der Agent legt einen neuen Ordner im Ziel an und nennt seinen Namen."""
+        params = {"name": name}
+        if target:
+            params["target"] = target
+        try:
+            r = await self.http().post(f"{self.http_base}/api/upload/folder", params=params, headers=self._agent_headers(), timeout=10.0)
+            try:
+                return r.status_code, r.json()
+            except Exception:
+                return r.status_code, {"detail": r.text[:200]}
+        except Exception as e:
+            return 502, {"detail": f"Agent nicht erreichbar: {e.__class__.__name__}"}
+
+    async def agent_upload(self, stream, filename: str, target: str | None, content_length: str | None,
+                           folder: str | None = None) -> tuple[int, dict]:
+        """Streamt den Request-Body direkt an den Agenten weiter (nichts landet auf dem Pi); ``folder`` = Unterordner im Ziel."""
         headers = {**self._agent_headers(), "Content-Type": "application/octet-stream"}
         if content_length:
             headers["Content-Length"] = content_length
         params = {"filename": filename}
         if target:
             params["target"] = target
+        if folder:
+            params["folder"] = folder
         try:
             timeout = httpx.Timeout(connect=5.0, read=900.0, write=900.0, pool=5.0)
             r = await self.http().post(f"{self.http_base}/api/upload", params=params, headers=headers, content=stream, timeout=timeout)

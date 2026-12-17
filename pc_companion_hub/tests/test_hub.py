@@ -130,15 +130,47 @@ def test_upload_streams_body_to_agent(client):
     hub.status = "online"
     got = {}
 
-    async def fake(stream, filename, target, content_length):
+    async def fake(stream, filename, target, content_length, folder=None):
         got["body"] = b"".join([c async for c in stream])
-        got["args"] = (filename, target, content_length)
+        got["args"] = (filename, target, content_length, folder)
         return 200, {"ok": True, "filename": filename, "size": len(got["body"])}
 
     hub.agent_upload = fake
     r = client.post("/api/upload?filename=foto.jpg&target=nas", content=b"abc" * 1000, headers=AUTH)
     assert r.status_code == 200 and r.json()["size"] == 3000
-    assert got["body"] == b"abc" * 1000 and got["args"] == ("foto.jpg", "nas", "3000")
+    assert got["body"] == b"abc" * 1000 and got["args"] == ("foto.jpg", "nas", "3000", None)
+
+
+def test_folder_upload_creates_folder_and_passes_subfolder(client):
+    hub = client.app.state.hub
+    hub.status = "online"
+    calls = []
+
+    async def fake_folder(name, target):
+        calls.append(("folder", name, target))
+        return 200, {"ok": True, "target": target or "pc", "folder": name + " (1)"}
+
+    async def fake_upload(stream, filename, target, content_length, folder=None):
+        _ = [c async for c in stream]
+        calls.append(("file", filename, target, folder))
+        return (200, {"ok": True}) if filename != "kaputt.jpg" else (500, {"detail": "Speichern fehlgeschlagen"})
+
+    hub.agent_upload_folder, hub.agent_upload = fake_folder, fake_upload
+    r = client.post("/api/upload/folder", params={"name": "Urlaub", "target": "nas"}, headers=AUTH)
+    assert r.status_code == 200 and r.json()["folder"] == "Urlaub (1)"
+    for name in ("a.jpg", "kaputt.jpg"):
+        client.post("/api/upload", params={"filename": name, "folder": "Urlaub (1)/Strand"}, content=b"x", headers=AUTH)
+    assert calls == [("folder", "Urlaub", "nas"), ("file", "a.jpg", None, "Urlaub (1)/Strand"),
+                     ("file", "kaputt.jpg", None, "Urlaub (1)/Strand")]
+    log = [(e["what"], e.get("detail"), e["ok"]) for e in client.get("/api/audit", headers=AUTH).json()["entries"]]
+    assert ("Ordner senden", "Urlaub (1) → nas", True) in log
+    assert ("Datei gesendet", "Urlaub (1)/Strand/kaputt.jpg → Standard", False) in log
+    assert not any(d and d.startswith("Urlaub (1)/Strand/a.jpg") for _, d, _ in log)   # Erfolge im Ordner nicht einzeln
+
+
+def test_folder_upload_requires_auth_and_online(client):
+    assert client.post("/api/upload/folder?name=x").status_code == 401
+    assert client.post("/api/upload/folder?name=x", headers=AUTH).status_code == 409
 
 
 def test_tools_in_message_only_http_urls():
