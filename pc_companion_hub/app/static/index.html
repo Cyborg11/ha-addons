@@ -465,11 +465,13 @@
       <div class="row">
         <select id="up_target" aria-label="Ziel"></select>
         <button id="up_pick" class="primary">Dateien wählen</button>
+        <button id="up_pick_dir" type="button" hidden>Ordner wählen</button>
         <input id="up_files" type="file" multiple hidden>
+        <input id="up_dir" type="file" webkitdirectory multiple hidden>
       </div>
-      <div id="up_drop" class="dropzone" tabindex="0" role="button" aria-label="Dateien hierher ziehen oder antippen">
+      <div id="up_drop" class="dropzone" tabindex="0" role="button" aria-label="Dateien oder Ordner hierher ziehen oder antippen">
         <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <span>Dateien hierher ziehen oder tippen</span>
+        <span>Dateien oder Ordner hierher ziehen oder tippen</span>
       </div>
       <div id="up_msg"></div>
       <div id="up_list"></div>

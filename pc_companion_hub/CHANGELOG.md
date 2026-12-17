@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.48.0
+- **Ordner senden:** Unter Dateien › Datei senden schickt der neue Knopf „Ordner wählen“ einen ganzen Ordner samt Unterordnern an den PC oder das NAS. Ordner lassen sich auch in die Ablagefläche ziehen. Am Ziel entsteht immer ein neuer Ordner („Urlaub (1)“, wenn es „Urlaub“ schon gibt). Eine Fortschrittszeile je Ordner, darunter die Dateien, die nicht ankamen. Kurze Aussetzer wartet der Hub ab (bis zu drei neue Versuche). Ins Protokoll kommt der Ordner einmal, seine Dateien nur bei Fehlern.
+- Braucht den neuen Agenten (Phase 12.11). Mit älteren Agenten bleibt der Knopf verborgen, und ein abgelegter Ordner wird nicht gesendet; einzelne Dateien gehen wie bisher.
+- Auf schmalen Handys steht die Zielauswahl jetzt über den Knöpfen.
+
 ## 0.47.1
 - **Paket-Updates** (erste Runde von Dependabot): websockets 17.4, FastAPI 0.165, Starlette 1.10, uvicorn 0.55, httpx 0.29, Pydantic 2.14.4 und weitere kleine Updates. Keine sichtbare Änderung. Vor dem Merge baute die CI das Image für aarch64 und amd64 und prüfte darin eine echte WebSocket-Verbindung zum Hub.
 

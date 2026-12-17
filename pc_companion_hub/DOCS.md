@@ -105,6 +105,8 @@ Service Worker und „Zur Startseite hinzufügen“ funktionieren in Chrome nur 
 
 Im Bereich „Datei senden“ Ziel wählen und Dateien aussuchen; der Fortschritt wird pro Datei angezeigt. Die Zielordner stehen in der `config.yaml` des Agenten unter `upload.targets` (auch NAS-Freigaben, z. B. `//nas/freigabe/Handy`). Der PC muss online sein.
 
+**Ordner senden:** „Ordner wählen“ schickt einen ganzen Ordner samt Unterordnern. Am PC oder Tablet kannst du Ordner auch in die Ablagefläche ziehen. Am Ziel entsteht immer ein neuer Ordner; gibt es den Namen schon, heißt er „Urlaub (1)“. Ein zweites Senden mischt also nichts in den ersten Ordner. Je Ordner zeigt eine Zeile den Fortschritt („12 von 340“), darunter stehen Dateien, die nicht ankamen (z. B. zu groß). Kurze Aussetzer (WLAN, Neustart des Agenten) wartet der Hub ab und versucht es bis zu dreimal erneut. Ist der PC länger weg, bricht er ab und meldet, wie weit er kam. Leere Unterordner werden nicht übertragen. Während ein Ordner läuft, bleibt der Bildschirm an, wo der Browser das erlaubt (HTTPS). Den Knopf gibt es nur, wenn Browser und Agent Ordner können: Chrome und Edge am PC, Chrome auf Android (bei manchen Versionen ohne Ordnerauswahl); der Agent braucht Phase 12.11.
+
 **Teilen-Menü (Android):** Die PWA über HTTPS installieren (Tailscale, siehe oben), dann erscheint „PC-Companion“ im Teilen-Menü von Chrome-Apps/Galerie/Dateien. Die geteilten Dateien werden hochgeladen, sobald die App offen und der PC online ist; ist er aus, warten sie im Browser-Speicher.
 
 ## Tools (Kachel-Hub) und Job-Status

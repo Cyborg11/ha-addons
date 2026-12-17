@@ -1022,12 +1022,26 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         code, data = await hub.agent_upload_targets()
         return JSONResponse(data, status_code=code)
 
-    @app.post("/api/upload", dependencies=[Depends(require_write)])
-    async def upload(request: Request, filename: str, target: str | None = None, hub: Hub = Depends(get_hub)):
+    @app.post("/api/upload/folder", dependencies=[Depends(require_write)])
+    async def upload_folder(request: Request, name: str, target: str | None = None, hub: Hub = Depends(get_hub)):
+        """Ordner senden, Schritt 1: neuen Ordner am PC anlegen; danach kommen die Dateien mit ``folder=``."""
         if hub.status != "online":
             raise HTTPException(status_code=409, detail="PC ist nicht online")
-        code, data = await hub.agent_upload(request.stream(), filename, target, request.headers.get("content-length"))
-        record(request, "Datei gesendet", pc=hub.name or hub.pc_id, detail=f"{filename[:80]} → {target or 'Standard'}", ok=code == 200)
+        code, data = await hub.agent_upload_folder(name, target)
+        shown = data.get("folder") if code == 200 and isinstance(data, dict) else None
+        record(request, "Ordner senden", pc=hub.name or hub.pc_id, detail=f"{(shown or name)[:80]} → {target or 'Standard'}", ok=code == 200)
+        return JSONResponse(data, status_code=code)
+
+    @app.post("/api/upload", dependencies=[Depends(require_write)])
+    async def upload(request: Request, filename: str, target: str | None = None, folder: str | None = None,
+                     hub: Hub = Depends(get_hub)):
+        if hub.status != "online":
+            raise HTTPException(status_code=409, detail="PC ist nicht online")
+        code, data = await hub.agent_upload(request.stream(), filename, target, request.headers.get("content-length"), folder)
+        # Dateien eines Ordners nur bei Fehlern protokollieren: ein Ordner mit 500 Fotos würde sonst das Protokoll füllen
+        if not folder or code != 200:
+            shown = f"{folder}/{filename}" if folder else filename
+            record(request, "Datei gesendet", pc=hub.name or hub.pc_id, detail=f"{shown[:80]} → {target or 'Standard'}", ok=code == 200)
         return JSONResponse(data, status_code=code)
 
     @app.get("/api/job/{job_id}/preview", dependencies=[Depends(require_ui_token)])

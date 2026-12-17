@@ -49,6 +49,7 @@ def test_view_device_can_look_but_not_touch(client):
     assert client.post("/api/action/lock", headers=h).status_code == 403
     assert client.post("/api/wake", headers=h).status_code == 403
     assert client.get("/api/upload/targets", headers=h).status_code == 403
+    assert client.post("/api/upload/folder?name=x", headers=h).status_code == 403
     assert client.post("/api/pair", headers=h, json={"base": "http://x"}).status_code == 403
     assert client.get("/api/audit", headers=h).status_code == 403
     assert client.patch("/api/devices/" + dev["id"], headers=h, json={"role": "full"}).status_code == 403   # keine Selbstbeförderung
