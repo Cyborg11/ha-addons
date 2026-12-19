@@ -8,6 +8,8 @@ RUN apk add --no-cache python3 py3-pip tailscale \
     && rm /tmp/requirements.txt
 
 COPY app /app/app
+# Eigene Version für die Anzeige im Hub (Phase 12.5, app/hubinfo.py liest die Zeile version:)
+COPY config.yaml /app/config.yaml
 COPY run.sh /run.sh
 RUN chmod a+x /run.sh
 

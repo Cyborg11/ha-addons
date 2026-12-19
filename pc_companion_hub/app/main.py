@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
-from . import energy as energy_mod, scenes as scenes_mod, schedules as schedules_mod, tiles as tiles_mod
+from . import energy as energy_mod, hubinfo, scenes as scenes_mod, schedules as schedules_mod, tiles as tiles_mod
 from .tsdiag import HostMemory, Tailnet
 from .wol import send_magic_packet
 
@@ -147,6 +147,9 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     ha = notify_mod.HaNotifier(opts.get("notify_service", ""), os.environ.get("SUPERVISOR_TOKEN"),
                                os.environ.get("HA_API_URL", "http://supervisor/core/api"))
     notifier = notify_mod.Notifier(opts, ha.send if ha.configured else _no_send)
+    # Eigene Version und Update-Hinweis (Phase 12.5); Supervisor nur im Add-on, sonst bleibt „Update verfügbar“ leer
+    hub_version = hubinfo.read_version()
+    update_check = hubinfo.UpdateCheck(os.environ.get("SUPERVISOR_TOKEN"), os.environ.get("SUPERVISOR_URL", "http://supervisor"))
 
     def pc_label(h: Hub) -> str:
         return h.name or h.agent_host or h.pc_id
@@ -244,6 +247,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        log.info("PC-Companion Hub %s", hub_version or "(Version unbekannt)")
         tasks = [asyncio.create_task(h.run()) for h in hubs.values()] + [asyncio.create_task(scheduler.run()), asyncio.create_task(energy_ha_loop()),
                                                                           asyncio.create_task(health_loop()), asyncio.create_task(claude_loop())]
         if tile_checker is not None:
@@ -270,6 +274,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     app.state.hub = hub
     app.state.hubs = hubs
     app.state.tile_checker = tile_checker
+    app.state.update_check = update_check
 
     def get_hub(pc: str | None = Query(default=None)) -> Hub:
         if pc is None:
@@ -572,6 +577,13 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     async def agent_status(request: Request, hub: Hub = Depends(get_hub)):
         """Agent-Status (Version, alter Stand, Takt, LHM, MQTT, Auto-Update, letzte Meldungen); nur Vollzugriff."""
         return await relay(request, hub, "GET", "/api/agent")
+
+    @app.get("/api/hub", dependencies=[Depends(require_ui_token)])
+    async def hub_info(hub: Hub = Depends(get_hub)):
+        """Version des Hubs, neuere Version laut Home Assistant und Agent-Features, die dieser Hub nicht kennt (Phase 12.5)."""
+        upd = await update_check.get() or {}
+        return {"version": hub_version or upd.get("version"), "latest": upd.get("latest"), "update_available": upd.get("update_available"),
+                "auto_update": upd.get("auto_update"), "unknown_features": hubinfo.unknown_features(hub.features)}
 
     def gallery_params(request: Request) -> dict:
         """Galerie-Parameter für den Agenten. ``private=1`` (Ordner mit ``private: true``, z. B. die SIG-Ausgabe) setzt nur der Hub,

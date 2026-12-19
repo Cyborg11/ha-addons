@@ -38,6 +38,14 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 
 Nur-Ansicht-Geräte sehen davon nur die Galerie (ohne Ordner, die am Agenten mit `private: true` eingetragen sind, etwa die SIG-Ausgabe), die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
 
+## Hub-Version und Updates
+
+Unter Steuerung › Steuern › PC-Companion steht die Version des Hubs. Kennt Home Assistant eine neuere, steht dahinter „Update 0.49.1 verfügbar“, sonst „aktuell“. Diese Angabe kommt vom Supervisor; außerhalb von Home Assistant fehlt sie.
+
+Meldet der Agent eine Funktion, die dieser Hub noch nicht anzeigen kann, steht darunter „Der Agent kann mehr, als dieser Hub zeigt“ mit den Namen der neuen Funktionen. Dann den Hub aktualisieren.
+
+Home Assistant kann den Hub auch selbst aktualisieren: Auf der Seite des Add-ons gibt es dafür einen Schalter für automatische Updates. Auf `main` kommt nur ein Stand, dessen Tests und Image-Build grün waren (Merge-Schutz seit Phase 12.2). Jedes Update startet den Hub neu, das Dashboard ist dabei kurz getrennt.
+
 ## Benachrichtigungen
 
 Der Hub kann dir über die Home-Assistant-Companion-App Nachrichten schicken. Einrichtung:
