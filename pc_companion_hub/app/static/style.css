@@ -435,3 +435,10 @@ body.readonly #scenebox{display:none!important}
 .airow.warn>span:last-child{color:var(--warn)}#hubinfo:empty{display:none}
 .aiwarn{border:1px solid var(--warn);border-radius:10px;padding:8px 10px;margin-bottom:4px}
 .aierrs summary,.aiparts summary{cursor:pointer;margin-top:4px}.aierrs div{margin-top:4px;overflow-wrap:anywhere}.aiparts .airow{margin-top:4px}
+/* Selbsttest (Phase 12.6) */
+#st_list{margin:8px 0 12px}.strow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.strow:first-child{border-top:0}.strow .muted{font-size:.9em;overflow-wrap:anywhere;white-space:pre-line}
+.stdot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--dimmer)}
+.strow.ok .stdot{background:var(--ok)}.strow.warn .stdot{background:var(--warn)}.strow.bad .stdot{background:var(--crit)}
+.strow.off .stdot{background:transparent;border:1px solid var(--dim)}.strow.skip b,.strow.off b{color:var(--dim)}
+.stsum.ok{color:var(--ok)}.stsum.warn{color:var(--warn)}.stsum.bad{color:var(--crit)}

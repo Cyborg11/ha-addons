@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
-from . import energy as energy_mod, hubinfo, scenes as scenes_mod, schedules as schedules_mod, tiles as tiles_mod
+from . import energy as energy_mod, hubinfo, scenes as scenes_mod, schedules as schedules_mod, selftest as selftest_mod, tiles as tiles_mod
 from .tsdiag import HostMemory, Tailnet
 from .wol import send_magic_packet
 
@@ -584,6 +584,52 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         upd = await update_check.get() or {}
         return {"version": hub_version or upd.get("version"), "latest": upd.get("latest"), "update_available": upd.get("update_available"),
                 "auto_update": upd.get("auto_update"), "unknown_features": hubinfo.unknown_features(hub.features)}
+
+    async def agent_json(hub: Hub, path: str, timeout: float) -> tuple[dict | None, int | None]:
+        """GET beim Agenten für den Selbsttest: (Daten, None) oder (None, HTTP-Status)."""
+        code, content, _ = await hub.agent_request("GET", path, None, None, timeout)
+        if code != 200:
+            return None, code
+        try:
+            data = json.loads(content)
+        except ValueError:
+            return None, 502
+        return (data, None) if isinstance(data, dict) else (None, 502)
+
+    @app.get("/api/selftest", dependencies=[Depends(require_write)])
+    async def selftest(hub: Hub = Depends(get_hub)):
+        """Selbsttest (Phase 12.6): nur lesende Prüfungen, am PC passiert nichts. Eine Zeile je Prüfung mit Zustand und Hinweis."""
+        facts = selftest_mod.Facts(
+            status=hub.status, offline_reason=hub.offline_reason, api_version=hub.api_version, host=hub.opts.get("agent_host") or "",
+            features=list(hub.features), hub_version=hub_version, unknown_features=hubinfo.unknown_features(hub.features),
+            pc_mac=str(hub.opts.get("pc_mac") or ""), broadcast_ip=str(hub.opts.get("broadcast_ip") or selftest_mod.LIMITED_BROADCAST),
+            notify_service=ha.service, notify_configured=ha.configured, notify_token=bool(ha.token), notify_error=ha.last_error,
+            ts_url=os.environ.get("HUB_TS_URL") or None, ts_proxy=os.environ.get("HUB_TS_PROXY") or None,
+            ts_configured=bool(opts.get("tailscale_authkey")) or (data_dir / "tailscale" / "tailscaled.state").exists(),
+            tools_check=tile_checker is not None)
+        online = facts.status == "online"
+        ask_agent, ask_health = online and "agent_status" in facts.features, online and "health" in facts.features
+
+        async def nothing():
+            return None, None
+
+        async def tiles_now():
+            if tile_checker is None:
+                return
+            missing = [u for u in hub.tile_urls() if tile_checker.get(u) is None]   # noch nie oder zu lange nicht geprüft
+            if missing:
+                await asyncio.wait_for(tile_checker.check_all(missing), 15.0)
+
+        upd, agent_res, health_res, _ = await asyncio.gather(
+            update_check.get(), agent_json(hub, "/api/agent", 10.0) if ask_agent else nothing(),
+            agent_json(hub, "/api/system/health", 40.0) if ask_health else nothing(), tiles_now(), return_exceptions=True)
+        facts.update = upd if isinstance(upd, dict) else None
+        if ask_agent:
+            facts.agent, facts.agent_code = agent_res if isinstance(agent_res, tuple) else (None, 502)
+        if ask_health:
+            facts.health, facts.health_code = health_res if isinstance(health_res, tuple) else (None, 502)
+        facts.tiles = hub.tools()
+        return {"checked": time.time(), "pc": hub.pc_id, "items": selftest_mod.evaluate(facts)}
 
     def gallery_params(request: Request) -> dict:
         """Galerie-Parameter für den Agenten. ``private=1`` (Ordner mit ``private: true``, z. B. die SIG-Ausgabe) setzt nur der Hub,

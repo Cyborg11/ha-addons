@@ -46,6 +46,22 @@ Meldet der Agent eine Funktion, die dieser Hub noch nicht anzeigen kann, steht d
 
 Home Assistant kann den Hub auch selbst aktualisieren: Auf der Seite des Add-ons gibt es dafür einen Schalter für automatische Updates. Auf `main` kommt nur ein Stand, dessen Tests und Image-Build grün waren (Merge-Schutz seit Phase 12.2). Jedes Update startet den Hub neu, das Dashboard ist dabei kurz getrennt.
 
+## Selbsttest
+
+Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, sobald der Bereich aufgeht („Erneut prüfen“ wiederholt ihn). Er liest nur; am PC passiert nichts. Je Zeile ein Punkt: grün in Ordnung, gelb Hinweis, rot Fehler, hohl „nicht eingerichtet“ (optional), grau „nicht geprüft“ (z. B. PC aus). Darunter steht, was zu tun ist.
+
+| Zeile | Was geprüft wird |
+|---|---|
+| Agent | erreichbar, passende API-Version, Token wird angenommen |
+| Agent-Stand | Commit des Agenten, „alter Stand“, fehlgeschlagenes Auto-Update |
+| Hub | Version und Update (wie unter Steuern) |
+| MQTT, LibreHardwareMonitor, GPU (NVML) | Zustand laut Agent |
+| Gesundheitsprüfung | Befunde der Gesundheitsprüfung des Agenten (Laufwerke, SMART, Neustart, Firewall, Token-Kopien) |
+| Wake-on-LAN | MAC und Broadcast im Add-on; mit einem Agenten ab Phase 12.6 auch, ob die MAC zu einer Netzwerkkarte des PCs passt (keine WLAN-Karte, verbunden) und der Broadcast zu ihrem Netz |
+| Tailscale (Hub) | eigener Knoten mit HTTPS-Adresse und Kachel-Proxy |
+| Benachrichtigungen | `notify_service` gültig, Supervisor-Token da, letzter Versand ohne Fehler; ob die Meldung ankommt, zeigt „Testbenachrichtigung senden“ |
+| Kacheln | Erreichbarkeit der Kacheln aus `tools` |
+
 ## Benachrichtigungen
 
 Der Hub kann dir über die Home-Assistant-Companion-App Nachrichten schicken. Einrichtung:
