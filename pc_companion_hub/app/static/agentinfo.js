@@ -11,6 +11,9 @@
   const dur = s => s < 90 ? s + " Sek." : s < 5400 ? Math.round(s / 60) + " Min." : s < 172800 ? Math.round(s / 3600) + " Std." : Math.round(s / 86400) + " Tage";
   const when = t => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const REASON = { upload: "Upload läuft", remote: "Fernbedienung offen", job: "KI-Job läuft" };
+  // Warum ein laufendes LHM nicht antwortet (Agent Phase 12.4, Wächter)
+  const LHM_HINT = { webserver: "läuft, aber Webserver aus", hung: "läuft, antwortet aber nicht" };
+  const LHM_SHORT_S = 60;                          // kürzere Aussetzer überbrückt der Agent mit dem letzten Wert
   // Teile des Sammel-Loops (Agent Phase 12.3, loop.parts); ältere Agenten liefern keine, dann fehlen die Zeilen.
   const PART = { wait: "Warten auf Thread", system: "CPU und RAM", net: "Netz", disks: "Laufwerke", gpu: "GPU (NVML)", lhm: "LHM",
     gpu_lock: "GPU-Sperre", steam: "Steam", jobs: "Jobs", rest: "Rest" };
@@ -54,8 +57,12 @@
       box.append(det);
     }
     const l = d.lhm || {};
-    box.append(row("LibreHardwareMonitor", !l.enabled ? "aus" : l.ok ? "verbunden" : l.ok === false ? "nicht erreichbar" + (l.since ? " seit " + when(l.since) : "") : "…",
-      l.enabled && l.ok === false ? "bad" : ""));
+    const gap = l.ok === false && l.down_for_s != null && l.down_for_s < LHM_SHORT_S;    // ältere Agenten liefern keine Dauer
+    const lhm = [!l.enabled ? "aus" : l.ok ? "verbunden" : gap ? "kurzer Aussetzer"
+      : l.ok === false ? (LHM_HINT[l.hint] || "nicht erreichbar") + (l.since ? " seit " + when(l.since) : "") : "…"];
+    if (l.enabled && l.outages) lhm.push(l.outages + " Aussetzer, zusammen " + dur(l.down_s || 0));
+    if (l.enabled && l.restarts) lhm.push(l.restarts + "× neu gestartet");
+    box.append(row("LibreHardwareMonitor", lhm.join(" · "), l.enabled && l.ok === false && !gap ? "bad" : ""));
     box.append(row("GPU (NVML)", d.nvml && d.nvml.ok ? (d.nvml.gpu || "ok") + (d.nvml.reinits ? " · " + d.nvml.reinits + "× neu verbunden" : "") : "keine Werte", d.nvml && d.nvml.ok ? "" : "bad"));
     box.append(row("MQTT", !d.mqtt ? "aus" : d.mqtt.connected ? "verbunden" : "getrennt", d.mqtt && !d.mqtt.connected ? "bad" : ""));
     const u = d.update || {};
