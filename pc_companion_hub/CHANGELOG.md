@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.49.0
+- **Hub-Version:** Unter Steuerung › Steuern › PC-Companion steht jetzt die Version des Hubs. Kennt Home Assistant eine neuere, steht dahinter „Update … verfügbar“, sonst „aktuell“; ist dort das automatische Update eingeschaltet, steht „aktualisiert sich selbst“ dabei. Die Angabe holt der Hub beim Supervisor (höchstens alle 15 Minuten); dafür braucht das Add-on keine zusätzliche Berechtigung.
+- **Hinweis bei neuem Agenten:** Meldet der Agent eine Funktion, die dieser Hub noch nicht anzeigen kann, steht darunter „Der Agent kann mehr, als dieser Hub zeigt“ mit den neuen Funktionen und dem nächsten Schritt.
+- Im Agent-Status heißt die Zeile mit dem Stand des Agenten jetzt „Agent“ statt „Version“, damit sie sich von „Hub“ unterscheidet.
+- Die Version steht auch beim Start im Protokoll des Add-ons. In `DOCS.md` steht neu, wie Home Assistant den Hub selbst aktualisiert.
+
 ## 0.48.2
 - **Agent-Status, Zeile LibreHardwareMonitor:** zeigt die Aussetzer seit dem Start des Agenten mit ihrer Gesamtdauer und wie oft der Agent ein abgestürztes LHM neu gestartet hat. Läuft LHM, antwortet aber nicht, steht dort der Grund („Webserver aus“ oder „antwortet nicht“). Aussetzer unter 60 s erscheinen als „kurzer Aussetzer“ und nicht mehr rot, weil der Agent sie mit dem letzten Wert überbrückt. Braucht den neuen Agenten (Phase 12.4); mit älteren Agenten bleibt die Zeile wie bisher.
 

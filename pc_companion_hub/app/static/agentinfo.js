@@ -42,7 +42,7 @@
       box.append(w);
     }
     const v = d.version ? d.version.commit + " vom " + new Date(d.version.date).toLocaleDateString("de-DE") : "unbekannt";
-    box.append(row("Version", v + " · Python " + d.python));
+    box.append(row("Agent", v + " · Python " + d.python));        // „Hub“ mit seiner Version steht darunter (hubinfo.js)
     box.append(row("Läuft seit", dur(d.uptime_s) + " (" + when(d.started) + ")"));
     const loop = d.loop || {};
     box.append(row("Takt", loop.period_s != null ? loop.period_s.toFixed(2) + " s je Messung" + (loop.slow ? " · " + loop.slow + "× zu langsam" : "") : "–",
