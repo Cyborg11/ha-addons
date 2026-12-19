@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.51.0
+- **Praxistests:** Unter dem Selbsttest (Steuerung › Geräte & Protokoll) steht jetzt die Liste der Praxistests, die nur am echten PC und Handy zeigen, ob alles klappt. Jeder Test hat eine kurze Anleitung und einen Knopf zur passenden Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät.
+- **Knöpfe für einzelne Tests:** „Energiesparmodus, dann aufwecken“ (mit Sicherheits-PIN) schickt den PC schlafen, weckt ihn per Wake-on-LAN wieder und misst beide Hälften; der Fortschritt steht auch auf den Seiten „PC ist aus“ und „startet“. „Testmeldung mit Knöpfen“ schickt eine Meldung mit „Energiesparmodus“ und „Aufwecken“. „PIN-Abfrage ausprobieren“ fragt die Sicherheits-PIN ab, ohne am PC etwas auszulösen.
+- Neue Endpunkte `GET /api/practice`, `PUT /api/practice/{test}` und `POST /api/practice/{test}/run` (nur Vollzugriff).
+
 ## 0.50.0
 - **Selbsttest:** Unter Steuerung › Geräte & Protokoll steht jetzt ein Selbsttest. Er prüft beim Öffnen die Einrichtung und zeigt je Zeile grün, gelb oder rot mit einem Satz, was zu tun ist. Geprüft werden Agent (erreichbar, API-Version, Token), Agent-Stand, Hub-Version, MQTT, LibreHardwareMonitor, GPU, die Gesundheitsprüfung des Agenten, Wake-on-LAN, der eigene Tailscale-Knoten mit Kachel-Proxy, Benachrichtigungen und Kacheln. Er liest nur; am PC passiert nichts.
 - **Wake-on-LAN:** Mit dem neuen Agenten (Phase 12.6) prüft der Selbsttest auch, ob die eingetragene MAC zu einer Netzwerkkarte des PCs passt, ob das keine WLAN-Karte ist und ob der Broadcast zu ihrem Netz passt. Mit älteren Agenten prüft er nur die Schreibweise.

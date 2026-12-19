@@ -143,6 +143,10 @@ class Notifier:
         """Deep-Link in die PWA: ``<public_url>/#do=<Befehl>&pc=<PC>``; die PWA fragt vor dem Ausführen einmal nach."""
         return f"{self.base}/#do={quote(cmd, safe=':-_.')}&pc={quote(pc, safe='-_.')}"
 
+    def buttons(self, pc: str, items: list[tuple[str, str]]) -> list[dict] | None:
+        """Knöpfe für Meldungen aus anderen Teilen des Hubs (Praxistests, Phase 12.6)."""
+        return self._actions(pc, items)
+
     def _actions(self, pc: str, items: list[tuple[str, str]]) -> list[dict] | None:
         if not self.base:
             return None                       # ohne public_url gibt es keine Knöpfe, die Meldung bleibt ein reiner Text

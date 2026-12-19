@@ -19,9 +19,10 @@ from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
-from . import energy as energy_mod, hubinfo, scenes as scenes_mod, schedules as schedules_mod, selftest as selftest_mod, tiles as tiles_mod
+from . import energy as energy_mod, hubinfo, practice as practice_mod, scenes as scenes_mod, schedules as schedules_mod
+from . import selftest as selftest_mod, tiles as tiles_mod
 from .tsdiag import HostMemory, Tailnet
-from .wol import send_magic_packet
+from .wol import magic_packet, send_magic_packet
 
 try:                                     # QR-Code der Kopplung; ohne segno bleibt der Link zum Abtippen
     import segno
@@ -1007,6 +1008,100 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         schedule_or_404(sid)
         scheduler.unskip(sid)
         return {"ok": True}
+
+    # ---- Praxistests (Phase 12.6, Teil B): abhaken mit Datum, einzelne Aktionen per Knopf (nur Vollzugriff, am PC nur mit Sicherheits-PIN) ----
+    practice_store = practice_mod.PracticeStore(data_dir / "practice.json")
+    standby_wake = practice_mod.StandbyWake(send_wake, notifier.expect_power_action)
+    app.state.standby_wake = standby_wake
+
+    def practice_or_404(test_id: str) -> dict:
+        test = practice_mod.BY_ID.get(test_id)
+        if not test:
+            raise HTTPException(status_code=404, detail="unbekannter Praxistest")
+        return test
+
+    def practice_setup(hub: Hub) -> dict:
+        return {"pc_mac": bool(hub.opts.get("pc_mac")), "notify": ha.configured, "notify_buttons": bool(notifier.base)}
+
+    @app.get("/api/practice", dependencies=[Depends(require_write)])
+    def practice_list(hub: Hub = Depends(get_hub)):
+        tests = practice_mod.public_tests(practice_store.entries(hub.pc_id), hub.features, **practice_setup(hub))
+        return {"pc": hub.pc_id, "tests": tests, "run": hub.practice_run, "pin": bool(confirm_pin),
+                "done": sum(1 for t in tests if t["mark"] and t["mark"]["state"] == "ok"), "total": len(tests)}
+
+    @app.put("/api/practice/{test_id}", dependencies=[Depends(require_write)])
+    def practice_mark(test_id: str, request: Request, body: dict | None = Body(default=None), hub: Hub = Depends(get_hub)):
+        test = practice_or_404(test_id)
+        body = body if isinstance(body, dict) else {}
+        state = body.get("state")
+        try:
+            entry = practice_store.mark(hub.pc_id, test_id, state, who_label(request.state.principal), body.get("note"))
+        except practice_mod.PracticeError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        what = {"ok": "Praxistest klappt", "problem": "Praxistest: Problem"}.get(state, "Praxistest zurückgesetzt")
+        record(request, what, pc=hub.name or hub.pc_id, detail=(test["title"] + (": " + entry["note"] if entry.get("note") else ""))[:240])
+        return entry
+
+    @app.post("/api/practice/{test_id}/run", dependencies=[Depends(require_write)])
+    async def practice_button(test_id: str, request: Request, hub: Hub = Depends(get_hub)):
+        test = practice_or_404(test_id)
+        kind = (test["button"] or {}).get("kind")
+        if not kind:
+            raise HTTPException(status_code=404, detail="Dieser Praxistest hat keinen Knopf")
+        reason = practice_mod.blocked(test, **practice_setup(hub))
+        if reason:
+            raise HTTPException(status_code=409, detail=reason)
+        pc = hub.name or hub.pc_id
+        if kind == "pin":
+            if not confirm_pin:
+                text = ("Keine Sicherheits-PIN eingerichtet. Mit confirm_pin im Add-on fragen Herunterfahren, Neustart, Energiesparmodus "
+                        "und „Prozess beenden“ vorher nach der PIN.")
+                return {"ok": False, "text": text, "run": practice_store.set_run(hub.pc_id, test_id, False, text)}
+            require_pin(request)
+            text = "PIN angenommen. Genauso fragen Herunterfahren, Neustart, Energiesparmodus und „Prozess beenden“."
+            record(request, "Praxistest: PIN-Abfrage", pc=pc)
+            return {"ok": True, "text": text, "run": practice_store.set_run(hub.pc_id, test_id, True, text)}
+        if kind == "notify_buttons":
+            ok, err = await ha.send("PC-Companion", "Praxistest: Tippe auf einen Knopf. Die App öffnet sich und fragt vorher nach; "
+                                    "mit „Abbrechen“ passiert nichts.", "pcc-practice",
+                                    notifier.buttons(hub.pc_id, [("Energiesparmodus", "standby"), ("Aufwecken", "wake")]))
+            text = "Meldung gesendet. Tippe am Handy auf einen der Knöpfe." if ok else "Senden fehlgeschlagen: " + err
+            record(request, "Praxistest: Testmeldung mit Knöpfen", pc=pc, detail=None if ok else err[:200], ok=ok)
+            run = practice_store.set_run(hub.pc_id, test_id, ok, text)
+            if not ok:
+                raise HTTPException(status_code=502, detail=text)
+            return {"ok": True, "text": text, "run": run}
+        # standby_wake: erst die PIN, dann alles prüfen, was den PC schlafend zurücklassen könnte
+        require_pin(request)
+        if hub.status != "online":
+            raise HTTPException(status_code=409, detail="Der PC ist nicht online.")
+        if "standby" not in hub.features:
+            raise HTTPException(status_code=409, detail="Der Agent kann keinen Energiesparmodus.")
+        try:
+            magic_packet(str(hub.opts.get("pc_mac")))
+        except ValueError:
+            raise HTTPException(status_code=409, detail="Die MAC-Adresse (pc_mac) ist ungültig, der Hub könnte den PC danach nicht wecken.")
+        if scene_runner.running(hub):
+            raise HTTPException(status_code=409, detail="Auf diesem PC läuft gerade eine Szene.")
+        if practice_mod.active_jobs(hub.snapshot):
+            raise HTTPException(status_code=409, detail="Gerade läuft ein KI-Job. Mach den Test, wenn er fertig ist.")
+        try:
+            standby_wake.start(hub)
+        except practice_mod.PracticeError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        who = who_label(request.state.principal)
+        record(request, "Praxistest gestartet", pc=pc, detail=standby_wake.LABEL)
+
+        async def go() -> None:
+            ok, text = await standby_wake.run(hub)
+            practice_store.set_run(hub.pc_id, test_id, ok, text)
+            audit.add(who, "Praxistest beendet" if ok else "Praxistest fehlgeschlagen", pc, text[:240], ok)
+
+        task = asyncio.create_task(go())
+        app_tasks.add(task)
+        task.add_done_callback(app_tasks.discard)
+        await hub.broadcast()
+        return JSONResponse({"started": True, "run": hub.practice_run}, status_code=202)
 
     # ---- Fernbedienung light (Phase 10.10): nur mit Schreibrecht UND gesetzter confirm_pin, Sitzung mit Zeitlimit, Öffnen/Schließen im Protokoll ----
     remote_until: dict[str, float] = {}

@@ -442,3 +442,10 @@ body.readonly #scenebox{display:none!important}
 .strow.ok .stdot{background:var(--ok)}.strow.warn .stdot{background:var(--warn)}.strow.bad .stdot{background:var(--crit)}
 .strow.off .stdot{background:transparent;border:1px solid var(--dim)}.strow.skip b,.strow.off b{color:var(--dim)}
 .stsum.ok{color:var(--ok)}.stsum.warn{color:var(--warn)}.stsum.bad{color:var(--crit)}
+#pt_list{margin:8px 0 0}.ptrow{border-top:1px solid var(--line)}.ptrow:first-child{border-top:0}
+.ptrow>summary{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer;list-style:none}.ptrow>summary::-webkit-details-marker{display:none}
+.ptrow>summary .muted{font-size:.9em}.ptrow.ok .stdot{background:var(--ok)}.ptrow.problem .stdot{background:var(--crit)}
+.ptrow.open .stdot{background:transparent;border:1px solid var(--dim)}.ptrow.na b{color:var(--dim)}
+.ptbody{padding:0 0 12px 20px;display:grid;gap:8px}.ptbody p{margin:0;overflow-wrap:anywhere}.ptbtns{flex-wrap:wrap;gap:8px}.ptbtns .linkbtn{padding:0 4px}
+.ptlast.ok{color:var(--ok)}.ptlast.bad{color:var(--crit)}.ptmsg:empty{display:none}
+.ptrun{justify-content:flex-start;text-align:left}.ptrun.error{border-color:rgba(255,93,108,.55);background:rgba(255,93,108,.08)}
