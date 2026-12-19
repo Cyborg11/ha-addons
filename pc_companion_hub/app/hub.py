@@ -85,6 +85,7 @@ class Hub:
         self.launch_result: dict | None = None    # {"appid","name","ok","message","at"} des letzten Versuchs
         self.on_launch = None                     # Rückruf(hub, result) beim Ende eines wartenden Spielstarts (Protokoll)
         self.scene_run: dict | None = None        # laufende oder zuletzt beendete Szene (siehe scenes.py)
+        self.practice_run: dict | None = None     # laufender oder zuletzt beendeter Praxistest mit Knopf (siehe practice.py)
         self.clients: set = set()
         self.on_snapshot = None               # Rückruf(pc_id, snapshot), z. B. für den Langzeitverlauf
         self.on_status = None                 # Rückruf(hub) nach jeder Statusprüfung
@@ -121,6 +122,7 @@ class Hub:
             "pending_update": self.public_update(),
             "launch_result": self.public_result(),
             "scene_run": self.public_scene_run(),
+            "practice_run": self.practice_run,
             "last_seen": self.last_seen,
             "last_stats": self.last_stats,
             "wol_configured": bool(self.opts.get("pc_mac")),

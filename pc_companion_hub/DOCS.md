@@ -62,6 +62,16 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 | Benachrichtigungen | `notify_service` gültig, Supervisor-Token da, letzter Versand ohne Fehler; ob die Meldung ankommt, zeigt „Testbenachrichtigung senden“ |
 | Kacheln | Erreichbarkeit der Kacheln aus `tools` |
 
+### Praxistests
+
+Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
+
+Drei Tests haben einen eigenen Knopf (nur Vollzugriff):
+
+- **Energiesparmodus, dann aufwecken** (mit Sicherheits-PIN): schickt den PC in den Energiesparmodus, wartet, bis der Agent nicht mehr antwortet (höchstens 2 Minuten), wartet 15 s und sendet dann das Magic Packet. Danach steht beim Test, wie lange beides gedauert hat. Der Fortschritt erscheint auch auf den Seiten „PC ist aus“ und „startet“. Der Hub startet den Test nicht, wenn der PC nicht online ist, die MAC fehlt oder ungültig ist, eine Szene läuft oder ein KI-Job wartet oder läuft. Klappt das Aufwecken nicht, weckst du den PC am Gerät.
+- **Testmeldung mit Knöpfen:** schickt eine Meldung mit „Energiesparmodus“ und „Aufwecken“. Ein Tipp darauf öffnet die App, die vorher nachfragt; mit „Abbrechen“ passiert nichts. Braucht `notify_service` und `public_url`.
+- **PIN-Abfrage ausprobieren** (mit Sicherheits-PIN): fragt die PIN ab, ohne am PC etwas auszulösen. Ohne `confirm_pin` steht dort, dass keine PIN eingerichtet ist.
+
 ## Benachrichtigungen
 
 Der Hub kann dir über die Home-Assistant-Companion-App Nachrichten schicken. Einrichtung:

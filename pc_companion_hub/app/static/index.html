@@ -48,6 +48,7 @@
     <div id="offstats" class="offstats" hidden></div>
     <button id="wake" class="primary wakebtn">PC aufwecken</button>
     <div id="wakemsg"></div>
+    <div id="offpractice" class="pendbox ptrun" hidden></div>
     <div id="offpending" class="pendbox" hidden><span id="offpending_txt"></span><button id="offpending_cancel" class="linkbtn" type="button">Abbrechen</button></div>
     <div id="offgames" class="offgames" hidden>
       <h3>Aufwecken und starten</h3>
@@ -69,6 +70,7 @@
     <h2>PC startet …</h2>
     <div class="bar wakebar"><i id="wakebar"></i></div>
     <div id="countdown"></div>
+    <div id="wakepractice" class="pendbox ptrun" hidden></div>
     <div id="wakepending" class="pendbox" hidden><span id="wakepending_txt"></span><button id="wakepending_cancel" class="linkbtn" type="button">Abbrechen</button></div>
     <div class="hint" id="wakehint">Magic Packet gesendet. Windows braucht meist 30–60 Sekunden, bis der Agent antwortet.</div>
   </div>
@@ -373,6 +375,13 @@
       <button id="st_run" class="primary">Erneut prüfen</button>
     </div>
 
+    <div class="panel pad" id="practicepanel">
+      <h3>Praxistests <small class="muted">am echten PC und Handy</small></h3>
+      <div id="pt_sum" class="muted">…</div>
+      <div id="pt_run" class="pendbox ptrun" hidden></div>
+      <div id="pt_list"></div>
+    </div>
+
     <div class="panel pad" id="notifypanel">
       <h3>Benachrichtigungen</h3>
       <div id="nt_info" class="muted">…</div>
@@ -650,6 +659,7 @@
 <script src="agentinfo.js"></script>
 <script src="hubinfo.js"></script>
 <script src="selftest.js"></script>
+<script src="practice.js"></script>
 <script src="steam.js"></script>
 <script src="back.js"></script>
 </body>
