@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.48.2
+- **Agent-Status, Zeile LibreHardwareMonitor:** zeigt die Aussetzer seit dem Start des Agenten mit ihrer Gesamtdauer und wie oft der Agent ein abgestürztes LHM neu gestartet hat. Läuft LHM, antwortet aber nicht, steht dort der Grund („Webserver aus“ oder „antwortet nicht“). Aussetzer unter 60 s erscheinen als „kurzer Aussetzer“ und nicht mehr rot, weil der Agent sie mit dem letzten Wert überbrückt. Braucht den neuen Agenten (Phase 12.4); mit älteren Agenten bleibt die Zeile wie bisher.
+
 ## 0.48.1
 - **Agent-Status:** Unter Steuerung › Steuern › PC-Companion steht jetzt „Langsamster Teil“ des Sammel-Loops. Das ist der Teil, der am häufigsten einen zu langsamen Durchlauf verursacht hat; ohne zu langsame Durchläufe ist es der mit der längsten Dauer. Aufklappbar darunter: „Messung je Teil“ mit der letzten und der längsten Dauer seit dem Start, für CPU und RAM, Netz, Laufwerke, GPU, LHM, GPU-Sperre, Steam, Jobs und Wartezeiten. Braucht den neuen Agenten (Phase 12.3); bei älteren Agenten fehlen die Zeilen.
 - **Fix:** Die Agent-Ansicht fragte den Agenten bei geöffnetem Bereich jede Sekunde statt jede Minute ab (jede Statusmeldung löste ein Neuladen aus). Dadurch klappte „Letzte Meldungen“ sofort wieder zu. Jetzt lädt sie beim Öffnen und dann jede Minute, und aufgeklappte Bereiche bleiben offen.
