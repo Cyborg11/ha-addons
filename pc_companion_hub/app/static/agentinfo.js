@@ -6,15 +6,29 @@
   const box = $("agentinfo");
   if (!box) return;
   let timer = 0, busy = false;
+  const opened = {};                              // aufgeklappte Details je Klasse, bleiben beim Neuaufbau (jede Minute) offen
   const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const dur = s => s < 90 ? s + " Sek." : s < 5400 ? Math.round(s / 60) + " Min." : s < 172800 ? Math.round(s / 3600) + " Std." : Math.round(s / 86400) + " Tage";
   const when = t => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const REASON = { upload: "Upload läuft", remote: "Fernbedienung offen", job: "KI-Job läuft" };
+  // Teile des Sammel-Loops (Agent Phase 12.3, loop.parts); ältere Agenten liefern keine, dann fehlen die Zeilen.
+  const PART = { wait: "Warten auf Thread", system: "CPU und RAM", net: "Netz", disks: "Laufwerke", gpu: "GPU (NVML)", lhm: "LHM",
+    gpu_lock: "GPU-Sperre", steam: "Steam", jobs: "Jobs", rest: "Rest" };
+  const ms = v => v == null ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 }) + " ms";
+  const upTo = p => " · bis " + ms(p.max_ms) + (p.slow ? " · " + p.slow + "× am längsten" : "");
 
   function row(label, value, cls) {
     const r = mk("div", null, "airow" + (cls ? " " + cls : ""));
     r.append(mk("span", label, "muted"), mk("span", value));
     return r;
+  }
+
+  function fold(cls, title) {
+    const det = mk("details", null, cls);
+    det.open = !!opened[cls];
+    det.addEventListener("toggle", () => { opened[cls] = det.open; });
+    det.append(mk("summary", title));
+    return det;
   }
 
   function render(d) {
@@ -30,6 +44,15 @@
     const loop = d.loop || {};
     box.append(row("Takt", loop.period_s != null ? loop.period_s.toFixed(2) + " s je Messung" + (loop.slow ? " · " + loop.slow + "× zu langsam" : "") : "–",
       loop.period_s != null && d.interval_s && loop.period_s > d.interval_s * 1.5 ? "bad" : ""));
+    const parts = Object.entries(loop.parts || {}).filter(([, p]) => p && p.max_ms != null);
+    if (parts.length) {
+      // Vorn steht, wer am häufigsten einen zu langsamen Durchlauf verursacht hat, sonst der mit der längsten Dauer.
+      const [name, top] = parts.slice().sort(([, a], [, b]) => (b.slow - a.slow) || (b.max_ms - a.max_ms))[0];
+      box.append(row("Langsamster Teil", (PART[name] || name) + upTo(top)));
+      const det = fold("aiparts", "Messung je Teil (zuletzt · längste seit dem Start)");
+      for (const [n, p] of parts) det.append(row(PART[n] || n, ms(p.ms) + upTo(p)));
+      box.append(det);
+    }
     const l = d.lhm || {};
     box.append(row("LibreHardwareMonitor", !l.enabled ? "aus" : l.ok ? "verbunden" : l.ok === false ? "nicht erreichbar" + (l.since ? " seit " + when(l.since) : "") : "…",
       l.enabled && l.ok === false ? "bad" : ""));
@@ -41,8 +64,7 @@
     if (d.busy) box.append(row("Beschäftigt", (d.busy_reasons || []).map(r => REASON[r] || r).join(", ") + " – Neustarts durch das Auto-Update warten"));
     const errs = d.errors || [];
     if (errs.length) {
-      const det = mk("details", null, "aierrs");
-      det.append(mk("summary", "Letzte Meldungen (" + errs.length + ")"));
+      const det = fold("aierrs", "Letzte Meldungen (" + errs.length + ")");
       for (const e of errs.slice(0, 10)) det.append(mk("div", when(e.t) + " · " + e.level + " · " + e.msg, e.level === "WARNING" ? "muted" : "bad"));
       box.append(det);
     }
@@ -62,15 +84,21 @@
 
   const ctrl = document.querySelector('[data-view="ctrl"]');
   const sub = document.querySelector('.subview[data-sub="control"]');
+  // pcc:features kommt mit jeder Statusmeldung (etwa jede Sekunde): nur neu laden, wenn der Bereich auf- oder zugeht,
+  // sonst fragte die Ansicht den Agenten jede Sekunde und klappte offene Details wieder zu.
+  let active = false;
   function sync() {
-    clearInterval(timer); timer = 0;
     const show = role === "full" && features.includes("agent_status");
     box.hidden = !show;
-    if (show && !ctrl.hidden && !sub.hidden) { load(); timer = setInterval(() => { if (!document.hidden) load(); }, 60000); }
+    const on = show && !ctrl.hidden && !sub.hidden;
+    if (on === active) return;
+    active = on;
+    clearInterval(timer); timer = 0;
+    if (on) { load(); timer = setInterval(() => { if (!document.hidden) load(); }, 60000); }
   }
   const mo = new MutationObserver(sync);
   mo.observe(ctrl, { attributes: true, attributeFilter: ["hidden"] });
   mo.observe(sub, { attributes: true, attributeFilter: ["hidden"] });
-  window.addEventListener("pcc:pc", () => { box.textContent = ""; sync(); });
+  window.addEventListener("pcc:pc", () => { box.textContent = ""; active = false; sync(); });
   window.addEventListener("pcc:features", sync);
 })();

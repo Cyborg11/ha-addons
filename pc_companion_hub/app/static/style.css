@@ -433,4 +433,4 @@ body.readonly #scenebox{display:none!important}
 .airow{display:flex;gap:10px;justify-content:space-between}.airow>span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
 .airow.bad>span:last-child,.aierrs .bad{color:var(--crit)}
 .aiwarn{border:1px solid var(--warn);border-radius:10px;padding:8px 10px;margin-bottom:4px}
-.aierrs summary{cursor:pointer;margin-top:4px}.aierrs div{margin-top:4px;overflow-wrap:anywhere}
+.aierrs summary,.aiparts summary{cursor:pointer;margin-top:4px}.aierrs div{margin-top:4px;overflow-wrap:anywhere}.aiparts .airow{margin-top:4px}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.1
+- **Agent-Status:** Unter Steuerung › Steuern › PC-Companion steht jetzt „Langsamster Teil“ des Sammel-Loops. Das ist der Teil, der am häufigsten einen zu langsamen Durchlauf verursacht hat; ohne zu langsame Durchläufe ist es der mit der längsten Dauer. Aufklappbar darunter: „Messung je Teil“ mit der letzten und der längsten Dauer seit dem Start, für CPU und RAM, Netz, Laufwerke, GPU, LHM, GPU-Sperre, Steam, Jobs und Wartezeiten. Braucht den neuen Agenten (Phase 12.3); bei älteren Agenten fehlen die Zeilen.
+- **Fix:** Die Agent-Ansicht fragte den Agenten bei geöffnetem Bereich jede Sekunde statt jede Minute ab (jede Statusmeldung löste ein Neuladen aus). Dadurch klappte „Letzte Meldungen“ sofort wieder zu. Jetzt lädt sie beim Öffnen und dann jede Minute, und aufgeklappte Bereiche bleiben offen.
+
 ## 0.48.0
 - **Ordner senden:** Unter Dateien › Datei senden schickt der neue Knopf „Ordner wählen“ einen ganzen Ordner samt Unterordnern an den PC oder das NAS. Ordner lassen sich auch in die Ablagefläche ziehen. Am Ziel entsteht immer ein neuer Ordner („Urlaub (1)“, wenn es „Urlaub“ schon gibt). Eine Fortschrittszeile je Ordner, darunter die Dateien, die nicht ankamen. Kurze Aussetzer wartet der Hub ab (bis zu drei neue Versuche). Ins Protokoll kommt der Ordner einmal, seine Dateien nur bei Fehlern.
 - Braucht den neuen Agenten (Phase 12.11). Mit älteren Agenten bleibt der Knopf verborgen, und ein abgelegter Ordner wird nicht gesendet; einzelne Dateien gehen wie bisher.
