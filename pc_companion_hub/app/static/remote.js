@@ -103,6 +103,6 @@
       if (s.open && !open) { leftS = s.left_s; paintLeft(); show(true); }
     } catch (e) { /* Karte bleibt, wie sie ist */ }
   }
-  window.addEventListener("pcc:features", () => { if (!$("remotepanel").hidden) check(); });
+  window.addEventListener("pcc:featureschange", () => { if (!$("remotepanel").hidden) check(); });
   window.addEventListener("pcc:pc", () => { if (open) show(false); });
 })();

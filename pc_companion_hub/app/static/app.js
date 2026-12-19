@@ -393,7 +393,10 @@ function applyRole(r) {
   if (role === "view" && (tab === "ctrl" || tab === "files")) showTab("dash");
 }
 
-// Bereiche zeigen, die der Agent meldet (data-feature); ältere Agenten ohne Zusatzfunktionen bleiben unverändert
+// Bereiche zeigen, die der Agent meldet (data-feature); ältere Agenten ohne Zusatzfunktionen bleiben unverändert.
+// pcc:features kommt mit jeder Statusmeldung (etwa jede Sekunde), pcc:featureschange nur, wenn sich PC oder Funktionsliste ändern:
+// Wer beim Agenten nachfragt, hört auf pcc:featureschange, sonst ginge jede Sekunde eine Anfrage raus.
+let featuresKey = null;
 function setFeatures(list) {
   features = Array.isArray(list) ? list : [];
   document.querySelectorAll("[data-feature]").forEach(el => { el.hidden = !features.includes(el.dataset.feature); });
@@ -401,6 +404,8 @@ function setFeatures(list) {
   if (toolsSub) { toolsSub.hidden = !(features.includes("processes") || features.includes("clipboard")); showSub(sub); }
   if (((tab === "gallery" || tab === "steam") && !features.includes(tab)) || (tab === "claude" && !features.includes("claude_code"))) showTab("dash");
   window.dispatchEvent(new CustomEvent("pcc:features"));
+  const key = current + "|" + features.join(",");
+  if (key !== featuresKey) { featuresKey = key; window.dispatchEvent(new CustomEvent("pcc:featureschange")); }
 }
 
 function setPcs(m) {

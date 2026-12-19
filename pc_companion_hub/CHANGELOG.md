@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.51.1
+- **Fix:** Die App fragte bei jeder Statusmeldung (gut einmal pro Sekunde) die Programmliste beim Agenten ab, auf jeder Ansicht. Dazu kamen der Zustand der Fernbedienung, unter Steuern die Audio-Geräte und im Reiter Claude die Sitzungen. Jetzt fragt sie nur noch, wenn sich die Funktionen des Agenten oder der PC ändern, und sonst in den festen Abständen der jeweiligen Ansicht (Programme alle 10 s unter Tools, Audio alle 15 s unter Steuerung, Claude alle 5 s). Das entlastet den Agenten, solange die App offen ist.
+
 ## 0.51.0
 - **Praxistests:** Unter dem Selbsttest (Steuerung › Geräte & Protokoll) steht jetzt die Liste der Praxistests, die nur am echten PC und Handy zeigen, ob alles klappt. Jeder Test hat eine kurze Anleitung und einen Knopf zur passenden Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät.
 - **Knöpfe für einzelne Tests:** „Energiesparmodus, dann aufwecken“ (mit Sicherheits-PIN) schickt den PC schlafen, weckt ihn per Wake-on-LAN wieder und misst beide Hälften; der Fortschritt steht auch auf den Seiten „PC ist aus“ und „startet“. „Testmeldung mit Knöpfen“ schickt eine Meldung mit „Energiesparmodus“ und „Aufwecken“. „PIN-Abfrage ausprobieren“ fragt die Sicherheits-PIN ab, ohne am PC etwas auszulösen.

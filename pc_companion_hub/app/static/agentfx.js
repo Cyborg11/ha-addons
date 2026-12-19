@@ -252,5 +252,9 @@
   whileVisible("ctrl", loadProcesses, 8000);
   whileVisible("ctrl", loadAudio, 15000);                                       // An- und Abstecken erscheint nach spätestens 15 s
   whileVisible("tools", () => { loadHistory(); loadPrograms(); }, 10000);      // Programme (ComfyUI …) stehen bei den KI-Tools
-  window.addEventListener("pcc:features", () => { loadPrograms(); if (!document.querySelector('[data-view="ctrl"]').hidden) loadAudio(); });
+  // Nur bei neuer Funktionsliste oder anderem PC, und nur für die sichtbare Ansicht; den Rest erledigen die Intervalle oben.
+  window.addEventListener("pcc:featureschange", () => {
+    if (!document.querySelector('[data-view="tools"]').hidden) loadPrograms();
+    if (!document.querySelector('[data-view="ctrl"]').hidden) loadAudio();
+  });
 })();
