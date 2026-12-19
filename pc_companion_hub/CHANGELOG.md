@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.50.0
+- **Selbsttest:** Unter Steuerung › Geräte & Protokoll steht jetzt ein Selbsttest. Er prüft beim Öffnen die Einrichtung und zeigt je Zeile grün, gelb oder rot mit einem Satz, was zu tun ist. Geprüft werden Agent (erreichbar, API-Version, Token), Agent-Stand, Hub-Version, MQTT, LibreHardwareMonitor, GPU, die Gesundheitsprüfung des Agenten, Wake-on-LAN, der eigene Tailscale-Knoten mit Kachel-Proxy, Benachrichtigungen und Kacheln. Er liest nur; am PC passiert nichts.
+- **Wake-on-LAN:** Mit dem neuen Agenten (Phase 12.6) prüft der Selbsttest auch, ob die eingetragene MAC zu einer Netzwerkkarte des PCs passt, ob das keine WLAN-Karte ist und ob der Broadcast zu ihrem Netz passt. Mit älteren Agenten prüft er nur die Schreibweise.
+- Neuer Endpunkt `GET /api/selftest` (nur Vollzugriff).
+
 ## 0.49.0
 - **Hub-Version:** Unter Steuerung › Steuern › PC-Companion steht jetzt die Version des Hubs. Kennt Home Assistant eine neuere, steht dahinter „Update … verfügbar“, sonst „aktuell“; ist dort das automatische Update eingeschaltet, steht „aktualisiert sich selbst“ dabei. Die Angabe holt der Hub beim Supervisor (höchstens alle 15 Minuten); dafür braucht das Add-on keine zusätzliche Berechtigung.
 - **Hinweis bei neuem Agenten:** Meldet der Agent eine Funktion, die dieser Hub noch nicht anzeigen kann, steht darunter „Der Agent kann mehr, als dieser Hub zeigt“ mit den neuen Funktionen und dem nächsten Schritt.
