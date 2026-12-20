@@ -122,7 +122,8 @@
     const base = $("pair_base").value.trim();
     if (!base) { $("pair_hint").textContent = "Adresse eintragen, unter der das Handy den Hub erreicht, z. B. http://192.168.1.10:8099"; $("pair_qr").hidden = true; return; }
     try {
-      const d = await api("api/pair", "POST", { base, role: $("pair_role").value });
+      const pick = $("pair_role").value;                 // „display“ = nur ansehen, öffnet gleich das Dauer-Display
+      const d = await api("api/pair", "POST", { base, role: pick === "display" ? "view" : pick, display: pick === "display" });
       store.set("pcc_pair_base", base);
       $("pair_hint").textContent = "";
       $("pair_qr").hidden = !d.qr;

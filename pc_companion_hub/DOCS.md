@@ -66,7 +66,7 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 
 ### Praxistests
 
-Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden, FPS im Spiel). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
+Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden, FPS im Spiel, Dauer-Display einen Tag). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
 
 Drei Tests haben einen eigenen Knopf (nur Vollzugriff):
 
@@ -138,7 +138,27 @@ Die Oberfläche liegt auf Port **8099**: `http://<pi-ip>:8099/`. Beim ersten Öf
 
 Zustände: **online** (Live-Daten), **offline** (Knopf „PC aufwecken“, zuletzt gesehen, letzte Werte, Verlauf), **startet** (Balken und Countdown bis 120 s), **Agent aus** (gelb: der PC ist an, nur der Agent antwortet nicht, z. B. nach einem Neustart ohne Anmeldung oder einem Absturz; kein Aufwecken-Knopf, dafür ein Hinweis, was am PC zu tun ist). „Agent aus“ erkennt der Hub nur mit seinem eigenen Tailscale-Knoten (`tailscale_authkey`, siehe unten): Antwortet der Agent nicht, schickt er alle 15 s einen Tailscale-Ping an den PC, den der Tailscale-Dienst dort unabhängig von Agent und Windows-Firewall beantwortet. Den PC findet er über den Rechnernamen, den der Agent zuletzt gemeldet hat (gemerkt in `/data/agent_hosts.json`), oder über `host`, wenn das die Tailscale-Adresse oder der Tailscale-Name ist. Ohne eigenen Tailscale-Knoten sieht ein PC ohne Agent weiter wie „offline“ aus.
 Reiter: **Dashboard**, **Tools** (Kacheln aus `tools`, Programme des Agenten, Job-Verlauf), **Steuerung** (Unterreiter Steuern · Werkzeuge · Geräte & Protokoll), **Galerie**, **Spiele** (nur wenn der Agent Steam findet) und **Dateien**.
-Das Sonnen-Symbol hält den Bildschirm an (Wake Lock) – für ein altes Handy als Dauer-Display im Querformat.
+Das Sonnen-Symbol hält den Bildschirm an (Wake Lock, nur über HTTPS). Für ein altes Handy als Anzeige gibt es das Dauer-Display (siehe unten).
+
+## Dauer-Display
+
+Für ein altes Handy oder Tablet am Ladekabel: eine ruhige Vollbild-Anzeige auf schwarzem Grund mit Uhrzeit, großen Werten (GPU-Last,
+GPU-Temperatur, VRAM, CPU-Last), dem laufenden KI-Job mit Vorschaubild und, während eines Spiels mit FPS-Messung, den FPS. Ist der PC aus,
+zeigt sie „zuletzt online“, die letzten Werte und die Kacheln, die nicht auf dem PC laufen (z. B. Home Assistant, NAS).
+
+- **Öffnen:** das Symbol mit Bildschirm und Uhr oben rechts (öffnet die Anzeige im Vollbild) oder die Adresse mit `#display` am Ende, z. B.
+  als Lesezeichen. Bei der QR-Kopplung unter „Rechte des neuen Geräts“ **Dauer-Display** wählen: Das Gerät bekommt „Nur ansehen“ und
+  öffnet nach dem Scannen gleich die Anzeige. Das Gerät merkt sich die Anzeige und öffnet sie auch nach dem Neuladen wieder.
+- **Einstellungen:** Ein Tipp auf die Anzeige zeigt eine Leiste mit „Nachts dimmen“ (Zeitfenster, Standard 22:00–07:00, je Gerät
+  gespeichert), „Vollbild“ und „Display beenden“. Nach 10 s verschwindet sie wieder.
+- **Ohne Eingriff:** Bricht die Verbindung ab (WLAN-Aussetzer, Neustart des Hubs), steht oben „Keine Verbindung zum Hub“, die Werte werden
+  blass, und die App verbindet sich von selbst neu. Kommt 30 s lang keine Meldung, ersetzt sie auch eine Verbindung, die nur noch offen
+  aussieht. Geht der PC aus oder an, wechselt die Anzeige von selbst.
+- **Gegen Einbrennen** verschiebt sich der Inhalt jede Minute um bis zu 6 Pixel.
+- **Bildschirm an:** Die App hält den Bildschirm über die Wake-Lock-API an. Die gibt es nur über HTTPS (Tailscale, siehe „HTTPS /
+  PWA-Installation“). Über `http://<pi-ip>:8099` geht das nicht; dann unter Android in den Entwickleroptionen „Aktiv lassen“ einschalten,
+  damit der Bildschirm beim Laden anbleibt. Nach einem Tipp auf die Anzeige steht in der Leiste, ob der Bildschirm gehalten wird.
+- Mit mehreren PCs zeigt die Anzeige den gewählten PC, bei „Alle“ den ersten.
 
 ## Anmeldung am Handy
 

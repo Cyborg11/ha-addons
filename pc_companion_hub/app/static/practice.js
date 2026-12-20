@@ -10,7 +10,7 @@
   const area = document.querySelector('.subview[data-sub="devices"]');
   const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const TAB = { dash: "Zum Dashboard", tools: "Zu den Tools", files: "Zu Dateien", steam: "Zu den Spielen", claude: "Zu Claude" };
-  const SUB = { control: "Zu Steuern", scenes: "Zur Automatik" };
+  const SUB = { control: "Zu Steuern", scenes: "Zur Automatik", devices: "Zur Kopplung" };
   const SHOW_DONE_S = 600;                                       // a finished run stays visible this long (also after a failed wake)
   const expanded = new Set();
   let active = false, loadId = 0, lastState = null;

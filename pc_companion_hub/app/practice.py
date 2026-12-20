@@ -67,6 +67,11 @@ TESTS: tuple[dict, ...] = (
             "dem Dashboard sollte ungefähr denselben Wert zeigen; dort steht auch, wie viel CPU PresentMon braucht. Ein Spiel mit "
             "Anti-Cheat (Easy Anti-Cheat, BattlEye) kurz mit ausprobieren.",
      "needs": "fps", "link": {"tab": "dash", "el": "fpsbox"}, "button": None},
+    {"id": "always_on", "title": "Dauer-Display einen Tag",
+     "how": "Ein altes Handy oder Tablet als „Dauer-Display“ koppeln (QR-Kopplung, Rechte „Dauer-Display“) und am Ladekabel einen Tag "
+            "laufen lassen. Die Anzeige soll ohne Eingriff weiterlaufen: nach WLAN-Aussetzern, wenn der PC aus- und wieder angeht, "
+            "und nachts gedimmt. Bleibt der Bildschirm nicht an, steht der Grund nach einem Tippen auf die Anzeige.",
+     "needs": None, "link": {"tab": "ctrl", "sub": "devices", "el": "devices"}, "button": None},
     {"id": "energy", "title": "„Strom & Kosten“ plausibel",
      "how": "Auf dem Dashboard die Karte „Strom & Kosten“ ansehen: Leistung und CPU-Anteil passen ungefähr zur Last. Dafür muss LHM laufen.",
      "needs": None, "link": {"tab": "dash", "el": "energybox"}, "button": None},

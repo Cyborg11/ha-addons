@@ -18,6 +18,7 @@
   </div>
   <div class="tools">
     <span id="badge" class="badge">…</span>
+    <button id="dispbtn" class="icon" title="Dauer-Display" aria-label="Dauer-Display"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 8v3.5l2.5 1.5M8 21h8"/></svg></button>
     <button id="full" class="icon" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="lock" class="icon" title="Display anlassen" aria-label="Display anlassen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
   </div>
@@ -73,6 +74,48 @@
     <div id="wakepractice" class="pendbox ptrun" hidden></div>
     <div id="wakepending" class="pendbox" hidden><span id="wakepending_txt"></span><button id="wakepending_cancel" class="linkbtn" type="button">Abbrechen</button></div>
     <div class="hint" id="wakehint">Magic Packet gesendet. Windows braucht meist 30–60 Sekunden, bis der Agent antwortet.</div>
+  </div>
+</section>
+
+<section id="display" hidden aria-label="Dauer-Display">
+  <div class="dwrap" id="d_wrap">
+    <div class="dtop">
+      <div class="dclock"><b id="d_time">–</b><span id="d_date"></span></div>
+      <div class="dpc"><i class="dot" id="d_dot"></i><span id="d_pc">PC-Companion</span><small id="d_state"></small></div>
+    </div>
+    <div class="dconn" id="d_conn" hidden>Keine Verbindung zum Hub – verbinde neu …</div>
+    <div class="dlive" id="d_live" hidden>
+      <div class="dgrid">
+        <div class="dval" id="d_gpu"><small>GPU Last</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_temp"><small>GPU Temp.</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_vram"><small>VRAM</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_cpu"><small>CPU Last</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+      </div>
+      <div class="dgame" id="d_game" hidden></div>
+      <div class="djob" id="d_job" hidden>
+        <img id="d_jpic" alt="" hidden>
+        <div class="djbody">
+          <div class="djhead"><span class="tool" id="d_jtool"></span><span class="djstate" id="d_jstate"></span><span class="muted" id="d_jmore"></span></div>
+          <div class="djtitle" id="d_jtitle"></div>
+          <div class="bar"><i id="d_jbar"></i></div>
+          <div class="djfoot"><b id="d_jpct"></b><span id="d_jeta"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="doff" id="d_off" hidden>
+      <h2 id="d_offtitle">PC ist aus</h2>
+      <div id="d_offseen" class="muted"></div>
+      <div id="d_offstats" class="muted"></div>
+      <div id="d_tiles" class="dtiles" hidden></div>
+    </div>
+  </div>
+  <div class="dbar panel" id="d_bar" hidden>
+    <label class="dnight"><input type="checkbox" id="d_night"> Nachts dimmen von <input type="time" id="d_from"> bis <input type="time" id="d_to"></label>
+    <div class="muted" id="d_lockinfo"></div>
+    <div class="row">
+      <button id="d_full" type="button">Vollbild</button>
+      <button id="d_exit" type="button" class="primary">Display beenden</button>
+    </div>
   </div>
 </section>
 
@@ -411,7 +454,7 @@
           <input id="pair_base" type="url" inputmode="url" placeholder="http://192.168.1.10:8099">
         </label>
         <label class="muted">Rechte des neuen Geräts
-          <select id="pair_role"><option value="full">Vollzugriff</option><option value="view">Nur ansehen (z. B. Wanddisplay)</option></select>
+          <select id="pair_role"><option value="full">Vollzugriff</option><option value="view">Nur ansehen</option><option value="display">Dauer-Display (nur ansehen, z. B. altes Handy)</option></select>
         </label>
         <code id="pair_url"></code>
         <div id="pair_hint"></div>
@@ -669,6 +712,7 @@
 <script src="selftest.js"></script>
 <script src="practice.js"></script>
 <script src="fps.js"></script>
+<script src="display.js"></script>
 <script src="steam.js"></script>
 <script src="back.js"></script>
 </body>
