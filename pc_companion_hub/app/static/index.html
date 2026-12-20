@@ -55,6 +55,7 @@
       <h3>Aufwecken und starten</h3>
       <div id="offgames_grid" class="stgrid"></div>
     </div>
+    <div id="offinbox" class="offinbox" hidden></div>
     <div id="offtools" class="offtools" hidden>
       <h3>Tools</h3>
       <div id="offtiles"></div>
@@ -256,6 +257,19 @@
       <p id="notools" class="hint" hidden>Noch keine Web-Oberflächen eingerichtet. Im Add-on unter <code>tools</code> Einträge anlegen, z. B. Name „Master Dashboard“, Adresse <code>http://&lt;pc-tailscale-name&gt;:7880</code>, Gruppe „KI“ und <code>on_pc: true</code>. Der Hub zeigt an jeder Kachel, ob die Seite antwortet. Programme zum Starten und Beenden (z. B. ComfyUI) stehen darunter, sobald sie in der <code>config.yaml</code> des Agenten unter <code>programs:</code> stehen.</p>
     </div>
   
+    <div class="panel pad" id="inboxpanel" hidden>
+      <div id="inbox" class="inbox">
+        <h3>Prompt für SIG</h3>
+        <textarea id="ib_text" rows="3" maxlength="2000" placeholder="Was soll der Smart Image Generator malen? Auf Deutsch, wie im Studio."></textarea>
+        <div class="row"><select id="ib_count" aria-label="Anzahl Bilder"></select><button id="ib_send" class="primary" type="button">An SIG senden</button></div>
+        <div id="ib_msg" class="ibmsg"></div>
+        <p class="hint" id="ib_hint"></p>
+        <div id="ib_wait" class="ibwait" hidden></div>
+        <div id="ib_items" class="iblist"></div>
+        <div id="ib_sent" class="iblist"></div>
+      </div>
+    </div>
+
     <div class="panel pad" id="progpanel" data-feature="programs" hidden>
       <h3>Programme auf dem PC</h3>
       <div id="prog_list" class="muted">…</div>
@@ -713,6 +727,7 @@
 <script src="practice.js"></script>
 <script src="fps.js"></script>
 <script src="display.js"></script>
+<script src="inbox.js"></script>
 <script src="steam.js"></script>
 <script src="back.js"></script>
 </body>

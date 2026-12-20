@@ -44,6 +44,9 @@ class Facts:
     ts_configured: bool = False                # tailscale_authkey set or a saved login exists
     tools_check: bool = True
     tiles: list[dict] = field(default_factory=list)    # Hub.tools(): name, url, state
+    inbox_known: bool = False                  # the agent has reported sig_send before (prompt inbox, Phase 12.7)
+    inbox_waiting: int = 0                     # prompts waiting in the hub for this PC
+    inbox_wait: str | None = None              # why the last handover failed, while the hub waits to try again
 
 
 def _row(id_: str, label: str, state: str, text: str) -> dict:
@@ -210,6 +213,25 @@ def check_fps(f: Facts) -> dict:
     return _row(id_, label, OK, "Bereit. Gemessen wird nur, solange ein Spiel läuft.")
 
 
+SIG_SETUP = "Im Ordner des Smart Image Generator einmal „python tools\\sig_token.py neu“ ausführen; danach erscheint die Inbox."
+
+
+def check_sig(f: Facts) -> dict:
+    id_, label = "sig", "Prompt-Inbox"
+    waiting = f" {f.inbox_waiting} Prompt{'' if f.inbox_waiting == 1 else 's'} warten im Hub." if f.inbox_waiting else ""
+    if f.status != "online":
+        if f.inbox_known:
+            return _row(id_, label, SKIP, "Nicht geprüft, der PC ist aus." + waiting)
+        return _row(id_, label, SKIP, "Nicht geprüft, der PC ist aus.")
+    if "sig_send" not in f.features:
+        if f.inbox_waiting:
+            return _row(id_, label, BAD, "Der Agent meldet keinen Token des Smart Image Generator mehr." + waiting + " " + SIG_SETUP)
+        return _row(id_, label, OFF, "Nicht eingerichtet. " + SIG_SETUP)
+    if f.inbox_wait:
+        return _row(id_, label, WARN, f.inbox_wait[:240] + waiting)
+    return _row(id_, label, OK, "Eingerichtet." + waiting)
+
+
 def check_health(f: Facts) -> dict:
     id_, label = "health", "Gesundheitsprüfung"
     if f.status == "online" and "health" not in f.features:
@@ -317,7 +339,7 @@ def check_tiles(f: Facts) -> dict:
     return _row(id_, label, OK, reached + rest)
 
 
-CHECKS = (check_agent, check_agent_version, check_hub, check_mqtt, check_lhm, check_gpu, check_fps, check_health, check_wol,
+CHECKS = (check_agent, check_agent_version, check_hub, check_mqtt, check_lhm, check_gpu, check_fps, check_sig, check_health, check_wol,
           check_tailscale, check_notify, check_tiles)
 
 

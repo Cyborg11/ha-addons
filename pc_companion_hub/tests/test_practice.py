@@ -17,7 +17,7 @@ from app.main import create_app
 
 def test_catalogue_is_consistent():
     ids = [t["id"] for t in pr.TESTS]
-    assert len(ids) == len(set(ids)) == 18
+    assert len(ids) == len(set(ids)) == 19
     from app.hubinfo import KNOWN_FEATURES
     for t in pr.TESTS:
         assert t["title"] and t["how"]
@@ -210,7 +210,7 @@ def test_api_list_and_marks(tmp_path, monkeypatch):
         assert c.get("/api/practice", headers=view).status_code == 403
         assert c.put("/api/practice/scene", headers=view, json={"state": "ok"}).status_code == 403
         d = c.get("/api/practice", headers=MASTER).json()
-        assert d["total"] == 18 and d["done"] == 0 and d["pin"] is True and d["run"] is None and d["pc"] == c.app.state.hub.pc_id
+        assert d["total"] == 19 and d["done"] == 0 and d["pin"] is True and d["run"] is None and d["pc"] == c.app.state.hub.pc_id
         t = {x["id"]: x for x in d["tests"]}
         assert t["display"]["available"] is False and t["standby_wake"]["blocked"] is None and t["notify_buttons"]["blocked"] is None
         r = c.put("/api/practice/scene", headers=MASTER, json={"state": "ok"})

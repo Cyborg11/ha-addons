@@ -22,7 +22,7 @@ log = logging.getLogger("pc-companion-hub")
 KNOWN_FEATURES = frozenset({
     "agent_status", "audio_output", "browse", "claude_code", "clipboard", "clipboard_read", "display", "fps", "gallery",
     "gpu_lock", "guard", "health", "job_cancel", "job_history", "monitor_off", "power_plan", "processes", "programs",
-    "remote_input", "screenshot", "standby", "steam", "steam_griddb", "steam_uninstall", "steam_update", "top5",
+    "remote_input", "screenshot", "sig_send", "standby", "steam", "steam_griddb", "steam_uninstall", "steam_update", "top5",
 })
 
 CONFIG = Path(__file__).resolve().parent.parent / "config.yaml"
