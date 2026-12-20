@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app import selftest as st
 from app.main import create_app
 
-ONLINE = {"status": "online", "host": "192.168.1.20", "features": ["agent_status", "health", "steam", "fps"]}
+ONLINE = {"status": "online", "host": "192.168.1.20", "features": ["agent_status", "health", "steam", "fps", "sig_send"]}
 NICS = [
     {"name": "Ethernet", "mac": "a8:a1:59:12:34:56", "up": True, "ipv4": [{"ip": "192.168.1.20", "netmask": "255.255.255.0"}]},
     {"name": "WLAN", "mac": "3c:22:fb:00:00:01", "up": False, "ipv4": []},
@@ -39,7 +39,7 @@ def rows(f):
 
 def test_everything_fine():
     r = rows(facts())
-    assert [x["id"] for x in st.evaluate(facts())] == ["agent", "agent_version", "hub", "mqtt", "lhm", "gpu", "fps", "health", "wol",
+    assert [x["id"] for x in st.evaluate(facts())] == ["agent", "agent_version", "hub", "mqtt", "lhm", "gpu", "fps", "sig", "health", "wol",
                                                        "tailscale", "notify", "tiles"]
     assert {k: v["state"] for k, v in r.items()} == dict.fromkeys(r, "ok")
     assert r["agent"]["text"] == "Erreichbar unter 192.168.1.20."

@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
 from . import energy as energy_mod, hubinfo, practice as practice_mod, scenes as scenes_mod, schedules as schedules_mod
-from . import selftest as selftest_mod, tiles as tiles_mod
+from . import inbox as inbox_mod, selftest as selftest_mod, tiles as tiles_mod
 from .tsdiag import HostMemory, Tailnet
 from .wol import magic_packet, send_magic_packet
 
@@ -246,11 +246,35 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
                 except Exception:                                          # noqa: BLE001 - nie den Hub stören
                     log.exception("Claude-Code-Übersicht nicht gelesen")
 
+    # Prompt-Inbox für SIG (Phase 12.7): Prompts bleiben bis zur Übergabe auf dem Pi, nie im Protokoll oder in Meldungen
+    inbox = inbox_mod.Inbox(data_dir / "sig_inbox.json")
+
+    def inbox_events(h: Hub, events: list) -> None:
+        for kind, ev in events:
+            if kind == "delivered":
+                audit.add("Hub", "Prompt an SIG übergeben", pc_label(h), inbox_mod.images(ev["count"]))
+            elif kind == "rejected":
+                audit.add("Hub", "SIG hat einen Prompt abgelehnt", pc_label(h), None, False)
+            elif kind == "question":
+                audit.add("Hub", "SIG hat eine Rückfrage", pc_label(h))
+                notifier.sig_question(h.pc_id, pc_label(h), inbox.studio.get(h.pc_id))
+
+    async def inbox_loop() -> None:
+        """Gibt alle 5 s gesammelte Prompts an die Agenten online erreichbarer PCs weiter und verfolgt übergebene."""
+        while True:
+            await asyncio.sleep(5)
+            for h in hubs.values():
+                try:
+                    inbox_events(h, await inbox.tick(h))
+                except Exception:                                          # noqa: BLE001 - nie den Hub stören
+                    log.exception("Prompt-Inbox: Übergabe fehlgeschlagen")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         log.info("PC-Companion Hub %s", hub_version or "(Version unbekannt)")
         tasks = [asyncio.create_task(h.run()) for h in hubs.values()] + [asyncio.create_task(scheduler.run()), asyncio.create_task(energy_ha_loop()),
-                                                                          asyncio.create_task(health_loop()), asyncio.create_task(claude_loop())]
+                                                                          asyncio.create_task(health_loop()), asyncio.create_task(claude_loop()),
+                                                                          asyncio.create_task(inbox_loop())]
         if tile_checker is not None:
             tasks.append(asyncio.create_task(tile_checker.run(lambda: [u for h_ in hubs.values() for u in h_.tile_urls()], lambda: bool(clients))))
         yield
@@ -274,6 +298,7 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         return resp
     app.state.hub = hub
     app.state.hubs = hubs
+    app.state.inbox = inbox
     app.state.tile_checker = tile_checker
     app.state.update_check = update_check
 
@@ -608,7 +633,8 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             notify_service=ha.service, notify_configured=ha.configured, notify_token=bool(ha.token), notify_error=ha.last_error,
             ts_url=os.environ.get("HUB_TS_URL") or None, ts_proxy=os.environ.get("HUB_TS_PROXY") or None,
             ts_configured=bool(opts.get("tailscale_authkey")) or (data_dir / "tailscale" / "tailscaled.state").exists(),
-            tools_check=tile_checker is not None)
+            tools_check=tile_checker is not None, inbox_known=hub.pc_id in inbox.known, inbox_waiting=inbox.waiting(hub.pc_id),
+            inbox_wait=(inbox.wait.get(hub.pc_id) or {}).get("message"))
         online = facts.status == "online"
         ask_agent, ask_health = online and "agent_status" in facts.features, online and "health" in facts.features
 
@@ -632,6 +658,43 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             facts.health, facts.health_code = health_res if isinstance(health_res, tuple) else (None, 502)
         facts.tiles = hub.tools()
         return {"checked": time.time(), "pc": hub.pc_id, "items": selftest_mod.evaluate(facts)}
+
+    # ---- Prompt-Inbox für SIG (Phase 12.7): nur Vollzugriff; der Text steht nie im Protokoll ----
+    def inbox_public(hub: Hub) -> dict:
+        return inbox.public(hub.pc_id, hub.features)
+
+    @app.get("/api/inbox", dependencies=[Depends(require_write)])
+    def inbox_get(hub: Hub = Depends(get_hub)):
+        return inbox_public(hub)
+
+    @app.post("/api/inbox", dependencies=[Depends(require_write)])
+    async def inbox_add(request: Request, body: dict | None = Body(default=None), hub: Hub = Depends(get_hub)):
+        body = body if isinstance(body, dict) else {}
+        if not inbox.available(hub.pc_id, hub.features):
+            raise HTTPException(status_code=409, detail="Dieser PC hat die Prompt-Inbox nicht (Agent ohne SIG-Token).")
+        try:
+            item = inbox.add(hub.pc_id, body.get("text"), body.get("count"))
+        except inbox_mod.InboxFull as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        record(request, "Prompt in die Inbox gelegt", pc_label(hub), inbox_mod.images(item["count"]))
+        inbox_events(hub, await inbox.tick(hub, force=True))        # PC an: sofort weiter
+        return {"id": item["id"], **inbox_public(hub)}
+
+    @app.delete("/api/inbox/{item_id}", dependencies=[Depends(require_write)])
+    def inbox_remove(item_id: str, request: Request, hub: Hub = Depends(get_hub)):
+        if not inbox.remove(item_id):
+            raise HTTPException(status_code=404, detail="Diesen Prompt gibt es nicht (mehr).")
+        record(request, "Prompt aus der Inbox gelöscht", pc_label(hub))
+        return inbox_public(hub)
+
+    @app.post("/api/inbox/{item_id}/retry", dependencies=[Depends(require_write)])
+    async def inbox_retry(item_id: str, hub: Hub = Depends(get_hub)):
+        if inbox.retry(item_id) is None:
+            raise HTTPException(status_code=404, detail="Diesen Prompt gibt es nicht (mehr).")
+        inbox_events(hub, await inbox.tick(hub, force=True))
+        return inbox_public(hub)
 
     def gallery_params(request: Request) -> dict:
         """Galerie-Parameter für den Agenten. ``private=1`` (Ordner mit ``private: true``, z. B. die SIG-Ausgabe) setzt nur der Hub,

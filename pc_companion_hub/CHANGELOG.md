@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.54.0
+- **Prompt-Inbox für SIG:** Prompts für den Smart Image Generator kannst du jetzt auch ablegen, wenn der PC aus ist: auf der Seite „PC ist aus“ oder unter Tools im Feld „Prompt für SIG“ (Text und Anzahl Bilder, nur mit Vollzugriff). Der Hub merkt sich bis zu 20 Prompts und gibt sie über den Agenten an das Studio ab, sobald PC und Studio laufen, den ältesten zuerst. Danach löscht er sie. Ist der PC an, geht der Prompt gleich weiter. Fortschritt und Bild kommen wie gewohnt als Job und in der Galerie; die Inbox zeigt dazu, was aus jedem Prompt wurde („wartet im Studio“, „läuft“, „fertig · 2 Bilder“).
+- **Rückfrage:** Fragt das Studio zu einem Prompt nach, kommt eine Meldung mit „Studio öffnen“. Solange im Studio eine Rückfrage offen ist, hält der Hub weitere Prompts zurück, damit keiner als Antwort gilt.
+- Prompts stehen nie in Meldungen, im Protokoll oder im Log des Add-ons. Voraussetzung: ein Agent ab Phase 12.7 und einmal `python tools\sig_token.py neu` im SIG-Ordner (Feature `sig_send`).
+- **Selbsttest:** neue Zeile „Prompt-Inbox“. **Praxistests:** neuer Test „Prompt-Inbox über Nacht“.
+- Neue Endpunkte `GET/POST /api/inbox`, `DELETE /api/inbox/{id}` und `POST /api/inbox/{id}/retry` (nur Vollzugriff).
+
 ## 0.53.0
 - **Dauer-Display:** neue Vollbild-Ansicht für ein altes Handy oder Tablet am Ladekabel. Sie zeigt Uhrzeit, große Werte (GPU-Last, GPU-Temperatur, VRAM, CPU-Last), den laufenden KI-Job mit Vorschaubild und während eines Spiels die FPS. Ist der PC aus, steht dort ruhig „zuletzt online“ mit den letzten Werten und den Kacheln, die nicht auf dem PC laufen. Nachts wird sie gedimmt (Zeitfenster je Gerät, Standard 22:00–07:00), und jede Minute verschiebt sich der Inhalt um ein paar Pixel gegen Einbrennen. Öffnen über das neue Symbol oben rechts oder die Adresse mit `#display`. Ein Tipp auf die Anzeige zeigt die Einstellungen.
 - **Kopplung:** Unter „Rechte des neuen Geräts“ gibt es jetzt „Dauer-Display“. Das Gerät darf nur ansehen und öffnet nach dem Scannen gleich die Anzeige.

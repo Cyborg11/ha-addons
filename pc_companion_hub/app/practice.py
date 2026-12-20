@@ -72,6 +72,11 @@ TESTS: tuple[dict, ...] = (
             "laufen lassen. Die Anzeige soll ohne Eingriff weiterlaufen: nach WLAN-Aussetzern, wenn der PC aus- und wieder angeht, "
             "und nachts gedimmt. Bleibt der Bildschirm nicht an, steht der Grund nach einem Tippen auf die Anzeige.",
      "needs": None, "link": {"tab": "ctrl", "sub": "devices", "el": "devices"}, "button": None},
+    {"id": "sig_inbox", "title": "Prompt-Inbox über Nacht",
+     "how": "Bei ausgeschaltetem PC auf der Seite „PC ist aus“ einen Prompt für den Smart Image Generator ablegen. Nach dem Aufwecken "
+            "gibt der Hub ihn ab, sobald das Studio läuft; das Bild erscheint als Job und danach in der Galerie. Fragt das Studio nach, "
+            "kommt eine Meldung mit Link ins Studio.",
+     "needs": "sig_send", "link": {"tab": "tools", "el": "inbox"}, "button": None},
     {"id": "energy", "title": "„Strom & Kosten“ plausibel",
      "how": "Auf dem Dashboard die Karte „Strom & Kosten“ ansehen: Leistung und CPU-Anteil passen ungefähr zur Last. Dafür muss LHM laufen.",
      "needs": None, "link": {"tab": "dash", "el": "energybox"}, "button": None},

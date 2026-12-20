@@ -58,6 +58,7 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 | Hub | Version und Update (wie unter Steuern) |
 | MQTT, LibreHardwareMonitor, GPU (NVML) | Zustand laut Agent |
 | FPS-Messung | PresentMon gefunden, Konto in der Gruppe „Leistungsprotokollbenutzer“, letzter Fehler der Messung (nur mit dem Feature `fps`) |
+| Prompt-Inbox | Agent hat den Token des Smart Image Generator (Feature `sig_send`), letzter Fehler der Übergabe, wartende Prompts |
 | Gesundheitsprüfung | Befunde der Gesundheitsprüfung des Agenten (Laufwerke, SMART, Neustart, Firewall, Token-Kopien) |
 | Wake-on-LAN | MAC und Broadcast im Add-on; mit einem Agenten ab Phase 12.6 auch, ob die MAC zu einer Netzwerkkarte des PCs passt (keine WLAN-Karte, verbunden) und der Broadcast zu ihrem Netz |
 | Tailscale (Hub) | eigener Knoten mit HTTPS-Adresse und Kachel-Proxy |
@@ -66,7 +67,7 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 
 ### Praxistests
 
-Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden, FPS im Spiel, Dauer-Display einen Tag). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
+Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden, FPS im Spiel, Dauer-Display einen Tag, Prompt-Inbox über Nacht). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
 
 Drei Tests haben einen eigenen Knopf (nur Vollzugriff):
 
@@ -181,6 +182,19 @@ Im Bereich „Datei senden“ Ziel wählen und Dateien aussuchen; der Fortschrit
 **Ordner senden:** „Ordner wählen“ schickt einen ganzen Ordner samt Unterordnern. Am PC oder Tablet kannst du Ordner auch in die Ablagefläche ziehen. Am Ziel entsteht immer ein neuer Ordner; gibt es den Namen schon, heißt er „Urlaub (1)“. Ein zweites Senden mischt also nichts in den ersten Ordner. Je Ordner zeigt eine Zeile den Fortschritt („12 von 340“), darunter stehen Dateien, die nicht ankamen (z. B. zu groß). Kurze Aussetzer (WLAN, Neustart des Agenten) wartet der Hub ab und versucht es bis zu dreimal erneut. Ist der PC länger weg, bricht er ab und meldet, wie weit er kam. Leere Unterordner werden nicht übertragen. Während ein Ordner läuft, bleibt der Bildschirm an, wo der Browser das erlaubt (HTTPS). Den Knopf gibt es nur, wenn Browser und Agent Ordner können: Chrome und Edge am PC, Chrome auf Android (bei manchen Versionen ohne Ordnerauswahl); der Agent braucht Phase 12.11.
 
 **Teilen-Menü (Android):** Die PWA über HTTPS installieren (Tailscale, siehe oben), dann erscheint „PC-Companion“ im Teilen-Menü von Chrome-Apps/Galerie/Dateien. Die geteilten Dateien werden hochgeladen, sobald die App offen und der PC online ist; ist er aus, warten sie im Browser-Speicher.
+
+## Prompt-Inbox für SIG
+
+Prompts für den Smart Image Generator (SIG) kannst du auch ablegen, wenn der PC aus ist. Das Feld „Prompt für SIG“ steht auf der Seite „PC ist aus“ und, wenn der PC läuft, unter Tools: Text (auf Deutsch, wie im Studio) und die Anzahl Bilder (1–8). Es erscheint nur auf Geräten mit Vollzugriff und nur für PCs, deren Agent den Token des Studios hat.
+
+- **PC aus:** Der Hub merkt sich bis zu 20 Prompts in `/data/sig_inbox.json`. Sobald der PC online ist, gibt er sie über den Agenten an das Studio ab, den ältesten zuerst, und löscht sie danach. Läuft das Studio noch nicht (z. B. kurz nach dem Aufwecken), versucht er es nach 15 s, 30 s, 1 Min. … bis alle 5 Min. erneut; der Grund steht in der Inbox.
+- **PC an:** Der Prompt geht gleich weiter.
+- **Danach:** Fortschritt und Bild kommen wie gewohnt als Job-Karte und in der Galerie. Die Inbox zeigt einen Tag lang, was aus jedem Prompt wurde (ohne seinen Text): „wartet im Studio“, „läuft“, „Rückfrage im Studio“, „fertig · 2 Bilder“.
+- **Rückfrage:** Fragt das Studio nach (der Text war mehrdeutig), kommt eine Meldung mit „Studio öffnen“. Die Antwort gibst du im Studio. Solange dort eine Rückfrage offen ist, hält der Hub weitere Prompts zurück: Ein kurzer Prompt würde sonst als Antwort gelten.
+- **Abgelehnt:** Lehnt das Studio einen Prompt ab, bleibt er mit dem Grund in der Inbox, bis du ihn löschst oder „Erneut versuchen“ wählst.
+- Prompts stehen nie in Meldungen, im Protokoll oder im Log des Add-ons. Die Vorschau „So verstehe ich dich“ ist für diese Prompts aus, weil sie niemand freigeben würde. Die Nachtschicht des Studios gibt es über die Inbox nicht (das Studio sperrt sie für Agenten).
+
+**Einrichtung (einmal):** Im Ordner des Smart Image Generator `python tools\sig_token.py neu` ausführen. Das legt `%USERPROFILE%\.sig-agent.json` an; der Agent (ab Phase 12.7) meldet dann das Feature `sig_send`. Der Token darf im Studio nur Aufträge einreihen und Ergebnisse lesen.
 
 ## Tools (Kachel-Hub) und Job-Status
 

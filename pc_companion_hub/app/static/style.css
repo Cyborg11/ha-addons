@@ -511,3 +511,21 @@ body.dispmode>:not(#display){display:none!important}
   .djob img{width:18vmin;height:18vmin}
 }
 @media (max-width:419px){.top .logo{display:none}}   /* schmale Handys: Platz für Name, Zustand und drei Symbole */
+
+/* ---------- Prompt-Inbox für SIG (Phase 12.7) ---------- */
+.inbox h3{font-size:12px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:0 0 12px}
+.inbox .row{flex-wrap:wrap}.inbox .row select{flex:1 1 120px}.inbox .row button{flex:1 1 160px}
+.ibmsg{font-size:13px;margin:8px 0 4px;min-height:0}.ibmsg:empty{display:none}
+.inbox .hint{margin-top:8px}
+.ibwait{margin-top:10px;font-size:13px;color:var(--warn)}
+.iblist h4{margin:16px 0 6px;font-size:12px;font-weight:650;color:var(--dim)}
+.iblist:empty{display:none}
+.ibrow{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}
+.ibbody{min-width:0;flex:1}
+.ibtext{font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ibmeta{font-size:12.5px;color:var(--dim);margin-top:2px}
+.iberr{font-size:12.5px;margin-top:3px;color:var(--warn);overflow-wrap:anywhere}.ibrow.bad .iberr{color:var(--crit)}
+.ibbtns{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}.ibbtns .linkbtn{padding:2px 0;font-size:12.5px}
+.ibrow.sent.question b{color:var(--warn)}.ibrow.sent.done b{color:var(--ok)}.ibrow.sent.error b{color:var(--crit)}
+.offinbox{margin-top:18px;text-align:left}.offinbox .inbox h3{text-align:center}
+body.readonly #inboxpanel,body.readonly .offinbox{display:none!important}

@@ -245,6 +245,16 @@ class Notifier:
         for gone in [k for k in recs if k not in seen]:
             del recs[gone]
 
+    def sig_question(self, pc: str, name: str, studio: str | None) -> None:
+        """Prompt-Inbox (Phase 12.7): Das Studio fragt zu einem übergebenen Prompt nach. Ohne den Prompt (E11); ein Tippen öffnet
+        das Studio, wenn seine Adresse vom Handy aus erreichbar ist, sonst die Tools der PWA."""
+        if not self.jobs:
+            return
+        actions = [{"action": "URI", "title": "Studio öffnen", "uri": studio}] if studio else []
+        actions += self._actions(pc, [("Inbox", "tab:tools")]) or []
+        self._fire("SIG hat eine Rückfrage", f"{name}: Zu einem Prompt aus der Inbox fragt der Smart Image Generator nach. "
+                   "Bitte im Studio beantworten, bis dahin wartet seine Warteschlange.", f"pcc-{pc}-sig-question", actions or None)
+
     def expect_power_action(self, pc: str) -> None:
         self._rec(pc)["expect_off"] = now() + EXPECT_OFF_S
 
