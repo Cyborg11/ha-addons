@@ -62,6 +62,11 @@ TESTS: tuple[dict, ...] = (
     {"id": "game_priority", "title": "„Spiel hat Vorrang“",
      "how": "Ein Spiel starten. Die Job-Karte auf dem Dashboard zeigt dann „GPU: Spiel: …“, und ein neuer KI-Job wartet, bis das Spiel beendet ist.",
      "needs": "gpu_lock", "link": {"tab": "dash"}, "button": None},
+    {"id": "fps", "title": "FPS im Spiel",
+     "how": "Ein Spiel starten und im Steam-Overlay den FPS-Zähler einschalten (Steam › Einstellungen › Im Spiel). Die Karte „FPS“ auf "
+            "dem Dashboard sollte ungefähr denselben Wert zeigen; dort steht auch, wie viel CPU PresentMon braucht. Ein Spiel mit "
+            "Anti-Cheat (Easy Anti-Cheat, BattlEye) kurz mit ausprobieren.",
+     "needs": "fps", "link": {"tab": "dash", "el": "fpsbox"}, "button": None},
     {"id": "energy", "title": "„Strom & Kosten“ plausibel",
      "how": "Auf dem Dashboard die Karte „Strom & Kosten“ ansehen: Leistung und CPU-Anteil passen ungefähr zur Last. Dafür muss LHM laufen.",
      "needs": None, "link": {"tab": "dash", "el": "energybox"}, "button": None},

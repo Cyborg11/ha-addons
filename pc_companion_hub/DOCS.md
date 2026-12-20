@@ -35,6 +35,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 | Zwischenablage vom PC holen | `clipboard.allow_read: true` |
 | Job-Abbruch | die Tools (SIG, MediaAI) über `ai-core` mit `aicore.pcc` |
 | Agent-Status (Steuerung › Steuern › PC-Companion) | keine (Agent mit Feature `agent_status`); nur Vollzugriff, Abfrage jede Minute, solange der Bereich offen ist |
+| FPS (Karte auf dem Dashboard, solange ein Spiel läuft) | `fps.presentmon` mit dem Pfad zur PresentMon-exe (Intel, kostenlos) **und** das Windows-Konto in der Gruppe „Leistungsprotokollbenutzer“, siehe „FPS-Messung“ |
 
 Nur-Ansicht-Geräte sehen davon nur die Galerie (ohne Ordner, die am Agenten mit `private: true` eingetragen sind, etwa die SIG-Ausgabe), die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
 
@@ -56,6 +57,7 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 | Agent-Stand | Commit des Agenten, „alter Stand“, fehlgeschlagenes Auto-Update |
 | Hub | Version und Update (wie unter Steuern) |
 | MQTT, LibreHardwareMonitor, GPU (NVML) | Zustand laut Agent |
+| FPS-Messung | PresentMon gefunden, Konto in der Gruppe „Leistungsprotokollbenutzer“, letzter Fehler der Messung (nur mit dem Feature `fps`) |
 | Gesundheitsprüfung | Befunde der Gesundheitsprüfung des Agenten (Laufwerke, SMART, Neustart, Firewall, Token-Kopien) |
 | Wake-on-LAN | MAC und Broadcast im Add-on; mit einem Agenten ab Phase 12.6 auch, ob die MAC zu einer Netzwerkkarte des PCs passt (keine WLAN-Karte, verbunden) und der Broadcast zu ihrem Netz |
 | Tailscale (Hub) | eigener Knoten mit HTTPS-Adresse und Kachel-Proxy |
@@ -64,13 +66,30 @@ Unter Steuerung › Geräte & Protokoll prüft der Selbsttest die Einrichtung, s
 
 ### Praxistests
 
-Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
+Unter dem Selbsttest steht die Liste der Praxistests: die Dinge, die nur am echten PC und Handy zeigen, ob sie klappen (Energiesparmodus und Aufwecken, Szenen, Meldungen mit Knopf, Zeitpläne, Anzeige, Audio, Fernbedienung, Sicherheits-PIN, Steam-Funktionen, „Spiel hat Vorrang“, Strom & Kosten, Claude-Meldungen, Kacheln über Tailscale, Ordner senden, FPS im Spiel). Ein Tipp auf einen Test zeigt, was zu tun ist, und führt mit einem Knopf an die passende Stelle der App. Mit „Klappt“ oder „Klappt nicht“ (optional mit Notiz) hakst du ihn ab; der Hub speichert das je PC mit Datum und Gerät in `/data/practice.json` und schreibt es ins Protokoll. „Zurücksetzen“ nimmt die Markierung wieder weg. Tests, für die der Agent die Funktion nicht meldet, stehen grau als „nicht verfügbar“ dabei.
 
 Drei Tests haben einen eigenen Knopf (nur Vollzugriff):
 
 - **Energiesparmodus, dann aufwecken** (mit Sicherheits-PIN): schickt den PC in den Energiesparmodus, wartet, bis der Agent nicht mehr antwortet (höchstens 2 Minuten), wartet 15 s und sendet dann das Magic Packet. Danach steht beim Test, wie lange beides gedauert hat. Der Fortschritt erscheint auch auf den Seiten „PC ist aus“ und „startet“. Der Hub startet den Test nicht, wenn der PC nicht online ist, die MAC fehlt oder ungültig ist, eine Szene läuft oder ein KI-Job wartet oder läuft. Klappt das Aufwecken nicht, weckst du den PC am Gerät.
 - **Testmeldung mit Knöpfen:** schickt eine Meldung mit „Energiesparmodus“ und „Aufwecken“. Ein Tipp darauf öffnet die App, die vorher nachfragt; mit „Abbrechen“ passiert nichts. Braucht `notify_service` und `public_url`.
 - **PIN-Abfrage ausprobieren** (mit Sicherheits-PIN): fragt die PIN ab, ohne am PC etwas auszulösen. Ohne `confirm_pin` steht dort, dass keine PIN eingerichtet ist.
+
+## FPS-Messung
+
+Mit einem Agenten ab Phase 12.10 misst der PC die FPS des laufenden Spiels mit Intel PresentMon. Das Programm liest nur die
+Windows-Ereignisprotokollierung mit und greift nicht ins Spiel ein. Der Agent startet es nur, solange ein Spiel läuft (Steam oder
+`gpu_lock.game_processes`), und beendet es danach. Einrichtung am PC, einmalig:
+
+1. Von https://github.com/GameTechDev/PresentMon/releases die einzelne exe laden (z. B. `PresentMon-2.6.1-x64.exe`, nicht das MSI) und z. B.
+   nach `C:\Tools\PresentMon\` legen.
+2. In der `config.yaml` des Agenten eintragen: `fps:` mit `presentmon: 'C:\Tools\PresentMon\PresentMon-2.6.1-x64.exe'`, danach den
+   Agenten neu starten.
+3. PowerShell als Administrator: `Add-LocalGroupMember -SID S-1-5-32-559 -Member $env:USERNAME` (Gruppe „Leistungsprotokollbenutzer“),
+   danach ab- und wieder anmelden. Ohne die Gruppe darf der Agent nicht messen; der Selbsttest zeigt das in der Zeile „FPS-Messung“.
+
+Die Karte „FPS“ steht oben auf dem Dashboard: FPS (Mittel über etwa eine Sekunde), Frametime, 1-%-Tief (99.-Perzentil der Frametime der
+letzten 30 s) und die CPU-Last von PresentMon. In Home Assistant erscheinen die Sensoren „FPS“, „FPS 1 % Tief“ und „Frametime“; ohne Spiel
+sind sie „unbekannt“.
 
 ## Benachrichtigungen
 

@@ -184,6 +184,32 @@ def check_gpu(f: Facts) -> dict:
     return _row(id_, label, WARN, "Keine GPU-Werte über NVML. Ohne NVIDIA-Karte ist das normal, sonst den Grafiktreiber prüfen.")
 
 
+FPS_GROUP_HELP = ("Dein Windows-Konto ist nicht in der Gruppe „Leistungsprotokollbenutzer“. Einmal in PowerShell als Administrator: "
+                  "Add-LocalGroupMember -SID S-1-5-32-559 -Member $env:USERNAME, danach ab- und wieder anmelden.")
+
+
+def check_fps(f: Facts) -> dict:
+    id_, label = "fps", "FPS-Messung"
+    if f.status == "online" and "fps" not in f.features:
+        return _row(id_, label, OFF, "Am Agenten aus. Zum Einschalten PresentMon herunterladen und den Pfad unter fps.presentmon in der "
+                                     "config.yaml eintragen.")
+    skip = _agent_skip(f, id_, label)
+    if skip:
+        return skip
+    info = (f.agent or {}).get("fps")
+    if not isinstance(info, dict):
+        return _row(id_, label, SKIP, "Nicht geprüft, dieser Agent meldet den Stand der FPS-Messung nicht.")
+    if not info.get("presentmon"):
+        return _row(id_, label, BAD, "PresentMon wurde nicht gefunden. Den Pfad unter fps.presentmon in der config.yaml prüfen.")
+    if info.get("allowed") is False:
+        return _row(id_, label, BAD, FPS_GROUP_HELP)
+    if info.get("state") == "error":
+        return _row(id_, label, WARN, str(info.get("error") or "PresentMon meldet einen Fehler.")[:300])
+    if info.get("state") == "measuring":
+        return _row(id_, label, OK, "Misst gerade.")
+    return _row(id_, label, OK, "Bereit. Gemessen wird nur, solange ein Spiel läuft.")
+
+
 def check_health(f: Facts) -> dict:
     id_, label = "health", "Gesundheitsprüfung"
     if f.status == "online" and "health" not in f.features:
@@ -291,8 +317,8 @@ def check_tiles(f: Facts) -> dict:
     return _row(id_, label, OK, reached + rest)
 
 
-CHECKS = (check_agent, check_agent_version, check_hub, check_mqtt, check_lhm, check_gpu, check_health, check_wol, check_tailscale,
-          check_notify, check_tiles)
+CHECKS = (check_agent, check_agent_version, check_hub, check_mqtt, check_lhm, check_gpu, check_fps, check_health, check_wol,
+          check_tailscale, check_notify, check_tiles)
 
 
 def evaluate(f: Facts) -> list[dict]:

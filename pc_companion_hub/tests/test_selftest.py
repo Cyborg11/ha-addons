@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app import selftest as st
 from app.main import create_app
 
-ONLINE = {"status": "online", "host": "192.168.1.20", "features": ["agent_status", "health", "steam"]}
+ONLINE = {"status": "online", "host": "192.168.1.20", "features": ["agent_status", "health", "steam", "fps"]}
 NICS = [
     {"name": "Ethernet", "mac": "a8:a1:59:12:34:56", "up": True, "ipv4": [{"ip": "192.168.1.20", "netmask": "255.255.255.0"}]},
     {"name": "WLAN", "mac": "3c:22:fb:00:00:01", "up": False, "ipv4": []},
@@ -19,7 +19,8 @@ NICS = [
 AGENT = {"version": {"commit": "aed6b18", "date": "2026-12-19T20:41:05+01:00"}, "python": "3.13.17", "stale": False, "head": "aed6b18",
          "update": {"last": "x", "failed_commit": None}, "mqtt": {"connected": True},
          "lhm": {"enabled": True, "ok": True, "outages": 0, "down_for_s": None, "hint": None},
-         "nvml": {"ok": True, "gpu": "NVIDIA GeForce RTX 5080", "reinits": 0}, "nics": NICS}
+         "nvml": {"ok": True, "gpu": "NVIDIA GeForce RTX 5080", "reinits": 0}, "nics": NICS,
+         "fps": {"presentmon": True, "allowed": True, "state": "off", "error": None}}
 
 
 def facts(**kw):
@@ -38,7 +39,7 @@ def rows(f):
 
 def test_everything_fine():
     r = rows(facts())
-    assert [x["id"] for x in st.evaluate(facts())] == ["agent", "agent_version", "hub", "mqtt", "lhm", "gpu", "health", "wol",
+    assert [x["id"] for x in st.evaluate(facts())] == ["agent", "agent_version", "hub", "mqtt", "lhm", "gpu", "fps", "health", "wol",
                                                        "tailscale", "notify", "tiles"]
     assert {k: v["state"] for k, v in r.items()} == dict.fromkeys(r, "ok")
     assert r["agent"]["text"] == "Erreichbar unter 192.168.1.20."
@@ -51,7 +52,7 @@ def test_everything_fine():
 def test_pc_off_skips_agent_checks_but_not_the_hub_side():
     r = rows(facts(status="offline", agent=None, health=None, features=[]))
     assert r["agent"]["state"] == "warn" and "Ist der PC aus, ist das normal" in r["agent"]["text"]
-    for key in ("agent_version", "mqtt", "lhm", "gpu", "health"):
+    for key in ("agent_version", "mqtt", "lhm", "gpu", "fps", "health"):
         assert r[key]["state"] == "skip", key
     assert r["wol"]["state"] == "ok" and "wenn der PC an ist" in r["wol"]["text"]
     assert r["hub"]["state"] == r["tailscale"]["state"] == r["notify"]["state"] == "ok"
@@ -110,6 +111,24 @@ def test_mqtt(mqtt, state):
 def test_lhm(lhm, state, part):
     r = rows(facts(agent=dict(AGENT, lhm=lhm)))["lhm"]
     assert r["state"] == state and part in r["text"]
+
+
+@pytest.mark.parametrize("fps,state,part", [
+    ({"presentmon": True, "allowed": True, "state": "off", "error": None}, "ok", "solange ein Spiel läuft"),
+    ({"presentmon": True, "allowed": None, "state": "measuring", "error": None}, "ok", "Misst gerade."),
+    ({"presentmon": False, "allowed": True, "state": "off", "error": None}, "bad", "nicht gefunden"),
+    ({"presentmon": True, "allowed": False, "state": "off", "error": None}, "bad", "S-1-5-32-559"),
+    ({"presentmon": True, "allowed": True, "state": "error", "error": "PresentMon wurde beendet (Code 6)"}, "warn", "Code 6"),
+    (None, "skip", "meldet den Stand"),
+])
+def test_fps(fps, state, part):
+    r = rows(facts(agent=dict(AGENT, fps=fps)))["fps"]
+    assert r["state"] == state and part in r["text"]
+
+
+def test_fps_off_without_the_feature():
+    r = rows(facts(features=["agent_status", "health"]))["fps"]
+    assert r["state"] == "off" and "fps.presentmon" in r["text"]
 
 
 def test_gpu_and_health():

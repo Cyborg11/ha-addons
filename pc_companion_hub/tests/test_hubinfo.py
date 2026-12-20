@@ -52,7 +52,7 @@ def test_version_from_config_and_env(monkeypatch, tmp_path):
 
 def test_unknown_features():
     assert hubinfo.unknown_features(["steam", "health", "gpu_lock"]) == []
-    assert hubinfo.unknown_features(["steam", "fps", "inbox", 3, None]) == ["fps", "inbox"]
+    assert hubinfo.unknown_features(["steam", "fps", "inbox", 3, None]) == ["inbox"]
 
 
 def test_known_features_are_used_by_the_hub():
@@ -123,11 +123,11 @@ def test_api_hub_with_supervisor_and_newer_agent(client):
     hubs = client.app.state.hubs
     first, second = list(hubs.values())
     first.features = ["steam", "health"]
-    second.features = ["steam", "fps", "prompt_inbox"]
+    second.features = ["steam", "fps", "tv_mode", "prompt_inbox"]
     d = client.get("/api/hub", headers=MASTER).json()
     assert d == {"version": config_version(), "latest": "0.49.0", "update_available": True, "auto_update": False, "unknown_features": []}
     pid = list(hubs)[1]
     d = client.get("/api/hub", params={"pc": pid}, headers=MASTER).json()
-    assert d["unknown_features"] == ["fps", "prompt_inbox"]
+    assert d["unknown_features"] == ["prompt_inbox", "tv_mode"]
     assert len(calls) == 1                                                   # one Supervisor request for both PCs
     assert client.get("/api/hub", params={"pc": "nope"}, headers=MASTER).status_code == 404
