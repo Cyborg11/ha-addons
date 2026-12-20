@@ -75,5 +75,5 @@
   new MutationObserver(sync).observe(view, { attributes: true, attributeFilter: ["hidden"] });
   $("cc_reload").onclick = load;
   window.addEventListener("pcc:pc", () => { $("cc_list").textContent = ""; $("cc_sum").textContent = ""; });
-  window.addEventListener("pcc:features", () => { if (!view.hidden) load(); });
+  window.addEventListener("pcc:featureschange", () => { if (!view.hidden) load(); });
 })();
