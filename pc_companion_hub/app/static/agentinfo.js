@@ -16,7 +16,7 @@
   const LHM_SHORT_S = 60;                          // kürzere Aussetzer überbrückt der Agent mit dem letzten Wert
   // Teile des Sammel-Loops (Agent Phase 12.3, loop.parts); ältere Agenten liefern keine, dann fehlen die Zeilen.
   const PART = { wait: "Warten auf Thread", system: "CPU und RAM", net: "Netz", disks: "Laufwerke", gpu: "GPU (NVML)", lhm: "LHM",
-    gpu_lock: "GPU-Sperre", steam: "Steam", jobs: "Jobs", rest: "Rest" };
+    gpu_lock: "GPU-Sperre", steam: "Steam", fps: "FPS", jobs: "Jobs", rest: "Rest" };
   const ms = v => v == null ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 }) + " ms";
   const upTo = p => " · bis " + ms(p.max_ms) + (p.slow ? " · " + p.slow + "× am längsten" : "");
 

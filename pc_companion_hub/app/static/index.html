@@ -84,6 +84,14 @@
       <div id="scene_chips" class="chips"></div>
     </div>
     <div class="gpulock muted" id="gpulock" hidden></div>
+    <div class="panel fpsbox" id="fpsbox" hidden>
+      <div class="fpsbig"><b id="fps_val">–</b><small>FPS</small></div>
+      <div class="fpsbody">
+        <div class="fpshead"><span class="tool">Spiel</span><span class="fpsgame" id="fps_game"></span></div>
+        <div class="fpskv"><span>Frametime <b id="fps_ft">–</b></span><span>1 % Tief <b id="fps_low">–</b></span><span id="fps_cpu_box" hidden>PresentMon <b id="fps_cpu">–</b></span></div>
+        <div class="fpsmsg" id="fps_msg" hidden></div>
+      </div>
+    </div>
     <div class="panel job" id="job" hidden>
       <div class="jimg" id="jimg" hidden><img id="jpic" alt="Vorschau"></div>
       <div class="jbody">
@@ -370,7 +378,7 @@
     <div class="subview" data-sub="devices" hidden>
     <div class="panel pad" id="selftestpanel">
       <h3>Selbsttest <small class="muted">nur prüfen, am PC passiert nichts</small></h3>
-      <div id="st_sum" class="muted">Prüft Agent, Hub, MQTT, LHM, GPU, Wake-on-LAN, Tailscale, Benachrichtigungen und Kacheln.</div>
+      <div id="st_sum" class="muted">Prüft Agent, Hub, MQTT, LHM, GPU, FPS-Messung, Wake-on-LAN, Tailscale, Benachrichtigungen und Kacheln.</div>
       <div id="st_list"></div>
       <button id="st_run" class="primary">Erneut prüfen</button>
     </div>
@@ -660,6 +668,7 @@
 <script src="hubinfo.js"></script>
 <script src="selftest.js"></script>
 <script src="practice.js"></script>
+<script src="fps.js"></script>
 <script src="steam.js"></script>
 <script src="back.js"></script>
 </body>

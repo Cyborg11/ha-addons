@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.52.0
+- **FPS im Dashboard:** Mit einem Agenten ab Phase 12.10 und eingerichteter FPS-Messung (Intel PresentMon) erscheint auf dem Dashboard, solange ein Spiel läuft, die Karte „FPS“: aktuelle FPS, Frametime, 1-%-Tief und wie viel CPU PresentMon braucht. Fehlt die Berechtigung oder findet der Agent das Spielprogramm nicht, steht dort, was zu tun ist.
+- **Selbsttest:** neue Zeile „FPS-Messung“. Sie zeigt schon ohne laufendes Spiel, ob PresentMon gefunden wurde und ob dein Windows-Konto in der Gruppe „Leistungsprotokollbenutzer“ ist (mit dem Befehl zum Einrichten).
+- **Praxistests:** neuer Test „FPS im Spiel“ (Vergleich mit dem FPS-Zähler des Steam-Overlays).
+- Im Agent-Status heißt der neue Teil des Sammel-Loops „FPS“.
+
 ## 0.51.1
 - **Fix:** Die App fragte bei jeder Statusmeldung (gut einmal pro Sekunde) die Programmliste beim Agenten ab, auf jeder Ansicht. Dazu kamen der Zustand der Fernbedienung, unter Steuern die Audio-Geräte und im Reiter Claude die Sitzungen. Jetzt fragt sie nur noch, wenn sich die Funktionen des Agenten oder der PC ändern, und sonst in den festen Abständen der jeweiligen Ansicht (Programme alle 10 s unter Tools, Audio alle 15 s unter Steuerung, Claude alle 5 s). Das entlastet den Agenten, solange die App offen ist.
 
