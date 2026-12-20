@@ -110,6 +110,18 @@ def test_pairing_flow_is_one_time(client):
     assert client.post("/api/pair/redeem", json={"code": data["code"]}).status_code == 401   # nur einmal
 
 
+def test_pairing_as_always_on_display(client):
+    """Phase 12.8: the link tells the app to open the display; the device itself stays view-only."""
+    r = client.post("/api/pair", headers=MASTER, json={"base": "http://192.168.1.10:8099", "role": "view", "display": True}).json()
+    assert r["url"] == f"http://192.168.1.10:8099/#pair={r['code']}&display"
+    ok = client.post("/api/pair/redeem", json={"code": r["code"], "name": "Altes Handy"}).json()
+    assert ok["device"]["role"] == "view"
+    entries = client.get("/api/audit", headers=MASTER).json()["entries"]
+    assert any(e["what"] == "Kopplung erzeugt" and e["detail"] == "Rolle: view, Dauer-Display" for e in entries)
+    plain = client.post("/api/pair", headers=MASTER, json={"base": "http://x", "display": "yes"}).json()   # only a real true counts
+    assert plain["url"].endswith("#pair=" + plain["code"])
+
+
 def test_pairing_code_expires(client, clock):
     code = client.post("/api/pair", headers=MASTER, json={"base": "https://x.example"}).json()["code"]
     clock.t += auth.PAIR_TTL_S + 1

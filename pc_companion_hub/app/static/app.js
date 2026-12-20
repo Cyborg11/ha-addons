@@ -604,10 +604,12 @@ async function fetchAuthInfo() {
 }
 
 // Start: Kopplungslink (#pair=…) einlösen, sonst gespeichertes Gerätetoken nutzen, sonst Ingress/Anmeldung.
+// „&display“ am Link (Kopplung als Dauer-Display) merkt sich das Gerät, display.js öffnet dann gleich die Anzeige.
 async function start() {
-  const m = /^#pair=(.+)$/.exec(location.hash);
+  const m = /^#pair=([^&]+)(&display)?$/.exec(location.hash);
   if (m) {
     history.replaceState(null, "", location.pathname + location.search);
+    if (m[2]) store.set("pcc_display", "1");
     await finishLogin("api/pair/redeem", { code: decodeURIComponent(m[1]) });
     return;
   }
@@ -641,8 +643,8 @@ function connect() {
   const base = location.pathname.replace(/[^/]*$/, "");
   ws = new WebSocket(proto + location.host + base + "ws?token=" + encodeURIComponent(token));
   let opened = false;
-  ws.onopen = () => { opened = true; retry = 1000; };
-  ws.onmessage = e => onMessage(JSON.parse(e.data));
+  ws.onopen = () => { opened = true; retry = 1000; lastMsgAt = Date.now(); };
+  ws.onmessage = e => { lastMsgAt = Date.now(); onMessage(JSON.parse(e.data)); };
   ws.onclose = async () => {
     // Der Hub lehnt unbekannte Tokens schon beim Handshake ab (HTTP 403) – der Browser meldet dann
     // nur Code 1006. Deshalb per REST prüfen, ob die Anmeldung abgelehnt wurde.
@@ -661,6 +663,20 @@ function connect() {
     setTimeout(connect, retry); retry = Math.min(retry * 2, 10000);
   };
 }
+
+// Der Hub meldet sich alle 2,5 s (je PC). Nach einem WLAN-Aussetzer hält der Browser eine tote Verbindung oft minutenlang für offen;
+// kommt so lange nichts, wird sie ersetzt. Wichtig für Dauer-Displays, die niemand neu lädt.
+let lastMsgAt = 0;
+const WS_SILENT_MS = 30000;
+setInterval(() => {
+  if (!ws || ws.readyState !== WebSocket.OPEN || Date.now() - lastMsgAt < WS_SILENT_MS) return;
+  const dead = ws;
+  ws = null;
+  dead.onclose = null; dead.onmessage = null;
+  try { dead.close(); } catch (e) { /* schon zu */ }
+  $("badge").textContent = "Hub getrennt"; $("badge").className = "badge offline";
+  connect();
+}, 5000);
 
 async function askToken(msg) {
   token = ""; store.set("pcc_ui_token", ""); store.set("pcc_device_id", "");
@@ -696,18 +712,29 @@ $("wake").onclick = async () => {
 };
 
 /* ---------------- Display-Helfer ---------------- */
-$("lock").onclick = async () => {
+// Bildschirm anlassen: lockWanted merkt sich den Wunsch, denn der Browser gibt die Sperre frei, sobald die Seite verdeckt ist;
+// beim Zurückkommen holt acquireLock() sie wieder. Die Wake-Lock-API gibt es nur über HTTPS (oder localhost).
+let lockWanted = false;
+const lockAvailable = () => !!(window.isSecureContext && navigator.wakeLock);
+async function acquireLock() {
+  if (!lockWanted || wakeLock || document.visibilityState !== "visible") return;
   try {
-    if (wakeLock) { await wakeLock.release(); wakeLock = null; $("lock").classList.remove("on"); return; }
-    wakeLock = await navigator.wakeLock.request("screen");
-    wakeLock.addEventListener("release", () => { wakeLock = null; $("lock").classList.remove("on"); });
-    $("lock").classList.add("on");
-  } catch (e) { $("lock").title = "Wake Lock nicht verfügbar"; }
-};
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && $("lock").classList.contains("on") && !wakeLock)
-    navigator.wakeLock.request("screen").then(l => { wakeLock = l; }).catch(() => {});
-});
+    const l = await navigator.wakeLock.request("screen");
+    if (!lockWanted || wakeLock) { l.release().catch(() => {}); return; }
+    wakeLock = l;
+    l.addEventListener("release", () => { if (wakeLock === l) wakeLock = null; });
+  } catch (e) { /* abgelehnt, z. B. Energiesparen: beim nächsten Sichtbarwerden erneut */ }
+}
+function holdScreen(on) {
+  lockWanted = !!on && lockAvailable();
+  $("lock").classList.toggle("on", lockWanted);
+  if (!lockAvailable()) $("lock").title = "Display anlassen geht nur über HTTPS";
+  if (lockWanted) acquireLock();
+  else if (wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
+  return lockWanted;
+}
+$("lock").onclick = () => holdScreen(!lockWanted);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acquireLock(); });
 $("full").onclick = () => {
   try {
     if (document.fullscreenElement) document.exitFullscreen();

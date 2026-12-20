@@ -406,9 +406,10 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
         base = clean_base(body.get("base") if isinstance(body, dict) else None) or clean_base(opts.get("public_url"))
         if not base:
             raise HTTPException(status_code=400, detail="Basisadresse fehlt (http://… oder https://…)")
+        display = isinstance(body, dict) and body.get("display") is True     # Dauer-Display: die App öffnet nach der Kopplung gleich die Anzeige
         code = pairing.create(role)
-        record(request, "Kopplung erzeugt", detail="Rolle: " + role)
-        url = base.rstrip("/") + "/#pair=" + code
+        record(request, "Kopplung erzeugt", detail="Rolle: " + role + (", Dauer-Display" if display else ""))
+        url = base.rstrip("/") + "/#pair=" + code + ("&display" if display else "")
         return {"code": code, "url": url, "qr": qr_data_uri(url), "expires_s": auth.PAIR_TTL_S}
 
     @app.post("/api/pair/redeem")

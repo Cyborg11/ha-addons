@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.53.0
+- **Dauer-Display:** neue Vollbild-Ansicht für ein altes Handy oder Tablet am Ladekabel. Sie zeigt Uhrzeit, große Werte (GPU-Last, GPU-Temperatur, VRAM, CPU-Last), den laufenden KI-Job mit Vorschaubild und während eines Spiels die FPS. Ist der PC aus, steht dort ruhig „zuletzt online“ mit den letzten Werten und den Kacheln, die nicht auf dem PC laufen. Nachts wird sie gedimmt (Zeitfenster je Gerät, Standard 22:00–07:00), und jede Minute verschiebt sich der Inhalt um ein paar Pixel gegen Einbrennen. Öffnen über das neue Symbol oben rechts oder die Adresse mit `#display`. Ein Tipp auf die Anzeige zeigt die Einstellungen.
+- **Kopplung:** Unter „Rechte des neuen Geräts“ gibt es jetzt „Dauer-Display“. Das Gerät darf nur ansehen und öffnet nach dem Scannen gleich die Anzeige.
+- **Verbindung:** Kommt 30 s lang keine Meldung vom Hub, baut die App die Verbindung neu auf. Nach einem WLAN-Wechsel konnte sie bisher minutenlang an einer toten Verbindung hängen.
+- **Fix:** „Display anlassen“ (Sonnen-Symbol) verlor die Sperre, sobald die App einmal verdeckt war, z. B. durch die Benachrichtigungsleiste. Jetzt holt die App sie beim Zurückkommen wieder.
+- **Praxistests:** neuer Test „Dauer-Display einen Tag“.
+
 ## 0.52.0
 - **FPS im Dashboard:** Mit einem Agenten ab Phase 12.10 und eingerichteter FPS-Messung (Intel PresentMon) erscheint auf dem Dashboard, solange ein Spiel läuft, die Karte „FPS“: aktuelle FPS, Frametime, 1-%-Tief und wie viel CPU PresentMon braucht. Fehlt die Berechtigung oder findet der Agent das Spielprogramm nicht, steht dort, was zu tun ist.
 - **Selbsttest:** neue Zeile „FPS-Messung“. Sie zeigt schon ohne laufendes Spiel, ob PresentMon gefunden wurde und ob dein Windows-Konto in der Gruppe „Leistungsprotokollbenutzer“ ist (mit dem Befehl zum Einrichten).
