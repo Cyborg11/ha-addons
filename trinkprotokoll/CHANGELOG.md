@@ -6,6 +6,10 @@ Format: neueste Version oben. Bei jeder neuen Version `version` in `config.yaml`
 
 - (hier neue Änderungen sammeln)
 
+## 1.6.1
+
+- Die Schnellwahl der Menge bei „Flasche“ zeigt jetzt die üblichen Flaschengrößen: 30, 60, 90, 135, 170 und 210 ml.
+
 ## 1.6.0
 
 - Neu: Einträge aus Home Assistant. Ein Skript, eine Automation oder eine Taste löst das Ereignis `trinkprotokoll_eintrag` aus (zum Beispiel Flasche mit 120 ml), das Add-on trägt ein und antwortet mit dem Ereignis `trinkprotokoll_eingetragen` und einem Bestätigungssatz zum Vorlesen. Die Werte werden wie in der App geprüft.
