@@ -153,7 +153,7 @@ Das Add-on antwortet mit dem Ereignis `trinkprotokoll_eingetragen`. Darin steht 
 Eine Alexa-Routine reagiert nur auf feste Sätze und kann keine gesprochene Zahl an Home Assistant weitergeben. Deshalb gibt es zwei praktische Wege:
 
 - **„Wie zuletzt“:** Ohne `ml` übernimmt das Add-on die Menge und Nahrung der letzten Flasche. „Alexa, Emma hat getrunken“ reicht dann, wenn die Flaschen meist gleich groß sind.
-- **Feste Mengen:** Für häufige Mengen je ein eigenes Skript mit `ml`, zum Beispiel „Alexa, Emma 150 Milliliter“.
+- **Feste Mengen:** Für häufige Mengen je ein eigenes Skript mit `ml`, zum Beispiel „Alexa, Emma 170 Milliliter“.
 
 Für beides wie beim Vorlesen: Skript anlegen, für Alexa freigeben, in der Alexa-App eine Routine mit dem Satz und der Szene anlegen. Das Skript für „wie zuletzt“, mit Bestätigung über Alexa Media Player:
 
@@ -181,7 +181,7 @@ sequence:
         {% else %}{{ wait.trigger.event.data.fehler }}{% endif %}
 ```
 
-Für eine feste Menge unter `event_data` die Zeile `ml: 150` ergänzen, für eine Windel `type: windel` und `diaper: nass`. Dasselbe Skript lässt sich auch als Taste ins Dashboard legen.
+Für eine feste Menge unter `event_data` die Zeile `ml: 170` ergänzen, für eine Windel `type: windel` und `diaper: nass`. Dasselbe Skript lässt sich auch als Taste ins Dashboard legen.
 
 Eine frei gesprochene Menge („Alexa, Emma hat 95 Milliliter getrunken“) geht mit Alexa nur über einen eigenen Alexa-Skill. Der braucht ein Amazon-Entwicklerkonto, eine AWS-Lambda-Funktion und einen Home Assistant, der per HTTPS aus dem Internet erreichbar ist.
 

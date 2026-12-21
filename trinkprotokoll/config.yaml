@@ -1,6 +1,6 @@
 name: "Trinkprotokoll"
 description: "Trinkprotokoll fürs Baby mit Statistik, Wachstumskurven und Benutzerverwaltung"
-version: "1.6.0"
+version: "1.6.1"
 slug: "trinkprotokoll"
 init: false
 arch:

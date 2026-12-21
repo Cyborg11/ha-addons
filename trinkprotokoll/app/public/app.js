@@ -570,7 +570,7 @@ function openSheet(type,ev){
     updateTimerUi();
   }else if(type==='flasche'){
     var lf=lastOf('flasche');
-    box.append(numField('f-ml','Menge',{min:1,max:400,val:lf&&+lf.ml>0?+lf.ml:60,inc:10,unit:'ml',chips:[30,50,60,80,100,120,150]}),
+    box.append(numField('f-ml','Menge',{min:1,max:400,val:lf&&+lf.ml>0?+lf.ml:60,inc:10,unit:'ml',chips:[30,60,90,135,170,210]}),
       seg('kind','Nahrung',[['muttermilch','Muttermilch'],['pre','Pre-Nahrung'],['folge','Folgemilch']],lf&&lf.kind?lf.kind:'pre'),timeField(),noteField());
   }else if(type==='windel'){
     box.append(seg('diaper','Inhalt',[['nass','Nass'],['stuhl','Stuhl'],['beides','Beides']],'nass'),timeField(),noteField());
