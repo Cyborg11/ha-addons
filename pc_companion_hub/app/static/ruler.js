@@ -60,6 +60,7 @@
     const w = track.clientWidth, x = at == null ? w : w * (1 - (now() - at) / DAY);
     cur.style.transform = "translateX(" + Math.max(0, Math.min(w, x)).toFixed(1) + "px)";
     cur.classList.toggle("left", x < 60); cur.classList.toggle("right", x > w - 60);
+    const back = $("r_now"); back.classList.toggle("flip", x > w * (back.classList.contains("flip") ? .44 : .52));      // always on the other side, the time over the slider stays free
   }
 
   /* ---------------- travelling ---------------- */

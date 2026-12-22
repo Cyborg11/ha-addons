@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.55.1
+- **Fix:** Bei der Rückkehr aus einem Bauteil (vor allem Ton, Zustand und Eingabe) blitzte unter der Tischkante kurz ein schwarzer Streifen auf.
+- **Fix:** Beim Zeitreisen verdeckte „Zurück zu jetzt“ die Uhrzeit am Schieber. Der Knopf steht jetzt immer auf der freien Seite. Am Desktop wird die Uhrzeit beim Ziehen nicht mehr markiert.
+- **Handy:** Die Kurzwerte in der Kopfzeile bleiben beim Scrollen einzeilig. Auf schmalen Handys (360 Pixel) passen die Auswahl des Zeitraums, „Energiesparmodus“ und die Stromwerte wieder in ihre Zeile, und das Spieleregal zeigt drei statt zwei Spiele je Reihe.
+- Ein Bild an der Wand ist jetzt auch nachts zu erkennen.
+
 ## 0.55.0
 - **Komplett neue Oberfläche: das Zimmer.** Oben steht dein PC als 3D-Modell auf einem Schreibtisch, im Licht der tatsächlichen Tageszeit. Er zeigt echte Werte: Die Lüfter drehen mit der gemeldeten Drehzahl, jeder Prozessor-Thread ist eine Säule, die Lichtleiste zeigt die Temperatur, Arbeits- und Grafikspeicher, Laufwerke, Stromverbrauch und Netzwerk sind an ihren Bauteilen abzulesen. Der Monitor zeigt, was der PC gerade tut: Spiel mit FPS, KI-Job mit Vorschaubild oder Leerlauf. Die ganze Seite färbt sich mit dem Licht.
 - **Antippen, was du wissen oder steuern willst:** Grafikkarte, Prozessor, Laufwerke …, dazu Monitor (Screenshot, Anzeige, Job), Kopfhörer (Lautstärke, Medien, Ausgabe), Tastatur (Fernbedienung, Link, Zwischenablage) und Einschaltknopf. Die Kamera fährt hin, darunter stehen Werte, Diagramme (live bis 7 Tage) und wer das Bauteil gerade benutzt. Die Schubladenfronten darunter führen an dieselben Stellen.

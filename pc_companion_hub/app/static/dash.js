@@ -29,6 +29,7 @@
     const b = mk("button", null, "key"); b.type = "button"; b.dataset.part = id; b.append(icon(id), mk("span", { power: "Ein/Aus", screen: "Bildschirm", audio: "Ton", input: "Eingabe" }[id]));
     b.onclick = () => openPart(id); keys.append(b);
   }
+  const tie = t => String(t).replace(/(\d) (?=%|°C|[KMGT]B\b|W\b)/g, "$1\u00a0");                    // number and unit stay on one line
   function put(id, big, unit, sub, lv, big2, unit2) {
     const f = F[id];
     f.big.textContent = big; f.unit.textContent = unit || ""; f.big2.textContent = big2 || ""; f.unit2.textContent = unit2 || "";
@@ -75,7 +76,7 @@
   function paintHealth() {
     if (!issues) { put("health", "–", "", "Prüfung läuft"); return; }
     const bad = issues.filter(i => i.level === "bad").length, k = issues.length;
-    put("health", k ? String(k) : "Gut", k ? (k === 1 ? "Hinweis" : "Hinweise") : "", k ? issues[0].text : "Nichts auffällig", bad ? "crit" : k ? "warn" : "ok");
+    put("health", k ? String(k) : "Gut", k ? (k === 1 ? "Hinweis" : "Hinweise") : "", k ? tie(issues[0].text) : "Nichts auffällig", bad ? "crit" : k ? "warn" : "ok");
   }
   // While travelling through the day the fronts show that moment
   function paintPast() {
@@ -96,7 +97,7 @@
   /* ---------------- Notes: what needs attention ---------------- */
   function paintNotes() {
     const box = $("notes"); box.textContent = "";
-    const add = (text, cls, label, fn) => { const d = mk("div", null, "note " + (cls || "")); d.append(mk("span", text)); if (label) { const b = mk("button", label, "linkbtn"); b.type = "button"; b.onclick = fn; d.append(b); } box.append(d); };
+    const add = (text, cls, label, fn) => { const d = mk("div", null, "note " + (cls || "")); d.append(mk("span", tie(text))); if (label) { const b = mk("button", label, "linkbtn"); b.type = "button"; b.onclick = fn; d.append(b); } box.append(d); };
     for (const i of (issues || []).slice(0, 2)) {
       const disk = /^disk-(full|low):/.test(i.id || "") && features.includes("steam");
       add(i.text, i.level === "bad" ? "bad" : "warn", disk ? "Aufräumen" : "Ansehen", () => { if (disk) { showTab("steam"); if (window.pccOpenCleanup) window.pccOpenCleanup(); } else openPart("health"); });
