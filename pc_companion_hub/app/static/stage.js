@@ -207,7 +207,7 @@
   function fly(instant) {
     if (!room || !room.set_) return;
     const to = target();
-    if (instant || calm() || !cam) { cam = to; flight = null; room.look(cam); } else flight = { from: cam, to, t: 0, ms: part && flight === null ? 950 : 850 };
+    if (instant || calm() || !cam) { cam = to; flight = null; onDesk(); } else flight = { from: cam, to, t: 0, ms: part && flight === null ? 950 : 850 };
     wake();
   }
 
@@ -263,8 +263,19 @@
 
   /* ---------------- Loop ---------------- */
   const wake = () => { dirty = true; if (visible && !raf) raf = requestAnimationFrame(frame); };
+  // The stage grows faster than the camera flies. Never show what is below the board at the front of the desk: there is nothing.
+  function onDesk() {
+    let c = cam; const seen = stage.clientHeight, H = cv.clientHeight;
+    for (let i = 0; i < 4; i++) {
+      room.look(c); room.last = null;
+      const gap = seen - room.project([c.c[0], -2.9, PccRoomMesh.FRONT_Z])[1];
+      if (gap < .5) return;
+      c = { ...c, c: [c.c[0], c.c[1] + gap * c.h / H / Math.cos(c.tilt), c.c[2]] };
+    }
+    room.look(c);
+  }
   function placeMonitor() {
-    const r = room.screenRect(), out = cam && (cam.tilt > .03 || (part && part !== "screen"));
+    const r = room.screenRect(), out = cam && (cam.tilt > .03 || (part && part !== "screen") || (!part && (guest || (flight && flight.t < .55))));
     mon.classList.toggle("away", !!out);
     if (out) return;
     mon.style.transform = "translate(" + r.x.toFixed(2) + "px," + r.y.toFixed(2) + "px)"; mon.style.width = r.w.toFixed(2) + "px"; mon.style.height = r.h.toFixed(2) + "px";
@@ -281,14 +292,14 @@
     if (now - cssAt > (lightMoving ? 45 : 4000)) { cssAt = now; paintPage(light); }
     if (past || modeT < 1) paintMonitor();
     if (room && room.set_) {
-      if (flight) { flight.t += step * 1000 / flight.ms; const k = Math.min(1, flight.t); cam = PccRoom.between(flight.from, flight.to, ease(k)); if (k >= 1) { cam = flight.to; flight = null; } room.look(cam); }
+      if (flight) { flight.t += step * 1000 / flight.ms; const k = Math.min(1, flight.t); cam = PccRoom.between(flight.from, flight.to, ease(k)); if (k >= 1) { cam = flight.to; flight = null; } onDesk(); }
       if (room.to.power < .1 || (msg && msg.status === "waking")) room.to.button = calm() ? .8 : .62 + .38 * Math.sin(now / (msg && msg.status === "waking" ? 260 : 900));
       room.setLight(light);
       const t0 = performance.now(), moving = room.step(step); room.draw(); placeMonitor(); if (!spots.hidden) placeSpots(); measure(performance.now() - t0, step);
       if (!calm() || moving || flight || lightMoving) raf = requestAnimationFrame(frame);
     } else if (lightMoving) raf = requestAnimationFrame(frame);
   }
-  let lightMoving = false, touched = performance.now();
+  let lightMoving = false, guest = false, touched = performance.now();
   for (const n of ["pointerdown", "pointermove", "keydown", "scroll"]) window.addEventListener(n, () => { touched = performance.now(); }, { passive: true });
   // Weak devices: if pictures take too long, lower the resolution step by step
   function measure(ms, step) { slow = slow * .92 + (step > .055 && flight ? 1 : ms > 24 ? 1 : 0) * .08; if (slow > .5 && dpr > .8) { dpr = Math.max(.8, dpr * .75); slow = 0; if (room) room.size(cv.clientWidth, cv.clientHeight, dpr); } }
@@ -405,7 +416,7 @@
     NAME,
     focus(id) { part = id || ""; stage.classList.toggle("close", !!part); if (part) store.set("pcc_hint", "1"); hint(); tag.hidden = true; fly(); setTimeout(() => layout(), 0); },
     travel(p) { past = p; monText = ""; hint(); feed(); paintMonitor(); wake(); },       // p: {t, on, p: history point, title, sub, moving, playing} or null = live
-    hang, visit(id) { if (!room || !room.set_) return; const back = cam; setTimeout(() => { if (!room || part) return; flight = { from: cam || back, to: room.closeup(id, [0, Math.min(.3, headerPx() / cv.clientHeight), 1, 1]), t: 0, ms: 900 }; wake(); setTimeout(() => { if (!part) fly(); }, 2600); }, 350); },
+    hang, visit(id) { if (!room || !room.set_) return; const back = cam; setTimeout(() => { if (!room || part) return; guest = true; flight = { from: cam || back, to: room.closeup(id, [0, Math.min(.3, headerPx() / cv.clientHeight), 1, 1]), t: 0, ms: 900 }; wake(); setTimeout(() => { guest = false; if (!part) fly(); }, 2600); }, 350); },
     light: () => light, get room() { return room; }, get flat() { return stage.classList.contains("flat"); },
   };
 })();

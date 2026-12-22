@@ -1,5 +1,5 @@
 // Minimaler Service Worker: App-Shell cachen (nur HTTPS/localhost aktiv). API und WS nie cachen.
-const CACHE = "pcc-shell-v67";
+const CACHE = "pcc-shell-v68";
 const SHELL = ["./", "index.html", "style.css", "ui.js", "light.js", "app.js", "pin.js", "chart.js", "room-mesh.js", "room.js", "stage.js", "dash.js", "ruler.js", "guard.js", "scenes.js", "schedules.js", "energy.js", "deeplink.js", "actions.js", "upload.js", "browse.js", "monitor.js", "remote.js", "devices.js", "agentfx.js", "gallery.js", "claude.js", "agentinfo.js", "hubinfo.js", "selftest.js", "practice.js", "fps.js", "display.js", "inbox.js", "steam.js", "command.js", "back.js", "room-tall.bin", "room-wide.bin", "fonts/sofia-sans.woff2", "fonts/sofia-sans-extra-condensed.woff2", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => {

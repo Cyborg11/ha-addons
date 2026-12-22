@@ -36,7 +36,7 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
 in vec3 v_p; in vec3 v_n; in vec4 v_c; in vec2 v_uv; in vec4 v_l; in float v_hot; uniform float u_hotOn; flat in int v_kind; flat in int v_i; in float v_t;
 uniform vec3 u_eye, u_a, u_f, u_sun, u_sunDir, u_scr, u_led, u_glow, u_wall; uniform vec4 u_win; uniform vec2 u_winHalf; uniform mat4 u_sm; uniform sampler2DShadow u_shadow;
 uniform sampler2D u_lmWall, u_lmDesk, u_tex, u_label, u_pic; uniform vec4 u_lm; uniform vec4 u_scale; uniform vec4 u_screen; uniform float u_screenZ, u_texOn, u_time, u_ram, u_vram, u_power, u_button; uniform vec4 u_disk; uniform vec2 u_net; uniform vec4 u_glass; uniform float u_glassZ;
-uniform vec4 u_crop; uniform vec4 u_coreF[${MAX_CORES / 4}];
+uniform vec4 u_crop; uniform float u_lamp; uniform vec4 u_coreF[${MAX_CORES / 4}];
 out vec4 o;
 float u_load(int i) { return u_coreF[i / 4][i % 4]; }
 const vec2 P[12] = vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
@@ -62,7 +62,7 @@ void main() {
   if (v_kind == ${K.FELT}) { alb *= 0.8 + 0.4 * hash(floor(v_p.xz * 6.)); spec = 0.; }
   if (v_kind == ${K.PCB}) { vec2 q = v_p.xy; float a = abs(fract(q.x * .9 + floor(q.y * .4) * .3) - .5), b = abs(fract(q.y * .9 + floor(q.x * .3) * .4) - .5); float g = noise(q * .8); float line = max(smoothstep(.06, .02, a) * step(.5, g), smoothstep(.06, .02, b) * step(g, .42)); alb += line * vec3(.012, .02, .018); }
   if (v_kind == ${K.LABEL}) { float y = 1. - v_uv.y; vec2 q = v_i == 0 ? vec2(v_uv.x, y * .3) : vec2((float(v_i - 1) + v_uv.x) * .25, .4 + y * .3); float a = texture(u_label, vec2(q.x, q.y)).r; if (a < .04) discard; vec3 ink = v_i == 0 ? toLin(vec3(.16, .19, .19)) : vec3(.72); alb = ink; if (v_i > 0) em += ink * u_power * .16; o.a = 1.; if (a < .5 && v_i == 0) discard; }
-  if (v_kind == ${K.PICTURE}) { vec2 q = v_uv * u_crop.xy + u_crop.zw; alb = toLin(texture(u_pic, vec2(q.x, 1. - q.y)).rgb) * .92; spec = .3; }
+  if (v_kind == ${K.PICTURE}) { vec2 q = v_uv * u_crop.xy + u_crop.zw; alb = toLin(texture(u_pic, vec2(q.x, 1. - q.y)).rgb) * .92; spec = .3; em = alb * u_lamp; }      // a little lamp at night, or nobody sees it
   float nl = max(dot(n, u_sunDir), 0.), sun = 0.;
   if (nl > 0. && u_sun.r + u_sun.b > 0.001) { float w = window_(v_p); if (w > 0.) sun = w * shade(v_p, n) * nl; }
   vec3 E = u_a * L.x + u_f * L.y + u_scr * L.z + u_led * L.w + u_sun * sun;
@@ -369,8 +369,9 @@ void main() {
       const n = this.now, V = this.last = this.view(), sun = this.sunDir(), m = S.mesh, u = this.main.u, P = n.power;
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       if (L.s[0] + L.s[2] > 0.001) this.shadows(sun);
-      gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0.05, 0.045, 0.04, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(this.main.p);
+      gl.uniform1f(u.u_lamp, 0.13 * L.night);
       const night = L.night, scrGain = (3 + 7 * night) * n.screen, ledGain = P * (0.95 + 1.25 * night);
       gl.uniformMatrix4fv(u.u_vp, false, V.vp); gl.uniform3fv(u.u_eye, V.eye); gl.uniform3fv(u.u_a, L.a); gl.uniform3fv(u.u_f, L.f); gl.uniform3fv(u.u_sun, L.s); gl.uniform3fv(u.u_sunDir, sun.dir);
       gl.uniform3fv(u.u_scr, this.avg.map(v => v * scrGain)); gl.uniform3fv(u.u_led, this.led.map(v => v * ledGain)); gl.uniform3fv(u.u_glow, this.led.map(v => v * P * 1.25));
