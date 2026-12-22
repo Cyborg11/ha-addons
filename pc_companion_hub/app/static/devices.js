@@ -1,5 +1,5 @@
 "use strict";
-// Geräte & Anmeldung (Tab „Steuerung“): gekoppelte Geräte, QR-Kopplung, Abmelden.
+// Bereich „System“: gekoppelte Geräte, QR-Kopplung, Abmelden, Benachrichtigungen und Protokoll.
 (function () {
   const $ = id => document.getElementById(id);
   const msg = t => { $("dev_msg").textContent = t || ""; };
@@ -31,11 +31,10 @@
     knownCount = list.length;
     const box = $("dev_list");
     box.textContent = "";
-    if (!list.length) { box.textContent = "Noch kein Gerät gekoppelt."; box.className = "muted"; return; }
-    box.className = "";
+    if (!list.length) { box.append(mk("p", "Noch kein Gerät gekoppelt.", "empty")); return; }
     for (const d of list) {
       const row = document.createElement("div");
-      row.className = "devrow";
+      row.className = "item";
       const info = document.createElement("div");
       const name = document.createElement("b");
       name.textContent = d.name;
@@ -46,15 +45,9 @@
         me.textContent = "dieses Gerät";
         info.append(" ", me);
       }
-      const sub = document.createElement("small");
-      sub.className = "muted";
-      const rl = document.createElement("span");
-      rl.className = "devrole r-" + (d.role || "full");
-      rl.textContent = d.role === "view" ? "nur ansehen" : "Vollzugriff";
-      sub.append(rl, " · zuletzt " + ago(d.last_seen));
-      info.append(document.createElement("br"), sub);
+      info.append(mk("small", (d.role === "view" ? "Nur ansehen" : "Vollzugriff") + ", zuletzt " + ago(d.last_seen)));
       const btns = document.createElement("div");
-      btns.className = "devbtns2";
+      btns.className = "acts";
       if (role === "full") {
         const rb = document.createElement("button");
         rb.textContent = d.role === "view" ? "Vollzugriff geben" : "Nur ansehen";
@@ -88,7 +81,7 @@
   }
 
   async function remove(d) {
-    if (!confirm(d.id === current ? "Dieses Gerät abmelden?" : "„" + d.name + "“ entfernen? Es muss sich danach neu anmelden.")) return;
+    if (!await ask(d.id === current ? { title: "Dieses Gerät abmelden?", ok: "Abmelden", danger: true } : { title: "„" + d.name + "“ entfernen?", text: "Das Gerät muss sich danach neu anmelden.", ok: "Entfernen", danger: true })) return;
     try {
       await api("api/devices/" + encodeURIComponent(d.id), "DELETE");
       if (d.id === current) { clearLocal(); location.reload(); return; }
@@ -102,7 +95,7 @@
   }
 
   $("logout_btn").onclick = async () => {
-    if (!confirm("Auf diesem Gerät abmelden?")) return;
+    if (!await ask({ title: "Auf diesem Gerät abmelden?", ok: "Abmelden", danger: true })) return;
     try { if (current) await api("api/devices/" + encodeURIComponent(current), "DELETE"); } catch (e) { /* trotzdem lokal abmelden */ }
     clearLocal();
     location.reload();
@@ -140,7 +133,7 @@
       poll = setInterval(async () => {
         try {
           const l = await api("api/devices");
-          if (l.devices.length > before) { stopPair(); render(l.devices); msg("Gerät gekoppelt ✓"); }
+          if (l.devices.length > before) { stopPair(); render(l.devices); msg("Gerät gekoppelt."); toast("Gerät gekoppelt", true); }
         } catch (e) { /* nächster Versuch */ }
       }, 3000);
     } catch (e) { $("pair_hint").textContent = e.message; }
@@ -169,7 +162,7 @@
   }
   $("nt_test").onclick = async () => {
     $("nt_msg").textContent = "Sende …";
-    try { await api("api/notify/test", "POST", {}); $("nt_msg").textContent = "Gesendet ✓ – kommt gleich auf dem Handy an."; }
+    try { await api("api/notify/test", "POST", {}); $("nt_msg").textContent = "Gesendet, kommt gleich auf dem Handy an."; }
     catch (e) { $("nt_msg").textContent = e.message; }
     loadNotify();
   };
@@ -180,26 +173,16 @@
     try {
       const d = await api("api/audit?limit=30");
       box.textContent = "";
-      box.className = "";
-      if (!d.entries.length) { box.textContent = "Noch nichts protokolliert."; box.className = "muted"; return; }
+      if (!d.entries.length) { box.append(mk("p", "Noch nichts protokolliert.", "empty")); return; }
       for (const e of d.entries) {
-        const row = document.createElement("div");
-        row.className = "auditrow" + (e.ok ? "" : " bad");
-        const t = new Date(e.t * 1000);
-        const b = document.createElement("b");
-        b.textContent = e.what;
-        const sm = document.createElement("small");
-        sm.textContent = t.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-          + " · " + e.who + (e.pc ? " · " + e.pc : "") + (e.detail ? " · " + e.detail : "");
-        row.append(b, sm);
+        const row = mk("div", null, "item" + (e.ok ? "" : " bad")), info = mk("div");
+        info.append(mk("b", e.what), mk("small", [new Date(e.t * 1000).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }), e.who, e.pc, e.detail].filter(Boolean).join(", ")));
+        row.append(info);
         box.append(row);
       }
     } catch (e) { box.textContent = e.message; }
   }
   $("audit_reload").onclick = loadAudit;
 
-  // Liste laden, sobald der Tab „Steuerung“ sichtbar wird
-  const view = document.querySelector('[data-view="ctrl"]');
-  new MutationObserver(() => { if (!view.hidden) { load(); loadAudit(); loadNotify(); } }).observe(view, { attributes: true, attributeFilter: ["hidden"] });
-  if (!view.hidden) { load(); loadAudit(); loadNotify(); }
+  watch($("dev_list"), () => { load(); loadAudit(); loadNotify(); });
 })();

@@ -48,14 +48,13 @@
   function renderLive(s) {
     const g = s.gpu || {}, c = s.cpu || {};
     const vf = g.vram_total_mb ? 100 * g.vram_used_mb / g.vram_total_mb : null;
-    setVal("d_gpu", num(g.util_pct), "%", g.power_w != null ? Math.round(g.power_w) + " W" : "", level(g.util_pct || 0, 90, 101));
-    setVal("d_temp", num(g.temp_c), "°C", g.fan_pct != null ? "Lüfter " + g.fan_pct + " %" : "", level(g.temp_c || 0, 70, 82));
+    setVal("d_gpu", num(g.util_pct), "%", g.power_w != null ? Math.round(g.power_w) + " W" : "", "ok");
+    setVal("d_temp", num(g.temp_c), "°C", g.fan_pct != null ? "Lüfter " + g.fan_pct + " %" : "", level(g.temp_c || 0, 78, 86));
     setVal("d_vram", num(vf), "%", g.vram_total_mb ? gb(g.vram_used_mb) + " / " + gb(g.vram_total_mb) + " GB" : "", level(vf || 0, 85, 95));
     setVal("d_cpu", num(c.util_pct), "%", c.temp_c != null ? Math.round(c.temp_c) + " °C" : "", level(c.util_pct || 0, 85, 95));
     const f = s.fps, game = !!(f && f.state === "measuring" && f.fps != null);
     $("d_game").hidden = !game;
-    if (game) $("d_game").textContent = "🎮 " + (f.game || f.app || "Spiel") + " · " + Math.round(f.fps) + " FPS"
-      + (f.low1_fps != null ? " · 1 % Tief " + Math.round(f.low1_fps) : "");
+    if (game) $("d_game").textContent = (f.game || f.app || "Spiel") + ", " + Math.round(f.fps) + " FPS" + (f.low1_fps != null ? ", 1 % Tief " + Math.round(f.low1_fps) : "");
     renderJob(s.job, s.jobs || []);
   }
 
@@ -67,7 +66,7 @@
     $("d_jtool").textContent = j.tool;
     $("d_jstate").textContent = JOB_STATE[j.state] || j.state;
     const waiting = all.filter(x => x.state === "queued" && x.job_id !== j.job_id).length;
-    $("d_jmore").textContent = waiting ? "+ " + waiting + " wartet" : "";
+    $("d_jmore").textContent = waiting ? waiting + (waiting === 1 ? " wartet" : " warten") : "";
     $("d_jtitle").textContent = j.state === "error" && j.message ? j.message : (j.title || "");
     const pct = Math.round((j.progress || 0) * 100);
     $("d_jpct").textContent = pct + " %";
@@ -86,8 +85,8 @@
     $("d_offseen").textContent = waking ? (m.waking_left != null ? "noch bis zu " + m.waking_left + " s" : "")
       : online ? "" : m.last_seen ? "Zuletzt online " + ago(Date.now() / 1000 - m.last_seen) : "Noch nie online gesehen.";
     const st = m.last_stats;
-    const bits = st ? [["CPU", st.cpu, "%"], ["RAM", st.ram, "%"], ["GPU", st.gpu, "%"], ["GPU", st.temp, "°C"]].filter(b => b[1] != null) : [];
-    $("d_offstats").textContent = bits.length && !online ? "Zuletzt: " + bits.map(b => b[0] + " " + b[1] + " " + b[2]).join(" · ") : "";
+    const bits = st ? [["Prozessor", st.cpu, "%"], ["Grafikkarte", st.gpu, "%"], ["", st.temp, "°C"], ["Arbeitsspeicher", st.ram, "%"]].filter(b => b[1] != null) : [];
+    $("d_offstats").textContent = bits.length && !online ? "Letzte Werte: " + bits.map(b => (b[0] ? b[0] + " " : "") + b[1] + " " + b[2]).join(", ") : "";
     const away = (m.tools || []).filter(t => !t.on_pc);
     const key = JSON.stringify(away);
     if (key !== tilesKey) { tilesKey = key; fillTiles($("d_tiles"), away); }
@@ -194,7 +193,7 @@
   ["d_night", "d_from", "d_to"].forEach(id => $(id).addEventListener("change", saveNight));
   $("d_full").onclick = () => { fullscreen(!document.fullscreenElement); setTimeout(showBar, 300); };
   $("d_exit").onclick = exit;
-  $("dispbtn").onclick = () => enter(true);
+  $("dispbtn").onclick = () => { $("view_sheet").hidden = true; enter(true); };
 
   // #display in the address (bookmark, home screen) or a pairing link with "&display" (app.js stored the flag)
   if (location.hash === "#display") {

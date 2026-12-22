@@ -231,7 +231,7 @@ def test_job_done_gets_standby_and_gallery_buttons_with_deep_links(clock):
     sent = run_actions({"public_url": BASE + "/"}, steps)
     assert len(sent) == 1 and sent[0][0] == "KI-Job fertig"
     assert sent[0][3] == [{"action": "URI", "title": "Energiesparmodus", "uri": BASE + "/#do=standby&pc=gaming-pc"},
-                          {"action": "URI", "title": "Galerie", "uri": BASE + "/#do=tab:gallery&pc=gaming-pc"}]
+                          {"action": "URI", "title": "Bilder", "uri": BASE + "/#do=tab:gallery&pc=gaming-pc"}]
 
 
 def test_offline_and_online_and_error_buttons(clock):
@@ -245,7 +245,7 @@ def test_offline_and_online_and_error_buttons(clock):
     sent = run_actions({"public_url": BASE}, steps)
     by = {s[0]: [a["title"] + "=" + a["uri"].split("#do=")[1] for a in s[3]] for s in sent}
     assert by["PC ist offline"] == ["Aufwecken=wake&pc=pc"] and by["PC ist online"] == ["Dashboard=tab:dash&pc=pc"]
-    assert by["KI-Job fehlgeschlagen"] == ["Dashboard=tab:dash&pc=pc"]
+    assert by["KI-Job fehlgeschlagen"] == ["Ansehen=part:screen&pc=pc"]
 
 
 def test_hot_gpu_offers_to_cancel_the_running_job_only_when_one_runs(clock):
@@ -262,10 +262,10 @@ def test_hot_gpu_offers_to_cancel_the_running_job_only_when_one_runs(clock):
         await hot(n, False)
 
     a = run_actions({"public_url": BASE}, with_job)
-    assert [x["title"] for x in a[0][3]] == ["Job abbrechen", "Dashboard"] and a[0][3][0]["uri"].endswith("#do=cancel-job:job-7&pc=pc")
+    assert [x["title"] for x in a[0][3]] == ["Job abbrechen", "Ansehen"] and a[0][3][0]["uri"].endswith("#do=cancel-job:job-7&pc=pc")
     clock.t += 10_000
     b = run_actions({"public_url": BASE}, without)
-    assert [x["title"] for x in b[0][3]] == ["Dashboard"]
+    assert [x["title"] for x in b[0][3]] == ["Ansehen"]
 
 
 def test_links_are_escaped_and_never_exceed_three_buttons(clock):
@@ -408,7 +408,7 @@ def test_disk_health_issue_gets_cleanup_button(clock):
         n.on_health("pc", "A", [{"id": "disk-low:D:", "level": "warn", "text": "Laufwerk D: wird voll"}])
 
     sent = run_actions({"public_url": BASE}, steps)
-    assert [a["title"] for a in sent[0][3]] == ["Aufräumen", "Dashboard"] and sent[0][3][0]["uri"] == BASE + "/#do=cleanup&pc=pc"
+    assert [a["title"] for a in sent[0][3]] == ["Aufräumen", "Ansehen"] and sent[0][3][0]["uri"] == BASE + "/#do=cleanup&pc=pc"
 
 
 # ---- Claude Code (Phase 11.12)

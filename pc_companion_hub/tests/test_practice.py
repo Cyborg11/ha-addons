@@ -24,7 +24,8 @@ def test_catalogue_is_consistent():
         assert t["needs"] is None or t["needs"] in KNOWN_FEATURES, t["id"]
         assert t["link"] or t["button"], t["id"]                         # every test leads somewhere
         if t["link"]:
-            assert t["link"]["tab"] in ("dash", "tools", "ctrl", "files", "steam", "claude")
+            assert t["link"]["tab"] in ("dash", "steam", "gallery", "tools", "files", "auto", "claude", "system")
+            assert set(t["link"]) <= {"tab", "part", "el"} and ("part" not in t["link"] or t["link"]["tab"] == "dash")
         if t["button"]:
             assert t["button"]["kind"] in ("standby_wake", "notify_buttons", "pin")
     assert {t["id"] for t in pr.TESTS if t["button"]} == {"standby_wake", "notify_buttons", "pin"}

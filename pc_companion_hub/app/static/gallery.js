@@ -1,8 +1,9 @@
 "use strict";
-// Galerie-Tab (neueste Bilder der Ausgabeordner) und der gemeinsame Bildbetrachter (Galerie, Screenshot).
+// Bereich „Bilder“ (neueste Bilder der Ausgabeordner) und der gemeinsame Bildbetrachter (Galerie, Screenshot, Job-Vorschau).
+// Die Bilder hängen in Reihen gleicher Höhe an der Wand; ihre Seitenverhältnisse kommen erst mit den Vorschaubildern und werden gesammelt gesetzt.
 (function () {
   const $ = id => document.getElementById(id);
-  const PAGE = 24;
+  const PAGE = 30;
   let folder = "", game = "", sort = (store.get("pcc_gsort") === "asc" ? "asc" : "desc"), games = [], folders = [], items = [], total = 0, loading = false, loadedPc = "", loadedAt = 0, profTimer = 0;
   const thumbs = new Map();                 // Bildname -> Blob-URL (damit Bilder nicht doppelt geladen werden)
   let viewerUrl = null;
@@ -54,7 +55,7 @@
     }
     box.hidden = !body.childElementCount;
   }
-  window.openViewer = function ({ blob, title, info, filename, load, nav, video, meta }) {
+  window.openViewer = function ({ blob, title, info, filename, load, nav, video, meta, thumb }) {
     const v = $("viewer"), my = ++vseq;
     if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
     v.hidden = false;
@@ -69,7 +70,8 @@
     $("viewer_pos").textContent = nav ? nav.pos + " / " + nav.total : "";
     $("viewer_title").textContent = title || "";
     $("viewer_info").textContent = info || "";
-    $("viewer_img").removeAttribute("src");
+    if (thumb && !video) $("viewer_img").src = thumb; else $("viewer_img").removeAttribute("src");       // die Vorschau steht sofort da, das Original folgt
+    $("viewer_hang").hidden = true;
     resetZoom();
     const show = b => {
       if (my !== vseq) return;
@@ -77,13 +79,27 @@
       if (video) { const vid = $("viewer_video"); vid.src = viewerUrl; vid.hidden = false; vid.play().catch(() => {}); }
       else $("viewer_img").src = viewerUrl;
       $("viewer_save").onclick = () => saveBlob(b, filename || (video ? "video.mp4" : "bild.png"));
+      $("viewer_hang").hidden = !!video || !window.PccStage || PccStage.flat || !PccStage.room;
+      $("viewer_hang").onclick = () => hangUp(b);
     };
     if (blob) show(blob);
     else if (load) {
-      $("viewer_title").textContent = (title || "") + " – lädt …";
+      $("viewer_title").textContent = (title || "") + ", lädt …";
       load().then(b => { if (my !== vseq) return; $("viewer_title").textContent = title || ""; show(b); }).catch(e => { if (my === vseq) $("viewer_title").textContent = e.message; });
     }
   };
+  // Bild ins Zimmer hängen: verkleinert auf diesem Gerät gespeichert, danach fährt die Kamera hin
+  async function hangUp(b) {
+    const url = URL.createObjectURL(b), i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      PccStage.hang(c.toDataURL("image/jpeg", .86));
+      closeViewer(); showTab("dash"); PccStage.visit("picture"); toast("Hängt jetzt im Zimmer", true);
+    };
+    i.src = url;
+  }
   const step = d => { const f = vnav && (d < 0 ? vnav.prev : vnav.next); if (f) f(); };
   $("viewer_prev").onclick = () => step(-1);
   $("viewer_next").onclick = () => step(1);
@@ -213,24 +229,42 @@
   }
   function loadThumb(img, name) {
     const key = current + "|" + folder + "/" + name;
+    img.onload = () => { shapes.push([img.parentNode, img.naturalWidth / Math.max(1, img.naturalHeight)]); settle(); };
     if (thumbs.has(key)) { img.src = thumbs.get(key); return; }
     queue.push(async () => {
       try {
-        const url = URL.createObjectURL(await fetchBlob("api/gallery/thumb?" + q({ folder, name, w: 320 })));
+        const url = URL.createObjectURL(await fetchBlob("api/gallery/thumb?" + q({ folder, name, w: 480 })));
         thumbs.set(key, url); img.src = url;
-      } catch (e) { img.alt = "?"; }
+      } catch (e) { img.alt = "Vorschau fehlt"; }
     });
     pump();
   }
 
+  // Seitenverhältnisse gebündelt setzen, sonst springt die Wand bei jedem einzelnen Bild
+  const shapes = [];
+  let settleAt = 0;
+  function settle() {
+    if (settleAt) return;
+    settleAt = setTimeout(() => { settleAt = 0; for (const [tile, ar] of shapes.splice(0)) if (tile) tile.style.setProperty("--ar", Math.max(.5, Math.min(2.6, ar)).toFixed(3)); }, 140);
+  }
   const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   const fmtDate = t => new Date(t * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+  // Vom angetippten Bild wächst der Betrachter auf (View Transitions, wo der Browser sie kann)
+  function openTile(i, tile) {
+    const img = tile.querySelector("img");
+    if (!document.startViewTransition || calm() || items[i].video || !img.src) { openAt(i); return; }
+    img.style.viewTransitionName = "picture";
+    const t = document.startViewTransition(() => { img.style.viewTransitionName = ""; openAt(i); $("viewer_img").style.viewTransitionName = "picture"; });
+    t.finished.finally(() => { $("viewer_img").style.viewTransitionName = ""; });
+    t.ready.catch(() => {});
+  }
   function openAt(i) {
     const it = items[i], name = it.name.split("/").pop();
     openViewer({
+      thumb: thumbs.get(current + "|" + folder + "/" + it.name),
       title: it.game || (folder === "steam-profile" ? "Steam-Profil" : name), filename: name,
-      info: [it.mtime ? fmtDate(it.mtime) : "", it.size ? fmtSize(it.size) : "", it.game ? name : "", it.online && folder !== "steam-profile" ? "☁ auf dem Steam-Profil" : ""].filter(Boolean).join(" · "),
+      info: [it.mtime ? fmtDate(it.mtime) : "", it.size ? fmtSize(it.size) : "", it.game ? name : "", it.online && folder !== "steam-profile" ? "auf dem Steam-Profil" : ""].filter(Boolean).join(", "),
       load: () => fetchBlob("api/gallery/file?" + q({ folder, name: it.name })),
       video: !!it.video,
       meta: folder.startsWith("steam-") ? null : () => getJson("api/gallery/meta?" + q({ folder, name: it.name })),
@@ -249,40 +283,40 @@
     list.forEach((it, k) => {
       const idx = base + k, label = it.name.split("/").pop().replace(/\.[^.]+$/, "");
       const b = document.createElement("button");
-      b.className = "gtile";
-      b.title = (it.game ? it.game + " – " : "") + it.name;
+      b.className = "gtile"; b.type = "button";
+      b.title = (it.game ? it.game + ", " : "") + label;
       const img = document.createElement("img");
-      img.alt = it.name;
+      img.alt = it.game || label;
       const cap = document.createElement("span");
-      cap.className = "gcap";
+      cap.className = "gcap" + (it.game || folder === "steam-profile" ? " keep" : "");
       cap.textContent = folder === "steam-profile" ? "Auf dem Profil" : (it.game || label);
       if (it.online && folder !== "steam-profile") {                   // schon auf dem Steam-Profil: kleine Wolke unten links
         const cl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         cl.setAttribute("viewBox", "0 0 24 24"); cl.setAttribute("class", "gcloud");
         cl.innerHTML = '<title>Auf dem Steam-Profil</title><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 10 4 4 0 0 1 17.5 18z"/>';
         b.append(cl);
-        cap.style.paddingLeft = "26px";
       }
       b.append(img, cap);
       if (it.video) {                                                  // Video: Abspielzeichen über dem Standbild
         const pl = document.createElement("span");
-        pl.className = "gplay"; pl.textContent = "▶";
+        pl.className = "gplay";
         b.append(pl);
       }
-      b.onclick = () => openAt(idx);
+      b.onclick = () => openTile(idx, b);
       grid.append(b);
       loadThumb(img, it.name);
     });
   }
 
   // Wenige Ordner als Schalter, viele als Auswahlliste
+  const NAMES = { "steam-screenshots": "Screenshots", "steam-profile": "Steam-Profil", "steam-archiv": "Archiv" }, named = f => NAMES[f] || f.charAt(0).toUpperCase() + f.slice(1);
   function paintFolders() {
     const chips = $("gal_chips"), sel = $("gal_folder"), few = folders.length >= 2 && folders.length <= 6;
     chips.hidden = !few; sel.hidden = few || folders.length < 2;
     chips.textContent = "";
     if (few) for (const f of folders) {
       const b = document.createElement("button");
-      b.className = "segbtn" + (f === folder ? " on" : ""); b.textContent = f;
+      b.className = "segbtn" + (f === folder ? " on" : ""); b.type = "button"; b.textContent = named(f);
       b.onclick = () => { folder = f; game = ""; load(true); };
       chips.append(b);
     }
@@ -315,18 +349,19 @@
       const sel = $("gal_folder");
       paintFolders();
       paintGames();
-      if (sel.options.length !== folders.length) { sel.textContent = ""; for (const f of folders) sel.append(new Option(f, f)); }
+      if (sel.options.length !== folders.length) { sel.textContent = ""; for (const f of folders) sel.append(new Option(named(f), f)); }
       sel.value = folder;
       $("gal_more").hidden = items.length >= total;
-      $("gal_count").textContent = total ? items.length + " von " + total + " Bildern" : "Keine Bilder gefunden.";
+      $("gal_count").textContent = total ? de(total) : "";
+      if (!total && !d.loading) $("gal_msg").textContent = "In diesem Ordner sind keine Bilder.";
       clearTimeout(profTimer);
       if (d.loading) {                                        // Agent lädt die Profil-Bilder des Spiels im Hintergrund (Phase 11.11)
-        $("gal_count").textContent = (total ? items.length + " von " + total + " Bildern · " : "") + "lädt von Steam …";
+        $("gal_count").textContent = (total ? de(total) + ", " : "") + "lädt von Steam …";
         const want = game;
         profTimer = setTimeout(() => { if (!document.hidden && !view.hidden && folder === "steam-profile" && game === want) load(true); }, 3000);
       }
       const ar = d.archive;                                   // Steam-Archiv: Fortschritt des Hintergrund-Downloads
-      if (ar) $("gal_msg").textContent = ar.error && !ar.complete ? "Archiv: " + ar.downloaded + " von " + ar.total + " geladen – " + ar.error
+      if (ar) $("gal_msg").textContent = ar.error && !ar.complete ? "Archiv: " + ar.downloaded + " von " + ar.total + " geladen. " + ar.error
         : ar.complete ? "Archiv vollständig: " + ar.downloaded + " Screenshots" : "Archiv lädt im Hintergrund: " + ar.downloaded + " von " + ar.total;
     } catch (e) { $("gal_msg").textContent = e.message; }
     loading = false;
@@ -344,6 +379,6 @@
   });
 
   const view = document.querySelector('[data-view="gallery"]');
-  new MutationObserver(() => { if (!view.hidden && (loadedPc !== current || Date.now() - loadedAt > 30000)) load(true); })
-    .observe(view, { attributes: true, attributeFilter: ["hidden"] });
+  watch($("gal_grid"), () => { if (loadedPc !== current || Date.now() - loadedAt > 30000) load(true); });
+  window.pccReloadGallery = () => load(true);
 })();

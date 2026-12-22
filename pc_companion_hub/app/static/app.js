@@ -1,206 +1,100 @@
 "use strict";
-const $ = id => document.getElementById(id);
+// Kern der App: Anmeldung, Verbindung zum Hub, Ansichten, mehrere PCs, Job-Karte und Kacheln. Das Zimmer steht in stage.js und room.js,
+// die Werte der Bauteile in dash.js, die Zeitleiste in ruler.js.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 let token = store.get("pcc_ui_token") || "";
-let ws, retry = 1000, wakeLock = null, tab = store.get("pcc_tab") || "dash";
-const HIST = 120; // Sekunden Verlauf
-const hist = { gpu: [], temp: [], cpu: [], ram: [], down: [], up: [] };
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const CIRC = 276.46;
+let ws, retry = 1000, wakeLock = null, view = "";
 
 /* ---------------- Ansichten ---------------- */
-function show(view) {
-  for (const id of ["login", "overview", "offline", "waking", "live"]) $(id).hidden = id !== view;
-  $("tabs").hidden = view !== "live";
-  $("pcbar").hidden = pcList.length < 2 || view === "login";
-  document.body.classList.toggle("is-live", view === "live");
+const VIEWS = ["dash", "steam", "gallery", "tools", "files", "auto", "claude", "system"];
+const VIEW_ONLY = ["dash", "steam", "gallery", "tools"];                    // Geräte „Nur ansehen“
+const VIEW_NAME = { dash: "PC", steam: "Spiele", gallery: "Bilder", tools: "Tools", files: "Dateien", auto: "Automatik", claude: "Claude", system: "System" };
+const OLD_NAME = { ctrl: "dash" };                                         // Namen aus älteren Links und Merkern
+let tab = store.get("pcc_tab") || "dash";
+tab = OLD_NAME[tab] || tab;
+
+// Zimmer und Zeitleiste gehören zum PC: sichtbar auf seiner Seite und solange er aus ist, startet oder die Anmeldung fehlt.
+// „wait“ ist der erste Moment nach dem Öffnen: Das Zimmer steht schon da, der Monitor zeigt „Verbinde …“.
+function place() {
+  const room = ["wait", "login", "offline", "waking"].includes(view) || (view === "live" && tab === "dash");
+  $("stage").hidden = !room;
+  $("ruler").hidden = !room || view === "login" || view === "wait";
+  document.body.dataset.view = view; document.body.dataset.tab = view === "live" ? tab : "";
+  document.body.classList.toggle("in-room", room);
+  layout();
 }
 
+function show(name) {
+  view = name;
+  for (const id of ["login", "overview", "offline", "waking", "live"]) $(id).hidden = id !== name;
+  $("tabs").hidden = name !== "live";
+  $("cmd_open").hidden = name === "login" || name === "wait" || role !== "full";
+  $("pcbar").hidden = pcList.length < 2 || name === "login";
+  place();
+}
+
+const tabAllowed = name => {
+  if (!(role === "view" ? VIEW_ONLY : VIEWS).includes(name)) return false;
+  const b = document.querySelector('#tabs [data-tab="' + name + '"]');
+  return !!b && !b.hidden;
+};
 function showTab(name) {
-  tab = (role === "view" ? ["dash", "tools", "gallery", "steam"] : ["dash", "tools", "ctrl", "files", "gallery", "steam", "claude"]).includes(name) ? name : "dash";
-  store.set("pcc_tab", tab);
+  name = OLD_NAME[name] || name;
+  if (!tabAllowed(name)) name = "dash";
+  const change = name !== tab;
+  tab = name; store.set("pcc_tab", tab);
   document.querySelectorAll(".view").forEach(v => { v.hidden = v.dataset.view !== tab; });
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  if (tab === "dash") drawAll();
+  document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  $("more_open").classList.toggle("on", !!document.querySelector('#tabs .second[data-tab="' + tab + '"]'));
+  if (change) window.scrollTo(0, 0);
+  place();
 }
-document.querySelectorAll("#tabs button").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+document.querySelectorAll("#tabs [data-tab]").forEach(b => {
+  b.onclick = () => {
+    if (b.dataset.tab === tab) { if (tab === "dash" && window.closePart) window.closePart(); window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); return; }
+    swap(() => showTab(b.dataset.tab));
+  };
+});
 
-/* ---------------- Unterreiter (Steuerung: Steuern · Werkzeuge · Geräte & Protokoll) ---------------- */
-let sub = store.get("pcc_sub") || "control";
-function showSub(name) {
-  const btn = document.querySelector('#subnav [data-sub="' + name + '"]');
-  sub = btn && !btn.hidden ? name : "control";
-  store.set("pcc_sub", sub);
-  document.querySelectorAll(".subview").forEach(v => { v.hidden = v.dataset.sub !== sub; });
-  document.querySelectorAll("#subnav button").forEach(b => { const on = b.dataset.sub === sub; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-}
-document.querySelectorAll("#subnav button").forEach(b => { b.onclick = () => showSub(b.dataset.sub); });
-showSub(sub);
+// „Mehr“ am Handy: die Bereiche, die nicht in die untere Leiste passen
+$("more_open").onclick = () => {
+  const box = $("more_list");
+  box.textContent = "";
+  for (const b of document.querySelectorAll("#tabs .second")) {
+    if (b.hidden) continue;
+    const r = mk("button", null, "morerow" + (b.dataset.tab === tab ? " on" : "")); r.type = "button";
+    r.append(b.querySelector("svg").cloneNode(true), mk("b", VIEW_NAME[b.dataset.tab]), mk("span", { files: "Senden, ansehen, laden", auto: "Szenen und Zeitpläne", claude: "Sitzungen am PC", system: "Selbsttest, Geräte, Protokoll" }[b.dataset.tab] || ""));
+    r.onclick = () => { $("more_sheet").hidden = true; b.click(); };
+    box.append(r);
+  }
+  $("more_sheet").hidden = false;
+};
+$("more_sheet").onclick = e => { if (e.target === $("more_sheet")) $("more_sheet").hidden = true; };
 
 /* ---------------- Formatierung ---------------- */
-const n = (v, unit = "") => (v === null || v === undefined ? "–" : v + unit);
-const gb = mb => (mb === null || mb === undefined ? "–" : (mb / 1024).toFixed(1));
+const NB = "\u00a0";                                                      // geschütztes Leerzeichen: Zahl und Einheit bleiben zusammen
+const n = (v, unit = "") => (v === null || v === undefined ? "–" : v + unit.replace(" ", NB));
+const de = (v, digits) => v.toLocaleString("de-DE", { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 });
+const gb = mb => (mb === null || mb === undefined ? "–" : de(mb / 1024, 1));
 function rate(kbps) {
   kbps = kbps || 0;
-  return kbps >= 1000 ? (kbps / 1000).toFixed(1) + " Mbit/s" : Math.round(kbps) + " kbit/s";
+  return kbps >= 1000 ? de(kbps / 1000, kbps >= 1e5 ? 0 : 1) + " Mbit/s" : Math.round(kbps) + " kbit/s";
 }
-const fmtSize = g => (g >= 1000 ? (g / 1024).toFixed(2).replace(".", ",") + " TB" : Math.round(g) + " GB");
+const fmtSize = g => (g >= 1000 ? de(g / 1024, 2) + " TB" : Math.round(g) + " GB");
 function level(v, warn, crit) { return v >= crit ? "crit" : v >= warn ? "warn" : "ok"; }
-
-/* ---------------- Ringe & Balken ---------------- */
-function setRing(key, frac, text, lv) {
-  const el = document.querySelector(`.ring[data-k="${key}"]`);
-  const f = Math.max(0, Math.min(1, frac || 0));
-  el.querySelector(".fg").style.strokeDashoffset = CIRC * (1 - f);
-  el.classList.remove("lv-warn", "lv-crit");
-  if (lv !== "ok") el.classList.add("lv-" + lv);
-  el.querySelector("b").textContent = text;
+function span(sec) {                                                       // Dauer: „9 Std. 24 Min.“, ab zwei Tagen „20 Tagen“
+  const m = Math.max(0, Math.floor(sec / 60)), h = Math.floor(m / 60);
+  return h >= 48 ? Math.floor(h / 24) + " Tagen" : h ? h + " Std." + (h < 12 && m % 60 ? " " + (m % 60) + " Min." : "") : m + " Min.";
 }
 
-function setBar(id, frac, lv) {
-  const el = $(id);
-  el.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + "%";
-  el.style.setProperty("--b", `var(--${lv || "ok"})`);
-}
-
-/* ---------------- Verlaufsgrafiken ---------------- */
-function spark(id, series, colors, max, fmt) {
-  const cv = $(id);
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h) return;
-  const dpr = window.devicePixelRatio || 1;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  }
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
-  for (let i = 1; i < 4; i++) { const y = Math.round(h * i / 4) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-  const top = max || Math.max(1, ...series.flat()) * 1.2;
-  ctx.fillStyle = "rgba(255,255,255,.38)"; ctx.font = "10px system-ui,sans-serif"; ctx.textAlign = "left";   // Achsenwerte
-  const f = fmt || (v => Math.round(v));
-  ctx.fillText(f(top), 6, 11); ctx.fillText(f(top / 2), 6, Math.round(h / 2) + 3); ctx.fillText(f(0), 6, h - 5);
-  ctx.textAlign = "right"; ctx.fillText("−2 min", w - 6, 11);
-  series.forEach((arr, si) => {
-    if (arr.length < 2) return;
-    const pts = arr.map((v, i) => [w * (i + HIST - arr.length) / (HIST - 1), h - 4 - Math.min(v / top, 1) * (h - 8)]);
-    const col = css(colors[si]);
-    ctx.beginPath();
-    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
-    if (si === 0) {
-      ctx.lineTo(pts[pts.length - 1][0], h); ctx.lineTo(pts[0][0], h); ctx.closePath();
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, col + "55"); g.addColorStop(1, col + "00");
-      ctx.fillStyle = g; ctx.fill();
-    }
-  });
-}
-
-function drawAll() {
-  spark("g_gpu", [hist.gpu, hist.temp], ["--gpu", "--temp"], 100);
-  spark("g_cpu", [hist.cpu], ["--cpu"], 100);
-  spark("g_ram", [hist.ram], ["--ram"], 100);
-  spark("g_net", [hist.down, hist.up], ["--net", "--disk"], 0, rate);
-}
-
-function push(key, v) {
-  const a = hist[key];
-  a.push(v || 0);
-  if (a.length > HIST) a.shift();
-}
-
-/* ---------------- Rendern ---------------- */
-let coreEls = [];
-function renderCores(list) {
-  const box = $("cores");
-  if (coreEls.length !== list.length) {
-    box.innerHTML = "";
-    coreEls = list.map(() => box.appendChild(document.createElement("i")));
-  }
-  list.forEach((v, i) => { coreEls[i].style.height = Math.max(6, v) + "%"; });
-}
-
-function renderDisks(disks) {
-  const box = $("disks");
-  if (box.children.length !== disks.length) {
-    box.innerHTML = disks.map((d, i) =>
-      `<div class="disk"><div class="mh"><span>${d.mount}</span><b id="dv${i}"></b></div><div class="bar"><i id="db${i}"></i></div><small class="muted" id="ds${i}"></small></div>`).join("");
-  }
-  disks.forEach((d, i) => {
-    $("dv" + i).textContent = d.used_pct + " %";
-    $("ds" + i).textContent = d.total_gb != null && d.free_gb != null ? fmtSize(d.free_gb) + " frei von " + fmtSize(d.total_gb) : "";
-    setBar("db" + i, d.used_pct / 100, level(d.used_pct, 85, 95));
-  });
-}
-
+/* ---------------- Snapshot (etwa jede Sekunde) ---------------- */
 function render(s) {
-  const g = s.gpu || {}, c = s.cpu || {}, r = s.ram || {}, net = s.net || {};
-  $("host").textContent = s.host || "PC";
-  const u = s.uptime_s || 0;
-  $("sub").textContent = "Uptime " + (u >= 86400 ? Math.floor(u / 86400) + " d " : "") + Math.floor((u % 86400) / 3600) + " h " + Math.floor((u % 3600) / 60) + " min";
-
-  setRing("gpu_temp", (g.temp_c || 0) / 100, n(g.temp_c), level(g.temp_c || 0, 70, 82));
-  $("rs_temp").textContent = g.fan_pct != null ? "Lüfter " + g.fan_pct + " %" : "";
-  setRing("gpu_util", (g.util_pct || 0) / 100, n(g.util_pct), level(g.util_pct || 0, 90, 101));
-  $("rs_util").textContent = g.clock_mhz != null ? g.clock_mhz + " MHz" : "";
-  const vf = g.vram_total_mb ? g.vram_used_mb / g.vram_total_mb : 0;
-  setRing("vram", vf, g.vram_total_mb ? Math.round(vf * 100) : "–", level(vf * 100, 85, 95));
-  $("rs_vram").textContent = g.vram_total_mb ? gb(g.vram_used_mb) + " / " + gb(g.vram_total_mb) + " GB" : "";
-
-  $("gpu_name").textContent = (g.name || "").replace("NVIDIA GeForce ", "");
-  const pf = g.power_limit_w ? (g.power_w || 0) / g.power_limit_w : 0;
-  $("t_power").textContent = n(g.power_w, " W") + (g.power_limit_w ? " / " + g.power_limit_w + " W" : "");
-  setBar("bar_power", pf, level(pf * 100, 85, 98));
-  $("gpu_clock").textContent = n(g.clock_mhz, " MHz");
-  const sn = s.sensors || {};
-  $("gpu_fan").textContent = n(g.fan_pct, " %") + (sn.gpu_fan_rpm ? " · " + sn.gpu_fan_rpm + " U/min" : "");
-  $("gpu_mem_box").hidden = sn.gpu_mem_temp_c == null;
-  $("gpu_mem_temp").textContent = n(sn.gpu_mem_temp_c, " °C");
-  $("cpu_pw_box").hidden = sn.cpu_power_w == null;
-  $("cpu_power").textContent = n(sn.cpu_power_w, " W");
-  $("ram_temp_box").hidden = sn.ram_temp_c == null;
-  $("ram_temp").textContent = n(sn.ram_temp_c, " °C");
-  const dt = $("drive_temps"), dr = sn.drives || [];
-  dt.hidden = !dr.length;
-  if (dr.length) {
-    dt.replaceChildren(Object.assign(document.createElement("h4"), { textContent: "Temperatur" }));
-    for (const d of dr) {
-      const row = document.createElement("div"), nm = document.createElement("span"), val = document.createElement("b");
-      row.className = "mh"; nm.textContent = d.name; val.textContent = n(d.temp_c, " °C"); val.className = "lv-" + level(d.temp_c, 50, 60);
-      row.append(nm, val); dt.append(row);
-    }
-  }
-
-  setRing("cpu_util", (c.util_pct || 0) / 100, n(c.util_pct != null ? Math.round(c.util_pct) : null), level(c.util_pct || 0, 85, 95));
-  $("rs_cpu").textContent = c.freq_mhz != null ? (c.freq_mhz / 1000).toFixed(2) + " GHz" : "";
-  setRing("cpu_temp", (c.temp_c || 0) / 100, n(c.temp_c), level(c.temp_c || 0, 75, 90));
-  $("rs_cputemp").textContent = sn.cpu_power_w != null ? Math.round(sn.cpu_power_w) + " W" : "";
-  $("cpu_val").textContent = n(c.util_pct != null ? Math.round(c.util_pct) : null);
-  $("cpu_freq").textContent = c.freq_mhz != null ? (c.freq_mhz / 1000).toFixed(2) + " GHz" : "–";
-  $("cpu_temp").textContent = n(c.temp_c, " °C");
-  renderCores(c.per_core_pct || []);
-
-  const rf = r.total_mb ? r.used_mb / r.total_mb : 0;
-  setRing("ram", rf, r.total_mb ? Math.round(rf * 100) : "–", level(rf * 100, 85, 95));
-  $("rs_ram").textContent = r.total_mb ? gb(r.used_mb) + " / " + gb(r.total_mb) + " GB" : "";
-  $("ram_val").textContent = gb(r.used_mb);
-  $("ram_of").textContent = "/ " + gb(r.total_mb) + " GB";
-  setBar("bar_ram", rf, level(rf * 100, 85, 95));
-
-  $("net_down").textContent = rate(net.down_kbps);
-  $("net_up").textContent = rate(net.up_kbps);
-  renderDisks(s.disks || []);
-
-  push("gpu", g.util_pct); push("temp", g.temp_c); push("cpu", c.util_pct);
-  push("ram", rf * 100); push("down", net.down_kbps); push("up", net.up_kbps);
+  $("badge").textContent = "läuft seit " + span(s.uptime_s || 0);
   renderJob(s);
   window.dispatchEvent(new CustomEvent("pcc:snap", { detail: s }));
-  if (tab === "dash") drawAll();
 }
 
 /* ---------------- Job-Status (KI-Tools) ---------------- */
@@ -210,7 +104,7 @@ let previewKey = "", previewUrl = null, previewBusy = false;
 function fmtEta(sec) {
   if (sec == null) return "";
   const m = Math.floor(sec / 60), s = Math.round(sec % 60);
-  return "noch " + (m ? m + ":" + String(s).padStart(2, "0") + " min" : s + " s");
+  return "noch " + (m ? m + ":" + String(s).padStart(2, "0") + " Min." : s + " s");
 }
 
 async function loadPreview(job) {
@@ -224,20 +118,23 @@ async function loadPreview(job) {
       $("jpic").src = url;
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = url; previewKey = key;
+      window.dispatchEvent(new CustomEvent("pcc:preview"));
     }
   } catch (e) { /* nächster Versuch beim nächsten Update */ }
   previewBusy = false;
 }
+$("jimg").onclick = async () => {
+  if (!previewUrl || !window.openViewer) return;
+  try { openViewer({ blob: await (await fetch(previewUrl)).blob(), title: $("jtitle").textContent || "Vorschau", filename: "vorschau.png" }); } catch (e) { /* Vorschau gerade ersetzt */ }
+};
 
 // GPU-Sperre der KI-Tools (Phase 11.13): wer die GPU gerade hält; mit „Spiel hat Vorrang“ hält sie der Agent für das Spiel
 function renderGpuLock(s) {
   const el = $("gpulock"), h = s.gpu_lock && s.gpu_lock.holder;
   el.hidden = !h;
   if (!h) return;
-  const since = h.since ? new Date(h.since * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
-  el.textContent = h.by_agent
-    ? "🎮 " + h.owner + " hat Vorrang" + (since ? " seit " + since : "") + ": neue KI-Jobs warten"
-    : "🔒 GPU belegt von " + h.owner + (since ? " seit " + since : "");
+  const since = h.since ? " seit " + new Date(h.since * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+  el.textContent = h.by_agent ? h.owner + " hat Vorrang" + since + ". Neue KI-Jobs warten." : "Die Grafikkarte ist belegt von " + h.owner + since + ".";
 }
 
 function renderJob(s) {
@@ -245,7 +142,7 @@ function renderJob(s) {
   const j = s.job, card = $("job");
   card.hidden = !j;
   if (!j) { previewKey = ""; return; }
-  card.className = "panel job st-" + j.state;
+  card.className = "job st-" + j.state;
   $("jtool").textContent = j.tool;
   $("jstate").textContent = JOB_STATE[j.state] || j.state;
   $("jtitle").textContent = (j.state === "error" && j.message) ? j.message : (j.title || "");
@@ -259,19 +156,20 @@ function renderJob(s) {
   const fin = all.filter(x => x.state === "done" || x.state === "error").length;
   const parts = [];
   if (all.length > 1) {
-    if (run.length) parts.push(run.length + " läuft");
-    if (wait.length + (j.state === "queued" ? 1 : 0)) parts.push((wait.length + (j.state === "queued" ? 1 : 0)) + " wartet");
+    if (run.length > 1) parts.push(run.length + " laufen");
+    const w = wait.length + (j.state === "queued" ? 1 : 0);
+    if (w) parts.push(w + (w === 1 ? " wartet" : " warten"));
     if (fin && !parts.length) parts.push(fin + " fertig");
   }
   $("jmore").textContent = parts.join(", ");
   const q = $("jqueue");
   q.textContent = "";
   for (const w of wait.slice(0, 4)) {
-    const row = document.createElement("div");
-    row.textContent = "⏳ " + (w.position ? w.position + ". " : "") + w.tool + (w.title ? ": " + w.title : "") + " – wartet";
+    const row = mk("div");
+    row.append(mk("b", (w.position ? w.position + ". " : "") + (w.title || w.tool)), mk("span", w.title ? w.tool : "wartet"));
     q.append(row);
   }
-  if (wait.length > 4) { const m = document.createElement("div"); m.textContent = "+ " + (wait.length - 4) + " weitere wartend"; q.append(m); }
+  if (wait.length > 4) q.append(mk("div", "und " + (wait.length - 4) + " weitere"));
   q.hidden = !wait.length;
   $("jimg").hidden = !j.has_preview;
   if (j.has_preview) loadPreview(j);
@@ -280,51 +178,38 @@ function renderJob(s) {
 /* ---------------- Tools (Kachel-Hub) ---------------- */
 // Feste Symbole (Option icon); ohne Symbol zeigt die Kachel den Anfangsbuchstaben
 const TILE_ICONS = {
-  ai: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>',
-  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
-  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
-  bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5"/>',
-  home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
-  game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 14h.01"/>',
+  ai: '<path d="M4 20l9.500-9.500M15 9l2-2M17.500 3v3M16 4.500h3M20.500 8.500v2.500M19.200 9.800h2.600M10.500 3.500v2M9.500 4.500h2"/><path d="M12.300 9.300l2.400 2.400"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="1.500"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="1.500"/><path d="M16 10l5-3v10l-5-3z"/>',
+  bot: '<path d="M4 5h16v11h-8l-4.500 4v-4H4zM8.500 9.500h7M8.500 12.500h4"/>',
+  home: '<path d="M4 11l8-7 8 7v9.500h-5.500V14h-5v6.500H4z"/>',
+  game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.500 12.500h3M15.500 12h.01M18 14h.01"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  drink: '<path d="M6 3h12l-1.5 17a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1zM6.5 8h11"/>',
-  server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
-  files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  drink: '<path d="M6 3h12l-1.500 17.500h-9zM6.500 8h11"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="1.500"/><rect x="3" y="13" width="18" height="7" rx="1.500"/><path d="M7 7.500h.01M7 16.500h.01"/>',
+  files: '<path d="M3 6.500h6l2 2.500h10v10.500H3z"/>',
   music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
 };
 const TILE_STATE = { up: "erreichbar", error: "antwortet mit Fehler", down: "nicht erreichbar", pc_off: "PC ist aus", waking: "PC startet …" };
 let toolsKey = "";
 
 function tileIcon(t) {
-  const s = document.createElement("span");
-  s.className = "ticon";
-  if (TILE_ICONS[t.icon]) {
-    s.innerHTML = '<svg viewBox="0 0 24 24">' + TILE_ICONS[t.icon] + "</svg>";       // nur feste Symbole, nie Text aus der Option
-  } else {
-    let h = 0;
-    for (const ch of t.name) h = (h * 31 + ch.codePointAt(0)) % 360;
-    s.style.background = "hsl(" + h + " 40% 28%)";
-    s.textContent = [...t.name.trim()][0]?.toUpperCase() || "?";
-  }
-  if (t.state) { const i = document.createElement("i"); i.className = "t-" + t.state; s.appendChild(i); }
+  const s = mk("span", null, "ticon");
+  if (TILE_ICONS[t.icon]) s.innerHTML = '<svg class="i" viewBox="0 0 24 24">' + TILE_ICONS[t.icon] + "</svg>";       // nur feste Symbole, nie Text aus der Option
+  else s.append(mk("b", ([...t.name.trim()][0] || "?").toUpperCase()));
   return s;
 }
 
 function tileEl(t, u) {
   const off = t.state === "pc_off" || t.state === "waking";      // Seite läuft auf dem PC, der ist gerade nicht da: kein Link
-  const el = document.createElement(off ? "div" : "a");
-  el.className = "tile" + (off ? " off" : "");
+  const el = mk(off ? "div" : "a", null, "tile" + (off ? " off" : "") + (t.state ? " t-" + t.state : ""));
   if (!off) { el.href = u.href; el.target = "_blank"; el.rel = "noopener"; }
-  const d = document.createElement("div");
-  d.className = "tbody";
-  const b = document.createElement("b"); b.textContent = t.name;
-  const sm = document.createElement("small");
-  sm.textContent = (TILE_STATE[t.state] ? TILE_STATE[t.state] + " · " : "") + u.host;
+  const d = mk("span", null, "tbody"), sm = mk("small", TILE_STATE[t.state] && t.state !== "up" ? TILE_STATE[t.state] : u.host);
   sm.title = u.host;
-  d.append(b, sm);
+  d.append(mk("b", t.name), sm);
   el.append(tileIcon(t), d);
-  if (!off) el.insertAdjacentHTML("beforeend", '<svg class="go" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>');
+  if (!off) el.append(icon("out"));
   return el;
 }
 
@@ -341,19 +226,15 @@ function fillTiles(box, list) {
   }
   const named = [...groups.keys()].some(g => g);
   for (const g of [...groups.keys()].filter(g => g).concat(groups.has("") ? [""] : [])) {
-    if (named) {
-      const h = document.createElement("h4");
-      h.className = "tgroup"; h.textContent = g || "Weitere";
-      box.appendChild(h);
-    }
-    const grid = document.createElement("div");
-    grid.className = "tiles";
+    const sec = mk("div", null, "tgroup"), grid = mk("div", null, "tiles");
+    if (named) sec.append(mk("h2", g || "Weitere"));
     grid.append(...groups.get(g));
-    box.appendChild(grid);
+    sec.append(grid);
+    box.append(sec);
   }
 }
 
-// Reiter „Tools“: alle Kacheln. Offline-Seite: nur die, die nicht auf dem PC laufen (Home Assistant, NAS …);
+// Bereich „Tools“: alle Kacheln. Offline-Seite: nur die, die nicht auf dem PC laufen (Home Assistant, NAS …);
 // für die PC-Kacheln steht dort schon „PC aufwecken“.
 function renderTools(list) {
   const key = JSON.stringify(list);
@@ -380,32 +261,34 @@ const pcName = id => {
   const p = pcList.find(x => x.id === id), s = states[id];
   return (p && p.name) || (s && (s.name || s.host)) || "PC";
 };
-const STATUS_TEXT = { online: "online", offline: "offline", waking: "startet" };
+const STATUS_TEXT = { online: "online", offline: "ausgeschaltet", waking: "startet" };
 // Offline-Diagnose (Hub 0.41): PC antwortet über Tailscale, nur der Agent nicht. Gelb wie „startet“, Aufwecken hilft hier nicht.
 const agentDown = m => !!m && m.status === "offline" && m.offline_reason === "agent_down";
-const stateText = m => agentDown(m) ? "Agent aus" : (STATUS_TEXT[m.status] || m.status);
+const stateText = m => agentDown(m) ? "Agent antwortet nicht" : (STATUS_TEXT[m.status] || m.status);
 const stateClass = m => agentDown(m) ? "waking" : m.status;
 
 // Nur-Ansicht-Geräte: Steuerung, Dateien und Aufwecken verschwinden (der Hub lehnt sie ohnehin ab)
 function applyRole(r) {
   role = r || "full";
   document.body.classList.toggle("readonly", role === "view");
-  if (role === "view" && (tab === "ctrl" || tab === "files")) showTab("dash");
+  $("cmd_open").hidden = view === "login" || view === "wait" || role !== "full";
+  if (role === "view" && !VIEW_ONLY.includes(tab)) showTab("dash");
 }
 
-// Bereiche zeigen, die der Agent meldet (data-feature); ältere Agenten ohne Zusatzfunktionen bleiben unverändert.
+// Bereiche zeigen, die der Agent meldet (data-feature, mehrere mit Leerzeichen: eine davon genügt); ältere Agenten bleiben unverändert.
 // pcc:features kommt mit jeder Statusmeldung (etwa jede Sekunde), pcc:featureschange nur, wenn sich PC oder Funktionsliste ändern:
 // Wer beim Agenten nachfragt, hört auf pcc:featureschange, sonst ginge jede Sekunde eine Anfrage raus.
 let featuresKey = null;
 function setFeatures(list) {
   features = Array.isArray(list) ? list : [];
-  document.querySelectorAll("[data-feature]").forEach(el => { el.hidden = !features.includes(el.dataset.feature); });
-  const toolsSub = document.querySelector('#subnav [data-sub="tools"]');       // „Werkzeuge“ nur, wenn der Agent Prozesse oder Zwischenablage kann
-  if (toolsSub) { toolsSub.hidden = !(features.includes("processes") || features.includes("clipboard")); showSub(sub); }
-  if (((tab === "gallery" || tab === "steam") && !features.includes(tab)) || (tab === "claude" && !features.includes("claude_code"))) showTab("dash");
+  const key = current + "|" + features.join(","), changed = key !== featuresKey;
+  featuresKey = key;
+  if (changed) {
+    document.querySelectorAll("[data-feature]").forEach(el => { el.hidden = !el.dataset.feature.split(" ").some(f => features.includes(f)); });
+    if (view === "live" && !tabAllowed(tab)) showTab("dash");
+  }
   window.dispatchEvent(new CustomEvent("pcc:features"));
-  const key = current + "|" + features.join(",");
-  if (key !== featuresKey) { featuresKey = key; window.dispatchEvent(new CustomEvent("pcc:featureschange")); }
+  if (changed) { window.dispatchEvent(new CustomEvent("pcc:featureschange")); layout(); }
 }
 
 function setPcs(m) {
@@ -418,17 +301,13 @@ function setPcs(m) {
 
 function renderBar() {
   const bar = $("pcbar");
-  bar.hidden = pcList.length < 2 || !$("login").hidden;
+  bar.hidden = pcList.length < 2 || view === "login";
+  document.body.classList.toggle("many", !bar.hidden);
   if (bar.hidden) return;
   bar.textContent = "";
   for (const p of [{ id: ALL, name: "Alle" }, ...pcList]) {
-    const b = document.createElement("button");
-    b.className = "chip" + (p.id === current ? " on" : "");
-    if (p.id !== ALL) {
-      const d = document.createElement("i");
-      d.className = "dot st-" + ((states[p.id] || {}).status || "offline");
-      b.append(d);
-    }
+    const b = mk("button", null, "chip" + (p.id === current ? " on" : "")); b.type = "button";
+    if (p.id !== ALL) b.append(mk("i", null, "dot st-" + ((states[p.id] || {}).status || "offline")));
     b.append(p.name || pcName(p.id));
     b.onclick = () => selectPc(p.id);
     bar.append(b);
@@ -438,33 +317,28 @@ function renderBar() {
 function selectPc(id) {
   if (id === current) return;
   current = id; store.set("pcc_pc", id);
-  for (const k in hist) hist[k].length = 0;
-  previewKey = ""; toolsKey = "";
+  previewKey = ""; toolsKey = ""; featuresKey = null;
   renderBar();
   window.dispatchEvent(new CustomEvent("pcc:pc", { detail: id }));
   if (id === ALL) { showOverview(); return; }
   if (states[id]) applyState(states[id]);
 }
 
-/* Übersicht: eine Karte je PC, wird an Ort und Stelle aktualisiert (damit Klicks nicht verloren gehen) */
+/* Übersicht: eine Front je PC, wird an Ort und Stelle aktualisiert (damit Klicks nicht verloren gehen) */
 const ovCards = {};
 function showOverview() {
   show("overview");
-  $("host").textContent = "Alle PCs"; $("sub").textContent = "";
-  $("badge").textContent = "Übersicht"; $("badge").className = "badge";
+  $("host").textContent = "Alle PCs"; $("badge").textContent = pcList.filter(p => (states[p.id] || {}).status === "online").length + " von " + pcList.length + " laufen"; $("badge").className = "state";
   $("warn").hidden = true;
   renderOverview();
 }
 
 function ovCard(p) {
-  const root = document.createElement("div");
-  root.className = "panel pad ov";
-  root.innerHTML = '<div class="ovhead"><i class="dot"></i><b class="ovname"></b><span class="ovstate"></span></div>'
-    + '<div class="ovstats"></div><div class="ovjob" hidden></div>'
-    + '<div class="row"><button class="ovopen primary">Öffnen</button><button class="ovwake" hidden>Aufwecken</button></div><div class="ovmsg"></div>';
-  const c = { root, dot: root.querySelector(".dot"), name: root.querySelector(".ovname"), state: root.querySelector(".ovstate"),
-    stats: root.querySelector(".ovstats"), job: root.querySelector(".ovjob"), wake: root.querySelector(".ovwake"), msg: root.querySelector(".ovmsg") };
-  root.querySelector(".ovopen").onclick = () => selectPc(p.id);
+  const root = mk("div", null, "ov"), head = mk("div", null, "ovhead"), btns = mk("div", null, "row");
+  const c = { root, dot: mk("i", null, "dot"), name: mk("b"), state: mk("span"), stats: mk("div", null, "ovstats"), job: mk("p", null, "ovjob"), open: mk("button", "Öffnen", "primary"), wake: mk("button", "Aufwecken", "ovwake"), msg: mk("p", null, "msg") };
+  head.append(c.dot, c.name, c.state); btns.append(c.open, c.wake); root.append(head, c.stats, c.job, btns, c.msg);
+  c.open.type = c.wake.type = "button";
+  c.open.onclick = () => selectPc(p.id);
   c.wake.onclick = async () => {
     c.msg.textContent = "Sende Magic Packet …";
     try {
@@ -483,32 +357,28 @@ function renderOverview() {
     c.name.textContent = p.name || pcName(p.id);
     const st = m ? m.status : "offline";
     c.dot.className = "dot st-" + (m ? stateClass(m) : st);
-    c.state.textContent = m ? stateText(m) + (st === "waking" && m.waking_left != null ? " (" + m.waking_left + " s)" : "") : "…";
+    c.state.textContent = m ? stateText(m) + (st === "waking" && m.waking_left != null ? ", noch " + m.waking_left + " s" : "") : "…";
     c.wake.hidden = !(m && st === "offline" && m.wol_configured && !agentDown(m));
     const s = m && m.snapshot;
     c.stats.textContent = "";
     if (st === "online" && s) {
       const g = s.gpu || {}, cpu = s.cpu || {}, r = s.ram || {};
-      const vf = g.vram_total_mb ? Math.round(100 * g.vram_used_mb / g.vram_total_mb) : null;
       const rf = r.total_mb ? Math.round(100 * r.used_mb / r.total_mb) : null;
-      for (const [label, val, lv] of [["GPU", n(g.util_pct, " %"), level(g.util_pct || 0, 90, 101)], ["Temp", n(g.temp_c, " °C"), level(g.temp_c || 0, 70, 82)],
-        ["VRAM", n(vf, " %"), level(vf || 0, 85, 95)], ["CPU", n(cpu.util_pct != null ? Math.round(cpu.util_pct) : null, " %"), "ok"], ["RAM", n(rf, " %"), level(rf || 0, 85, 95)]]) {
-        const d = document.createElement("div");
-        d.className = "ovstat lv-" + lv;
-        const sm = document.createElement("small"), b = document.createElement("b");
-        sm.textContent = label; b.textContent = val;
-        d.append(sm, b);
+      for (const [label, val, unit, lv] of [["GPU", g.util_pct, "%", "ok"], ["Temperatur", g.temp_c, "°C", level(g.temp_c || 0, 75, 85)], ["CPU", cpu.util_pct != null ? Math.round(cpu.util_pct) : null, "%", "ok"], ["RAM", rf, "%", level(rf || 0, 85, 95)]]) {
+        const d = mk("div", null, "fig lv-" + lv);
+        d.append(mk("span", label), mk("b", n(val)), mk("i", val == null ? "" : unit));
         c.stats.append(d);
       }
     }
     const j = s && s.job;
     c.job.hidden = !(st === "online" && j);
-    if (!c.job.hidden) c.job.textContent = j.tool + ": " + (j.title || JOB_STATE[j.state] || j.state) + " · " + Math.round(j.progress * 100) + " % · " + (JOB_STATE[j.state] || j.state);
+    if (!c.job.hidden) c.job.textContent = j.tool + ": " + (j.title || JOB_STATE[j.state] || j.state) + ", " + Math.round(j.progress * 100) + " %";
   }
 }
 
 /* ---------------- Verbindung ---------------- */
 function onMessage(m) {
+  document.body.classList.remove("lost");
   if (m.pcs) { setPcs(m); return; }
   states[m.pc] = m;
   renderBar();
@@ -518,47 +388,41 @@ function onMessage(m) {
 
 function applyState(m) {
   window.dispatchEvent(new CustomEvent("pcc:status", { detail: m.status }));
-  window.dispatchEvent(new CustomEvent("pcc:state", { detail: m }));
+  $("host").textContent = m.name || (m.snapshot && m.snapshot.host) || m.host || "PC";
   const badge = $("badge");
   badge.textContent = stateText(m);
-  badge.className = "badge " + stateClass(m);
+  badge.className = "state " + stateClass(m);
   $("warn").hidden = m.api_ok;
   setFeatures(m.features);
   renderTools(m.tools || []);
   if (m.status === "online") {
-    restoreHistCard();
-    if ($("live").hidden) { show("live"); showTab(tab); }
-    if (m.snapshot) { render(m.snapshot); $("host").textContent = m.name || m.snapshot.host || "PC"; }
+    if (view !== "live") { show("live"); showTab(tab); }
   } else if (m.status === "waking") {
-    show("waking");
-    $("host").textContent = m.name || m.host || "PC-Companion";
-    $("sub").textContent = "";
+    if (view !== "waking") show("waking");
     const left = m.waking_left ?? 0, total = m.waking_total || 120;
-    $("countdown").textContent = "noch bis zu " + left + " s";
+    $("countdown").textContent = left > 0 ? "Dauert höchstens noch " + left + " s." : "Dauert länger als erwartet.";
     $("wakebar").style.width = Math.max(4, Math.min(100, 100 * (1 - left / total))) + "%";
-    $("wakebar").style.setProperty("--b", "var(--warn)");
     $("wakehint").textContent = m.wake_mode === "cold"
-      ? "Kaltstart: Windows fährt hoch, meldet sich per Autologin an und startet dann den Agenten. Das dauert meist 1–3 Minuten."
+      ? "Kaltstart: Windows fährt hoch, meldet sich per Autologin an und startet dann den Agenten. Das dauert meist 1 bis 3 Minuten."
       : "Magic Packet gesendet. Aus dem Energiesparmodus ist der PC meist nach wenigen Sekunden wieder da, nach Ruhezustand oder Herunterfahren dauert es länger.";
   } else {
-    show("offline");
-    $("host").textContent = m.name || m.host || "PC-Companion";
-    $("sub").textContent = "";
+    if (view !== "offline") show("offline");
     const down = agentDown(m);
     $("offtitle").textContent = down ? "Agent antwortet nicht" : "PC ist aus";
     $("wake").hidden = down;
     $("wake").disabled = !m.wol_configured;
-    $("wakemsg").textContent = down ? "Der PC ist an und über Tailscale erreichbar, nur der Agent läuft nicht."
-      : (m.wol_configured ? "" : "MAC-Adresse im Add-on nicht konfiguriert.");
+    if (down) $("wakemsg").textContent = "Der PC ist an und über Tailscale erreichbar, nur der Agent läuft nicht.";
+    else if (!m.wol_configured) $("wakemsg").textContent = "Aufwecken braucht die MAC-Adresse des PCs in den Add-on-Optionen (pc_mac).";
     $("offhint").textContent = down
       ? "Nach einem Neustart startet der Agent erst mit der Anmeldung: am PC anmelden. Sonst in der Aufgabenplanung „PC-Companion Agent“ prüfen oder agent\\restart_agent.ps1 ausführen."
-      : "Läuft der PC, aber der Agent nicht (Absturz, Neustart ohne Anmeldung), hilft Aufwecken nicht – dann am PC anmelden oder den Agenten starten.";
+      : "Läuft der PC, aber der Agent nicht (Absturz, Neustart ohne Anmeldung), hilft Aufwecken nicht. Dann am PC anmelden oder den Agenten starten.";
     paintOffline(m);
-    for (const k in hist) hist[k].length = 0;
   }
+  window.dispatchEvent(new CustomEvent("pcc:state", { detail: m }));
+  if (m.status === "online" && m.snapshot) render(m.snapshot);
 }
 
-/* ---------------- Offline-Seite: zuletzt gesehen, letzte Werte, Verlauf ---------------- */
+/* ---------------- Offline-Seite: zuletzt gesehen, letzte Werte ---------------- */
 let offlineSince = null;
 function ago(sec) {
   if (sec < 90) return "gerade eben";
@@ -574,25 +438,16 @@ function paintOffline(m) {
   const st = m.last_stats, box = $("offstats");
   box.hidden = !st;
   if (st) {
-    const bits = [["CPU", st.cpu, "%"], ["RAM", st.ram, "%"], ["GPU", st.gpu, "%"], ["GPU", st.temp, "°C"]].filter(b => b[1] != null);
-    box.textContent = "Zuletzt: " + bits.map(b => b[0] + " " + b[1] + " " + b[2]).join(" · ");
+    const bits = [["Prozessor", st.cpu, "%"], ["Grafikkarte", st.gpu, "%"], ["", st.temp, "°C"], ["Arbeitsspeicher", st.ram, "%"]].filter(b => b[1] != null);
+    box.textContent = "Letzte Werte: " + bits.map(b => (b[0] ? b[0] + NB : "") + b[1] + NB + b[2]).join(", ");
   }
-  $("offhist_btn").hidden = !offlineSince;
+  $("offhist").hidden = !offlineSince;
 }
 function tickOffline() {
   if ($("offline").hidden) return;
-  $("offseen").textContent = offlineSince ? "Zuletzt online " + ago(Date.now() / 1000 - offlineSince) : "Noch nie online gesehen.";
+  $("offseen").textContent = offlineSince ? "Zuletzt online " + ago(Date.now() / 1000 - offlineSince) : "Noch nie online gesehen";
 }
 setInterval(tickOffline, 30000);
-const histHome = $("histcard").parentNode;
-$("offhist_btn").onclick = () => {
-  const card = $("histcard"), box = $("offhist");
-  if (box.hidden) { box.hidden = false; box.appendChild(card); $("offhist_btn").textContent = "Verlauf ausblenden"; window.dispatchEvent(new CustomEvent("pcc:histshow")); }
-  else { box.hidden = true; histHome.appendChild(card); $("offhist_btn").textContent = "Verlauf ansehen"; }
-};
-function restoreHistCard() {
-  if ($("histcard").parentNode !== histHome) { $("offhist").hidden = true; histHome.appendChild($("histcard")); $("offhist_btn").textContent = "Verlauf ansehen"; }
-}
 
 let trusted = false, authInfo = null, tokenMode = false;
 const authHeaders = () => (token ? { Authorization: "Bearer " + token } : {});
@@ -603,9 +458,12 @@ async function fetchAuthInfo() {
   return authInfo;
 }
 
+const hubLost = () => { $("badge").textContent = "keine Verbindung zum Hub"; $("badge").className = "state offline"; document.body.classList.add("lost"); window.dispatchEvent(new CustomEvent("pcc:lost")); };
+
 // Start: Kopplungslink (#pair=…) einlösen, sonst gespeichertes Gerätetoken nutzen, sonst Ingress/Anmeldung.
 // „&display“ am Link (Kopplung als Dauer-Display) merkt sich das Gerät, display.js öffnet dann gleich die Anzeige.
 async function start() {
+  if (!view) show("wait");
   const m = /^#pair=([^&]+)(&display)?$/.exec(location.hash);
   if (m) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -616,7 +474,7 @@ async function start() {
   if (token) { connect(); return; }
   const info = await fetchAuthInfo();
   if (!info) { // Hub nicht erreichbar
-    $("badge").textContent = "Hub getrennt"; $("badge").className = "badge offline";
+    hubLost();
     setTimeout(start, retry); retry = Math.min(retry * 2, 10000);
     return;
   }
@@ -654,12 +512,12 @@ function connect() {
         if (r.status === 401) {
           const had = !!token;
           trusted = false;
-          askToken(had ? "Anmeldung abgelaufen oder Gerät entfernt – bitte neu anmelden." : "");
+          askToken(had ? "Anmeldung abgelaufen oder Gerät entfernt. Bitte neu anmelden." : "");
           return;
         }
       } catch (e) { /* Hub nicht erreichbar */ }
     }
-    $("badge").textContent = "Hub getrennt"; $("badge").className = "badge offline";
+    hubLost();
     setTimeout(connect, retry); retry = Math.min(retry * 2, 10000);
   };
 }
@@ -674,7 +532,7 @@ setInterval(() => {
   ws = null;
   dead.onclose = null; dead.onmessage = null;
   try { dead.close(); } catch (e) { /* schon zu */ }
-  $("badge").textContent = "Hub getrennt"; $("badge").className = "badge offline";
+  hubLost();
   connect();
 }, 5000);
 
@@ -685,7 +543,7 @@ async function askToken(msg) {
   tokenMode = !(info && info.pin);
   renderLoginMode(info);
   $("loginmsg").textContent = msg || "";
-  $("badge").textContent = "Anmeldung nötig"; $("badge").className = "badge offline";
+  $("badge").textContent = "Anmeldung nötig"; $("badge").className = "state";
   show("login");
 }
 
@@ -703,15 +561,25 @@ $("loginform").onsubmit = e => {
   const secret = $("token").value.trim();
   if (secret) finishLogin("api/login", { secret });
 };
-$("wake").onclick = async () => {
+async function wakePc() {
   $("wakemsg").textContent = "Sende Magic Packet …";
   try {
     const r = await fetch(pcq("api/wake"), { method: "POST", headers: authHeaders() });
-    $("wakemsg").textContent = r.ok ? "" : "Fehler: " + (await r.json()).detail;
+    $("wakemsg").textContent = r.ok ? "" : "Fehler: " + ((await r.json().catch(() => ({}))).detail || r.status);
+    if (r.ok) buzz(20);
   } catch (e) { $("wakemsg").textContent = "Hub nicht erreichbar"; }
-};
+}
+$("wake").onclick = wakePc;
 
-/* ---------------- Display-Helfer ---------------- */
+/* ---------------- Ansicht: Licht, 3D, Display-Helfer ---------------- */
+$("view_open").onclick = () => {
+  $("lock_note").hidden = lockAvailable();
+  $("full").hidden = !document.documentElement.requestFullscreen;
+  $("view_sheet").hidden = false;
+};
+$("view_close").onclick = () => { $("view_sheet").hidden = true; };
+$("view_sheet").onclick = e => { if (e.target === $("view_sheet")) $("view_sheet").hidden = true; };
+
 // Bildschirm anlassen: lockWanted merkt sich den Wunsch, denn der Browser gibt die Sperre frei, sobald die Seite verdeckt ist;
 // beim Zurückkommen holt acquireLock() sie wieder. Die Wake-Lock-API gibt es nur über HTTPS (oder localhost).
 let lockWanted = false;
@@ -728,22 +596,25 @@ async function acquireLock() {
 function holdScreen(on) {
   lockWanted = !!on && lockAvailable();
   $("lock").classList.toggle("on", lockWanted);
-  if (!lockAvailable()) $("lock").title = "Display anlassen geht nur über HTTPS";
+  $("lock").querySelector("span").textContent = lockWanted ? "Display bleibt an" : "Display anlassen";
   if (lockWanted) acquireLock();
   else if (wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
   return lockWanted;
 }
-$("lock").onclick = () => holdScreen(!lockWanted);
+$("lock").onclick = () => { holdScreen(!lockWanted); if (!lockAvailable()) $("lock_note").hidden = false; };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acquireLock(); });
 $("full").onclick = () => {
+  $("view_sheet").hidden = true;
   try {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen();
   } catch (e) { /* nicht unterstützt */ }
 };
-if (!document.documentElement.requestFullscreen) $("full").hidden = true;
-window.addEventListener("resize", () => { if (tab === "dash" && !$("live").hidden) drawAll(); });
+
+// Der Inhalt unter dem Zimmer beginnt am unteren Rand; ist das Zimmer weggescrollt, zeigt die Kopfzeile die wichtigsten Werte
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(all => document.body.classList.toggle("scrolled", !all[all.length - 1].isIntersecting && !$("stage").hidden), { rootMargin: "-64px 0px 0px 0px" }).observe($("stage"));
+}
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-show("login"); $("login").hidden = true; // bis zur ersten Statusmeldung nichts anzeigen
-start();
+window.addEventListener("DOMContentLoaded", start);          // erst, wenn alle Skripte ihre Ereignisse abonniert haben

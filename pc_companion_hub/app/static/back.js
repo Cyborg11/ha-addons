@@ -1,56 +1,61 @@
 "use strict";
-// Zurück-Taste (Android/Browser) arbeitet innerhalb der App: erst offene Fenster/Bildbetrachter schließen, dann zum vorigen Reiter,
-// erst vom Dashboard aus verlässt sie die App. Nutzt die Verlaufs-API (history.pushState), keine Adressänderung.
+// Zurück-Taste (Android/Browser) arbeitet innerhalb der App: erst offene Fenster schließen, dann das geöffnete Bauteil, dann zum vorigen
+// Bereich, erst von der PC-Seite aus verlässt sie die App. Nutzt die Verlaufs-API (history.pushState), keine Adressänderung.
+// Der Verlauf wird mit kurzer Verzögerung an den gewünschten Stand angeglichen (sync), so stören sich Fenster nicht, die im selben Moment
+// schließen und aufgehen (Rückfrage, dann PIN).
 (function () {
-  const overlays = [...document.querySelectorAll(".sheet, #viewer")];
-  const has = new Map(overlays.map(o => [o, false]));      // Fenster -> hat einen Verlaufseintrag
-  const stack = [];                                       // offene Fenster in Öffnungsreihenfolge
-  let ignorePop = false, userNav = false, cur = null, initDone = false;
-  const base = history.state || {};
-  try { history.replaceState({ ...base, pcc: "tab", tab: base.tab || "dash" }, ""); } catch (e) { return; }
+  const overlays = [...document.querySelectorAll(".sheet, #viewer")], stack = [];      // offene Fenster in Öffnungsreihenfolge
+  let depth = 0, busy = false, timer = 0, cur = { tab: "dash", part: "" };
+  const page = () => ({ tab, part: tab === "dash" && window.PccDash ? PccDash.part : "" });
+  const same = (a, b) => a.tab === b.tab && a.part === b.part;
+  try { history.replaceState({ pcc: "page", ...cur }, ""); } catch (e) { return; }
 
-  // ---- Reiter
-  const origShowTab = window.showTab;
-  if (typeof origShowTab === "function") {
-    window.showTab = function (name) {
-      origShowTab(name);
-      const now = tab;
-      if (!initDone && !userNav) {                         // wiederhergestellter Reiter beim Start: Dashboard darunter legen, damit Zurück dorthin führt
-        initDone = true;
-        if (now !== "dash") { history.replaceState({ pcc: "tab", tab: "dash" }, ""); history.pushState({ pcc: "tab", tab: now }, ""); }
-      } else if (userNav && now !== cur) { initDone = true; history.pushState({ pcc: "tab", tab: now }, ""); }
-      cur = now; userNav = false;
-    };
-    document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => { userNav = true; }, true));
+  function sync() {
+    timer = 0;
+    if (busy) return;                                      // der Browser springt gerade zurück, danach geht es hier weiter
+    const now = page(), moved = !same(now, cur), keep = moved ? 0 : Math.min(depth, stack.length);
+    if (depth > keep) { const n = depth - keep; depth = keep; busy = true; history.go(-n); return; }
+    if (moved) {
+      const was = cur; cur = now;
+      if (was.part && !now.part && now.tab === "dash") { busy = true; history.back(); return; }      // Bauteil per Knopf geschlossen
+      history[was.part && now.part ? "replaceState" : "pushState"]({ pcc: "page", ...now }, "");
+    }
+    for (; depth < stack.length; depth++) history.pushState({ pcc: "layer" }, "");
+  }
+  const plan = () => { if (!timer) timer = setTimeout(sync, 40); };
+
+  for (const name of ["showTab", "openPart", "closePart"]) {
+    const orig = window[name];
+    window[name] = function (...a) { const r = orig(...a); if (name === "showTab" && tab !== "dash" && window.PccDash && PccDash.part) PccDash.close(); plan(); return r; };
   }
 
-  // ---- Fenster (Bildbetrachter, Dialoge)
-  function closeOverlay(el) {
-    if (el.id === "pin_sheet") { const c = document.getElementById("pin_cancel"); if (c) c.click(); }
-    else el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  }
   new MutationObserver(() => {
     for (const o of overlays) {
-      const open = !o.hidden;
-      if (open && !has.get(o)) { has.set(o, true); stack.push(o); history.pushState({ pcc: "layer" }, ""); }
-      else if (!open && has.get(o)) {                      // per Knopf geschlossen: den Verlaufseintrag wieder entfernen
-        has.set(o, false);
-        const i = stack.indexOf(o); if (i >= 0) stack.splice(i, 1);
-        ignorePop = true; history.back();
-      }
+      const i = stack.indexOf(o);
+      if (!o.hidden && i < 0) stack.push(o); else if (o.hidden && i >= 0) stack.splice(i, 1); else continue;
+      plan();
     }
   }).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
 
+  function closeOverlay(el) {
+    const no = el.querySelector("#ask_no, #pin_cancel, #guard_cancel");
+    if (no) no.click(); else el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  }
   window.addEventListener("popstate", e => {
-    if (ignorePop) { ignorePop = false; return; }
-    const top = stack[stack.length - 1];
-    if (top) {                                             // Zurück schließt das oberste Fenster
-      stack.pop(); has.set(top, false);
-      closeOverlay(top);
-      if (!top.hidden) { has.set(top, true); stack.push(top); history.pushState({ pcc: "layer" }, ""); }   // ließ sich nicht schließen (z. B. läuft gerade etwas)
+    if (busy) { busy = false; plan(); return; }
+    if (depth > 0) {                                       // Zurück schließt das oberste Fenster; ließ es sich nicht schließen, legt sync() den Eintrag neu an
+      depth--;
+      const top = stack[stack.length - 1];
+      if (top) closeOverlay(top);
+      plan();
       return;
     }
-    const st = e.state || {};
-    if (st.pcc === "tab" || !st.pcc) { cur = st.tab || "dash"; userNav = false; origShowTab(cur); }
+    const s = e.state;
+    if (!s || s.pcc !== "page") return;
+    cur = { tab: s.tab, part: s.part || "" };
+    if (view !== "live") return;
+    showTab(cur.tab);
+    if (cur.part) openPart(cur.part); else if (window.PccDash && PccDash.part) closePart();
+    cur = page();                                          // falls der Bereich inzwischen fehlt
   });
 })();

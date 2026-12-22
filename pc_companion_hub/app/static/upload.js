@@ -10,7 +10,7 @@
   let status = "offline", targetsLoaded = false, flushing = false, folders = false;
 
   async function loadTargets() {
-    if (targetsLoaded) return;
+    if (targetsLoaded || role !== "full") return;         // Geräte „Nur ansehen“ dürfen nichts senden
     try {
       const r = await fetch(pcq("api/upload/targets"), { headers: { Authorization: "Bearer " + token() } });
       if (!r.ok) return;
@@ -21,7 +21,7 @@
         o.value = t; o.textContent = t; if (t === d.default) o.selected = true;
         $("up_target").appendChild(o);
       }
-      $("up_limit").textContent = "max. " + d.max_mb + " MB";
+      $("up_limit").textContent = "bis " + (d.max_mb >= 1024 ? de(d.max_mb / 1024) + " GB" : d.max_mb + " MB") + " je Datei";
       folders = !!d.folders;                     // ältere Agenten können keine Ordner
       $("up_pick_dir").hidden = !(folders && canPickDir);
       targetsLoaded = true;
@@ -37,8 +37,8 @@
     const p = el.querySelector("progress"), s = el.querySelector(".s");
     return {
       set: f => { p.value = f; s.textContent = Math.round(f * 100) + " %"; },
-      done: t => { p.value = 1; s.textContent = "✓ " + t; el.classList.add("ok"); },
-      fail: t => { s.textContent = "✗ " + t; el.classList.add("err"); },
+      done: () => { p.value = 1; s.textContent = "fertig"; el.classList.add("ok"); },
+      fail: t => { s.textContent = t; el.classList.add("err"); },
     };
   }
 
@@ -49,14 +49,14 @@
     el.innerHTML = '<span class="n"></span><progress max="1" value="0"></progress><span class="s">…</span><span class="e"></span>';
     const n = el.querySelector(".n"), p = el.querySelector("progress"), s = el.querySelector(".s"), e = el.querySelector(".e");
     let label = name;
-    const paint = done => { n.textContent = label + "/ · " + done + " von " + count; };
+    const paint = done => { n.textContent = label + ", " + done + " von " + count; };
     paint(0);
     $("up_list").prepend(el);
     return {
       named: (real, done) => { label = real; paint(done); },
       set: (f, done) => { p.value = f; s.textContent = Math.round(f * 100) + " %"; paint(done); },
       note: t => { s.textContent = t; },
-      done: (t, bad) => { if (!bad) p.value = 1; s.textContent = (bad ? "✗ " : "✓ ") + t; el.classList.add(bad ? "err" : "ok"); },
+      done: (t, bad) => { if (!bad) p.value = 1; s.textContent = t; el.classList.add(bad ? "err" : "ok"); },
       errors: list => {
         const shown = list.slice(0, 5).map(f => f.path + (f.msg ? " (" + f.msg + ")" : ""));
         e.textContent = shown.join(", ") + (list.length > 5 ? " und " + (list.length - 5) + " weitere" : "");
@@ -76,13 +76,8 @@
     $("up_recent_box").hidden = !list.length;
     box.textContent = "";
     for (const e of list) {
-      const el = document.createElement("div");
-      el.className = "devrow" + (e.ok ? "" : " bad");
-      const info = document.createElement("div"), b = document.createElement("b"), sm = document.createElement("small");
-      b.textContent = (e.ok ? "✓ " : "✗ ") + e.name;
-      sm.className = "muted";
-      sm.textContent = new Date(e.t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + (e.target || "Standard") + (e.msg ? " · " + e.msg : "");
-      info.append(b, document.createElement("br"), sm);
+      const el = mk("div", null, "item" + (e.ok ? "" : " bad")), info = mk("div");
+      info.append(mk("b", e.name), mk("small", new Date(e.t).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " nach " + (e.target || "Standard") + (e.ok ? "" : ", fehlgeschlagen") + (e.msg ? ": " + e.msg : "")));
       el.append(info);
       box.append(el);
     }

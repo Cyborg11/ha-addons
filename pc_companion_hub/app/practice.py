@@ -30,7 +30,7 @@ TESTS: tuple[dict, ...] = (
      "needs": "steam", "link": {"tab": "steam"}, "button": None},
     {"id": "scene", "title": "Eine Szene echt ausführen",
      "how": "Unter Automatik eine Szene ausführen, z. B. „Zocken“ mit einer Home-Assistant-Szene. Alle Schritte sollten grün werden.",
-     "needs": None, "link": {"tab": "ctrl", "sub": "scenes"}, "button": None},
+     "needs": None, "link": {"tab": "auto"}, "button": None},
     {"id": "notify_buttons", "title": "Benachrichtigung mit Knopf",
      "how": "Der Knopf schickt eine Testmeldung mit „Energiesparmodus“ und „Aufwecken“. Tippe am Handy einen an: Die App öffnet sich und fragt "
             "vorher nach, mit „Abbrechen“ passiert nichts. Echt kommen die Knöpfe bei „KI-Job fertig“ und „PC ist offline“.",
@@ -38,17 +38,17 @@ TESTS: tuple[dict, ...] = (
     {"id": "schedule", "title": "Zeitplan: Wecken und „Ausschalten, wenn nichts läuft“",
      "how": "Unter Automatik zwei Zeitpläne für die nächsten Minuten anlegen: „PC aufwecken“ und „PC ausschalten, wenn nichts läuft“. "
             "Ob beide liefen, steht danach im Protokoll.",
-     "needs": None, "link": {"tab": "ctrl", "sub": "scenes", "el": "sched_list"}, "button": None},
+     "needs": None, "link": {"tab": "auto", "el": "sched_list"}, "button": None},
     {"id": "display", "title": "Anzeigeprofile",
-     "how": "Unter Steuern › Anzeige nacheinander Erweitern, Duplizieren, nur PC-Bildschirm und nur zweiten Bildschirm wählen, am Ende wieder "
+     "how": "Den Monitor im Zimmer antippen und unter Anzeige nacheinander Erweitern, Duplizieren, nur PC-Bildschirm und nur zweiten Bildschirm wählen, am Ende wieder "
             "deine übliche Einstellung.",
-     "needs": "display", "link": {"tab": "ctrl", "sub": "control", "el": "displaypanel"}, "button": None},
+     "needs": "display", "link": {"tab": "dash", "part": "screen", "el": "displaypanel"}, "button": None},
     {"id": "audio", "title": "Audio umschalten",
-     "how": "Unter Steuern › Audio-Ausgabe ein anderes Gerät wählen, kurz etwas abspielen und wieder zurückschalten.",
-     "needs": "audio_output", "link": {"tab": "ctrl", "sub": "control", "el": "audiopanel"}, "button": None},
+     "how": "Den Kopfhörer im Zimmer antippen, unter Ausgabe ein anderes Gerät wählen, kurz etwas abspielen und wieder zurückschalten.",
+     "needs": "audio_output", "link": {"tab": "dash", "part": "audio", "el": "audiopanel"}, "button": None},
     {"id": "remote", "title": "Fernbedienung light",
-     "how": "Unter Steuern › Fernbedienung eine Sitzung mit PIN öffnen, Text tippen und Tasten senden. Nach Ablauf endet die Sitzung von selbst.",
-     "needs": "remote_input", "link": {"tab": "ctrl", "sub": "control", "el": "remotepanel"}, "button": None},
+     "how": "Die Tastatur im Zimmer antippen, eine Sitzung mit PIN öffnen, Text tippen und Tasten senden. Nach Ablauf endet die Sitzung von selbst.",
+     "needs": "remote_input", "link": {"tab": "dash", "part": "input", "el": "remotepanel"}, "button": None},
     {"id": "pin", "title": "Sicherheits-PIN",
      "how": "Der Knopf fragt die PIN ab, ohne am PC etwas auszulösen. Genauso fragen Herunterfahren, Neustart, Energiesparmodus und "
             "„Prozess beenden“; dort zum Ausprobieren mit „Abbrechen“ aufhören.",
@@ -60,29 +60,29 @@ TESTS: tuple[dict, ...] = (
      "how": "Unter Spiele bei einem Spiel „Deinstallieren“ wählen. Am PC erscheint der Steam-Dialog; ohne Bestätigung dort bleibt alles, wie es ist.",
      "needs": "steam_uninstall", "link": {"tab": "steam"}, "button": None},
     {"id": "game_priority", "title": "„Spiel hat Vorrang“",
-     "how": "Ein Spiel starten. Die Job-Karte auf dem Dashboard zeigt dann „GPU: Spiel: …“, und ein neuer KI-Job wartet, bis das Spiel beendet ist.",
-     "needs": "gpu_lock", "link": {"tab": "dash"}, "button": None},
+     "how": "Ein Spiel starten. Unter Bildschirm steht dann, dass das Spiel Vorrang hat, und ein neuer KI-Job wartet, bis das Spiel beendet ist.",
+     "needs": "gpu_lock", "link": {"tab": "dash", "part": "screen"}, "button": None},
     {"id": "fps", "title": "FPS im Spiel",
-     "how": "Ein Spiel starten und im Steam-Overlay den FPS-Zähler einschalten (Steam › Einstellungen › Im Spiel). Die Karte „FPS“ auf "
-            "dem Dashboard sollte ungefähr denselben Wert zeigen; dort steht auch, wie viel CPU PresentMon braucht. Ein Spiel mit "
+     "how": "Ein Spiel starten und im Steam-Overlay den FPS-Zähler einschalten (Steam › Einstellungen › Im Spiel). Der Monitor "
+            "im Zimmer sollte ungefähr denselben Wert zeigen; unter Bildschirm steht auch, wie viel CPU PresentMon braucht. Ein Spiel mit "
             "Anti-Cheat (Easy Anti-Cheat, BattlEye) kurz mit ausprobieren.",
-     "needs": "fps", "link": {"tab": "dash", "el": "fpsbox"}, "button": None},
+     "needs": "fps", "link": {"tab": "dash", "part": "screen", "el": "fpsbox"}, "button": None},
     {"id": "always_on", "title": "Dauer-Display einen Tag",
      "how": "Ein altes Handy oder Tablet als „Dauer-Display“ koppeln (QR-Kopplung, Rechte „Dauer-Display“) und am Ladekabel einen Tag "
             "laufen lassen. Die Anzeige soll ohne Eingriff weiterlaufen: nach WLAN-Aussetzern, wenn der PC aus- und wieder angeht, "
             "und nachts gedimmt. Bleibt der Bildschirm nicht an, steht der Grund nach einem Tippen auf die Anzeige.",
-     "needs": None, "link": {"tab": "ctrl", "sub": "devices", "el": "devices"}, "button": None},
+     "needs": None, "link": {"tab": "system", "el": "devices"}, "button": None},
     {"id": "sig_inbox", "title": "Prompt-Inbox über Nacht",
      "how": "Bei ausgeschaltetem PC auf der Seite „PC ist aus“ einen Prompt für den Smart Image Generator ablegen. Nach dem Aufwecken "
-            "gibt der Hub ihn ab, sobald das Studio läuft; das Bild erscheint als Job und danach in der Galerie. Fragt das Studio nach, "
+            "gibt der Hub ihn ab, sobald das Studio läuft; der Monitor im Zimmer zeigt den Job, das Bild hängt danach unter Bilder. Fragt das Studio nach, "
             "kommt eine Meldung mit Link ins Studio.",
-     "needs": "sig_send", "link": {"tab": "tools", "el": "inbox"}, "button": None},
-    {"id": "energy", "title": "„Strom & Kosten“ plausibel",
-     "how": "Auf dem Dashboard die Karte „Strom & Kosten“ ansehen: Leistung und CPU-Anteil passen ungefähr zur Last. Dafür muss LHM laufen.",
-     "needs": None, "link": {"tab": "dash", "el": "energybox"}, "button": None},
+     "needs": "sig_send", "link": {"tab": "gallery", "el": "inbox"}, "button": None},
+    {"id": "energy", "title": "Strom und Kosten plausibel",
+     "how": "Auf der PC-Seite „Strom“ öffnen: Leistung und Verbrauch passen ungefähr zur Last. Dafür muss LHM laufen.",
+     "needs": None, "link": {"tab": "dash", "part": "energy"}, "button": None},
     {"id": "claude", "title": "Claude-Meldungen",
      "how": "Mit notify_claude im Add-on meldet der Hub, wenn eine Claude-Code-Sitzung auf dich wartet. Der Knopf „Claude“ in der Meldung "
-            "öffnet den Reiter Claude.",
+            "öffnet den Bereich Claude.",
      "needs": "claude_code", "link": {"tab": "claude"}, "button": None},
     {"id": "tiles_proxy", "title": "Kacheln über den Tailscale-Knoten des Hubs",
      "how": "Unter Tools zeigen Kacheln mit Tailnet-Adresse einen grünen Punkt, wenn der Dienst läuft. Das geht nur mit dem eigenen "

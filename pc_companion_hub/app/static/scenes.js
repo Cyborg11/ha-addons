@@ -1,5 +1,5 @@
 "use strict";
-// Szenen (Phase 10.2): Schnellstart auf dem Dashboard, Verwaltung und Editor unter Steuerung → Szenen, Fortschrittskarte.
+// Szenen (Phase 10.2): Schnellstart auf der PC-Seite, Verwaltung und Editor unter Automatik, Fortschrittskarte.
 // Gespeichert und ausgeführt wird im Hub; hier nur Anzeige und Bedienung.
 (function () {
   const $ = id => document.getElementById(id);
@@ -31,23 +31,23 @@
   function paint() {
     const chips = $("scene_chips"), list = $("scene_list");
     chips.textContent = ""; list.textContent = "";
-    $("scenebox").hidden = !scenes.length;
+    $("scenebox").hidden = !scenes.length || document.body.classList.contains("focus");
     $("scene_empty").hidden = scenes.length > 0;
     for (const s of scenes) {
       const b = document.createElement("button");
-      b.className = "chip stctl"; b.textContent = chipLabel(s); b.title = s.steps.length + " Schritte";
+      b.className = "stctl"; b.type = "button"; b.textContent = chipLabel(s); b.title = s.steps.length + (s.steps.length === 1 ? " Schritt" : " Schritte");
       b.onclick = () => run(s);
       chips.append(b);
       const row = document.createElement("div");
-      row.className = "devrow";
+      row.className = "item";
       const info = document.createElement("div"), nm = document.createElement("b"), sm = document.createElement("small");
-      nm.textContent = chipLabel(s); sm.className = "muted"; sm.textContent = " " + s.steps.length + (s.steps.length === 1 ? " Schritt" : " Schritte");
+      nm.textContent = chipLabel(s); sm.textContent = s.steps.length + (s.steps.length === 1 ? " Schritt" : " Schritte");
       info.append(nm, sm);
       const acts = document.createElement("div");
-      acts.className = "row";
-      for (const [label, fn] of [["▶", () => run(s)], ["Bearbeiten", () => openEditor(s)], ["Löschen", () => remove(s)]]) {
+      acts.className = "acts";
+      for (const [label, fn] of [["Ausführen", () => run(s)], ["Bearbeiten", () => openEditor(s)], ["Löschen", () => remove(s)]]) {
         const b2 = document.createElement("button");
-        b2.textContent = label; b2.onclick = fn; if (label === "▶") b2.className = "primary";
+        b2.type = "button"; b2.textContent = label; b2.onclick = fn;
         acts.append(b2);
       }
       row.append(info, acts);
@@ -55,51 +55,50 @@
     }
   }
   async function run(s) {
-    if (!confirm("Szene „" + s.name + "“ ausführen? (" + s.steps.length + " Schritte)")) return;
-    try { await call("POST", "api/scenes/" + encodeURIComponent(s.id) + "/run"); showCard(); } catch (e) { alert(e.message); }
+    if (!await ask({ title: "Szene „" + s.name + "“ ausführen?", text: s.steps.length + (s.steps.length === 1 ? " Schritt" : " Schritte nacheinander") + (s.wake !== false ? ". Ist der PC aus, wird er vorher aufgeweckt." : "."), ok: "Ausführen" })) return;
+    try { await call("POST", "api/scenes/" + encodeURIComponent(s.id) + "/run"); showCard(); } catch (e) { tell(e.message); }
   }
   async function remove(s) {
-    if (!confirm("Szene „" + s.name + "“ löschen?")) return;
-    try { await call("DELETE", "api/scenes/" + encodeURIComponent(s.id)); await load(); } catch (e) { alert(e.message); }
+    if (!await ask({ title: "Szene „" + s.name + "“ löschen?", ok: "Löschen", danger: true })) return;
+    try { await call("DELETE", "api/scenes/" + encodeURIComponent(s.id)); await load(); } catch (e) { tell(e.message); }
   }
 
   /* ---- Fortschrittskarte (kommt über die normale Statusmeldung) ---- */
-  const MARK = { pending: "○", running: "…", ok: "✓", error: "✗", skipped: "–" };
   let cardHidden = 0;
   function showCard() { cardHidden = 0; }
   window.addEventListener("pcc:state", e => {
     const r = e.detail.scene_run, card = $("scene_run");
     if (!r || (cardHidden && cardHidden === r.started)) { card.hidden = true; return; }
     card.hidden = false;
-    card.className = "scenecard " + r.state;
-    $("scene_run_title").textContent = r.name + " – " + ({ running: "läuft", ok: "fertig", error: "fehlgeschlagen", cancelled: "abgebrochen" })[r.state];
+    card.className = "floating " + r.state;
+    $("scene_run_title").textContent = r.name + ": " + ({ running: "läuft", ok: "fertig", error: "fehlgeschlagen", cancelled: "abgebrochen" })[r.state];
     const box = $("scene_run_steps");
     box.textContent = "";
     r.steps.forEach((s, i) => {
       const d = document.createElement("div");
       d.className = "scstep " + s.state;
-      d.textContent = (MARK[s.state] || "○") + " " + s.label;
-      if (s.error) { const x = document.createElement("small"); x.textContent = " – " + s.error; d.append(x); }
+      d.append(mk("i", null, "stdot"), mk("span", s.label));
+      if (s.error) { const x = document.createElement("small"); x.textContent = ": " + s.error; d.append(x); }
       box.append(d);
     });
     $("scene_run_cancel").hidden = r.state !== "running";
     $("scene_run_close").hidden = r.state === "running";
     $("scene_run_err").textContent = r.state === "error" ? r.error : "";
-    $("scene_run_cancel").onclick = async () => { try { await call("POST", "api/scenes/cancel"); } catch (er) { alert(er.message); } };
+    $("scene_run_cancel").onclick = async () => { try { await call("POST", "api/scenes/cancel"); } catch (er) { tell(er.message); } };
     $("scene_run_close").onclick = () => { cardHidden = r.started; card.hidden = true; };
   });
 
   /* ---- Editor ---- */
   async function ensureLists() {
-    if (!lists.programs) { try { lists.programs = (await call("GET", "api/programs")).programs || []; } catch (e) { lists.programs = []; } }
-    if (!lists.games) { try { lists.games = (await call("GET", "api/steam/games?sort=name")).games || []; } catch (e) { lists.games = []; } }
+    if (!lists.programs) { try { lists.programs = features.includes("programs") ? (await call("GET", "api/programs")).programs || [] : []; } catch (e) { lists.programs = []; } }
+    if (!lists.games) { try { lists.games = features.includes("steam") ? (await call("GET", "api/steam/games?sort=name")).games || [] : []; } catch (e) { lists.games = []; } }
     if (!lists.audio) {
       try { lists.audio = features.includes("audio_output") ? (await call("GET", "api/audio/outputs")).outputs || [] : []; } catch (e) { lists.audio = []; }
     }
   }
   function field(el, label) {
     const w = document.createElement("label");
-    w.className = "scf";
+    w.className = "field";
     const sp = document.createElement("span"); sp.textContent = label;
     w.append(sp, el); return w;
   }
@@ -172,9 +171,10 @@
       head.className = "schead";
       ttl.textContent = (i + 1) + ". " + (TYPES.find(t => t[0] === st.type) || [, st.type])[1];
       const ctl = document.createElement("span");
-      for (const [label, fn, off] of [["↑", () => { [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]]; render(); }, i === 0], ["↓", () => { [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]]; render(); }, i === steps.length - 1], ["✕", () => { steps.splice(i, 1); render(); }, false]]) {
+      for (const [label, fn, off] of [["Nach oben", () => { [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]]; render(); }, i === 0], ["Nach unten", () => { [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]]; render(); }, i === steps.length - 1], ["Schritt entfernen", () => { steps.splice(i, 1); render(); }, false]]) {
         const b = document.createElement("button");
-        b.type = "button"; b.className = "scbtn"; b.textContent = label; b.disabled = off; b.onclick = fn; ctl.append(b);
+        const pic = icon(label === "Schritt entfernen" ? "close" : "down"); if (label === "Nach oben") pic.classList.add("up");
+        b.type = "button"; b.className = "scbtn"; b.title = label; b.setAttribute("aria-label", label); b.append(pic); b.disabled = off; b.onclick = fn; ctl.append(b);
       }
       head.append(ttl, ctl);
       row.append(head, ...stepFields(st, i));
@@ -211,7 +211,6 @@
   $("sc_cancel").onclick = closeEditor;
   $("sc_sheet").addEventListener("click", e => { if (e.target === $("sc_sheet")) closeEditor(); });
   $("scene_new").onclick = () => openEditor(null);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sc_sheet").hidden) closeEditor(); });
   for (const [k, l] of TYPES) $("sc_add").append(new Option(l, k));
 
   let loadedPc = null;
