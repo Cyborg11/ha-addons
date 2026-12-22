@@ -132,7 +132,7 @@ class Hub:
         }
 
     def tools(self) -> list[dict]:
-        """Kacheln für den Tab „Tools“ (nur http/https-Adressen) mit Gruppe, Symbol und Zustand."""
+        """Kacheln für den Bereich „Tools“ (nur http/https-Adressen) mit Gruppe, Symbol und Zustand."""
         return [{"name": t["name"], "url": t["url"], "group": t["group"], "icon": t["icon"], "on_pc": t["on_pc"],
                  "state": tiles_mod.tile_state(t, self.status, self.tile_checker)} for t in self.tiles]
 

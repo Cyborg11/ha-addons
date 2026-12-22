@@ -48,7 +48,7 @@
       polling = setInterval(async () => { try { const s = await call("GET", "api/remote"); if (!s.open) end("Die Sitzung ist beendet."); else leftS = s.left_s; } catch (e) { /* kurz weg: der Zähler läuft weiter */ } }, 15000);
     }
   }
-  function paintLeft() { $("rc_left").textContent = "Sitzung: noch " + Math.floor(leftS / 60) + ":" + String(leftS % 60).padStart(2, "0"); }
+  function paintLeft() { $("rc_left").textContent = "Noch " + Math.floor(leftS / 60) + ":" + String(leftS % 60).padStart(2, "0"); }
   function end(msg) { if (open) show(false); $("rc_msg").textContent = msg || ""; }
 
   $("rc_start").onclick = async () => {

@@ -247,11 +247,11 @@ class Notifier:
 
     def sig_question(self, pc: str, name: str, studio: str | None) -> None:
         """Prompt-Inbox (Phase 12.7): Das Studio fragt zu einem übergebenen Prompt nach. Ohne den Prompt (E11); ein Tippen öffnet
-        das Studio, wenn seine Adresse vom Handy aus erreichbar ist, sonst die Tools der PWA."""
+        das Studio, wenn seine Adresse vom Handy aus erreichbar ist, sonst den Bereich Bilder der PWA."""
         if not self.jobs:
             return
         actions = [{"action": "URI", "title": "Studio öffnen", "uri": studio}] if studio else []
-        actions += self._actions(pc, [("Inbox", "tab:tools")]) or []
+        actions += self._actions(pc, [("Inbox", "tab:gallery")]) or []
         self._fire("SIG hat eine Rückfrage", f"{name}: Zu einem Prompt aus der Inbox fragt der Smart Image Generator nach. "
                    "Bitte im Studio beantworten, bis dahin wartet seine Warteschlange.", f"pcc-{pc}-sig-question", actions or None)
 
@@ -292,7 +292,7 @@ class Notifier:
                 continue                      # beim Start des Hubs schon bestehende Hinweise nicht melden (nur Dringendes)
             self._fire("Gesundheit: " + ("dringend" if i.get("level") == "bad" else "Hinweis"), f"{name}: {str(i.get('text', ''))[:200]}",
                        f"pcc-{pc}-health-{re.sub(r'[^a-z0-9]+', '-', str(iid).lower())[:40]}",
-                       self._actions(pc, ([("Aufräumen", "cleanup")] if str(iid).startswith(("disk-full:", "disk-low:")) else []) + [("Dashboard", "tab:dash")]))
+                       self._actions(pc, ([("Aufräumen", "cleanup")] if str(iid).startswith(("disk-full:", "disk-low:")) else []) + [("Ansehen", "part:health")]))
 
     def _hang_check(self, pc: str, name: str, r: dict, snap: dict, t: float) -> None:
         """Ein Job „läuft“, sein Fortschritt steht seit hang_min Minuten und die GPU ist untätig → vermutlich hängt er."""
@@ -319,7 +319,7 @@ class Notifier:
             if h["gpu_max"] < HANG_GPU_PCT:
                 h["alerted"] = True
                 label = f"{j.get('tool', 'Job')}: {j.get('title') or 'ohne Titel'}"
-                items = ([("Job abbrechen", f"cancel-job:{jid}")] if re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", str(jid)) else []) + [("Dashboard", "tab:dash")]
+                items = ([("Job abbrechen", f"cancel-job:{jid}")] if re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", str(jid)) else []) + [("Ansehen", "part:screen")]
                 self._fire("KI-Job hängt vielleicht", f"{name} – {label}: seit {int((t - h['since']) // 60)} Min. kein Fortschritt und die GPU ist untätig.",
                            f"pcc-{pc}-hang-{jid}", self._actions(pc, items))
             else:
@@ -343,10 +343,10 @@ class Notifier:
                         label = f"{j.get('tool', 'Job')}: {j.get('title') or 'ohne Titel'}"
                         if st == "done":
                             self._fire("KI-Job fertig", f"{name} – {label}", f"pcc-{pc}-job-{jid}",
-                                       self._actions(pc, [("Energiesparmodus", "standby"), ("Galerie", "tab:gallery")]))
+                                       self._actions(pc, [("Energiesparmodus", "standby"), ("Bilder", "tab:gallery")]))
                         else:
                             self._fire("KI-Job fehlgeschlagen", f"{name} – {label}. {j.get('message') or ''}".strip(), f"pcc-{pc}-job-{jid}",
-                                       self._actions(pc, [("Dashboard", "tab:dash")]))
+                                       self._actions(pc, [("Ansehen", "part:screen")]))
                     r["jobs"][jid] = "final"
             if len(r["jobs"]) > 200:
                 r["jobs"] = dict(list(r["jobs"].items())[-100:])
@@ -357,7 +357,7 @@ class Notifier:
                 if t - r["hot_since"] >= HOT_AFTER_S and t - r["last_hot"] >= HOT_COOLDOWN_S:
                     r["last_hot"] = t
                     active = next((j for j, st in r["jobs"].items() if st == "active" and re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", str(j))), None)
-                    items = ([("Job abbrechen", f"cancel-job:{active}")] if active else []) + [("Dashboard", "tab:dash")]
+                    items = ([("Job abbrechen", f"cancel-job:{active}")] if active else []) + [("Ansehen", "part:gpu")]
                     self._fire("GPU sehr heiß", f"{name}: {temp} °C seit über {int(t - r['hot_since'])} s (Grenze {self.temp_limit} °C).", f"pcc-{pc}-hot",
                                self._actions(pc, items))
             elif temp < self.temp_limit - HOT_HYSTERESIS:

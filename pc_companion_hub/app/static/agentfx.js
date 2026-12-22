@@ -15,19 +15,6 @@
     return d;
   }
 
-  // Funktion ausführen, wenn eine Ansicht (Tab) sichtbar wird, und danach regelmäßig, solange sie sichtbar ist
-  function whileVisible(viewName, fn, everyMs) {
-    const view = document.querySelector('[data-view="' + viewName + '"]');
-    let timer = null;
-    const check = () => {
-      clearInterval(timer);
-      if (!view.hidden) { fn(); if (everyMs) timer = setInterval(() => { if (!view.hidden && !$("live").hidden) fn(); }, everyMs); }
-    };
-    new MutationObserver(check).observe(view, { attributes: true, attributeFilter: ["hidden"] });
-    window.addEventListener("pcc:pc", () => { if (!view.hidden) fn(); });
-    check();
-  }
-
   const row = (cls) => { const d = document.createElement("div"); d.className = cls; return d; };
   const mm = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + " Std. " + String(m).padStart(2, "0") + " Min." : m + " Min. " + String(s % 60).padStart(2, "0") + " s"; };
   const MODE = { shutdown: "herunterfahren", sleep: "in den Ruhezustand", standby: "in den Energiesparmodus" };
@@ -42,10 +29,10 @@
     if (p && p.after_job) {
       const a = p.after_job;
       parts.push(a.waiting_for === "job" ? "Nach dem nächsten KI-Job: " + MODE[a.mode] + " (wartet auf einen Job)."
-        : "Nach dem letzten KI-Job: " + MODE[a.mode] + (a.grace_left_s != null ? " – in " + a.grace_left_s + " s, falls kein weiterer Job startet." : " (läuft noch)."));
+        : "Nach dem letzten KI-Job: " + MODE[a.mode] + (a.grace_left_s != null ? ", in " + a.grace_left_s + " s, falls kein weiterer Job startet." : " (läuft noch)."));
     }
     $("plan_state").textContent = parts.length ? parts.join(" ") : "Kein Plan aktiv.";
-    $("plan_state").className = parts.length ? "planon" : "muted";
+    $("plan_state").className = parts.length ? "on" : "";
     $("plan_cancel").hidden = !parts.length;
     if (p && p.last_error) $("plan_msg").textContent = p.last_error;
   }
@@ -93,20 +80,13 @@
       const d = await call("api/programs");
       const box = $("prog_list");
       box.textContent = "";
-      if (!d.programs.length) { box.textContent = "Keine Programme in der config.yaml des Agenten (programs:)."; box.className = "muted"; return; }
-      box.className = "";
+      if (!d.programs.length) { box.append(mk("p", "Keine Programme in der config.yaml des Agenten (programs:).", "empty")); return; }
       for (const p of d.programs) {
-        const r = row("devrow");
-        const info = document.createElement("div");
-        const dot = document.createElement("i");
-        dot.className = "dot st-" + (p.running ? "online" : "offline");
-        const b = document.createElement("b");
-        b.textContent = " " + p.name;
-        info.append(dot, b);
-        const btn = document.createElement("button");
-        btn.textContent = p.running ? "Beenden" : "Starten";
+        const r = row("item prow"), info = document.createElement("div"), btn = document.createElement("button");
+        info.append(mk("b", p.name), mk("small", p.running ? "Läuft" : "Aus"));
+        btn.type = "button"; btn.textContent = p.running ? "Beenden" : "Starten";
         btn.onclick = async () => {
-          if (p.running && !confirm(p.name + " beenden?")) return;
+          if (p.running && !await ask({ title: p.name + " beenden?", ok: "Beenden", danger: true })) return;
           if (!p.running && window.pccGuard && !(await window.pccGuard("program", p.id, p.name, "starten"))) return;     // GPU-Konflikt-Wächter
           btn.disabled = true; $("prog_msg").textContent = "…";
           try {
@@ -131,20 +111,14 @@
       const box = $("proc_list");
       box.textContent = "";
       for (const p of d.processes) {
-        const r = row("devrow");
-        const info = document.createElement("div");
-        const b = document.createElement("b");
-        b.textContent = p.name;
-        const sm = document.createElement("small");
-        sm.className = "muted";
-        sm.textContent = "PID " + p.pid + " · CPU " + p.cpu_pct + " % · RAM " + (p.mem_mb ?? "–") + " MB" + (p.vram_mb != null ? " · VRAM " + p.vram_mb + " MB" : "");
-        info.append(b, document.createElement("br"), sm);
+        const r = row("item"), info = document.createElement("div");
+        info.append(mk("b", p.name), mk("small", "Prozessor " + de(p.cpu_pct, 1) + " %, Speicher " + (p.mem_mb != null ? de(p.mem_mb) : "–") + " MB" + (p.vram_mb ? ", Grafik " + de(p.vram_mb) + " MB" : "") + ", PID " + p.pid));
         r.append(info);
         if (!p.protected) {
           const kill = document.createElement("button");
-          kill.textContent = "Beenden";
+          kill.type = "button"; kill.textContent = "Beenden";
           kill.onclick = async () => {
-            if (!confirm(p.name + " (PID " + p.pid + ") beenden? Ungespeicherte Daten gehen verloren.")) return;
+            if (!await ask({ title: p.name + " beenden?", text: "PID " + p.pid + ". Ungespeicherte Daten gehen verloren.", ok: "Beenden", danger: true })) return;
             try { await call("api/processes/" + p.pid + "/kill", "POST"); $("proc_msg").textContent = p.name + " beendet."; }
             catch (e) { $("proc_msg").textContent = e.message; }
             setTimeout(loadProcesses, 800);
@@ -165,7 +139,7 @@
     const text = $("clip_text").value;
     if (!text) return;
     $("clip_msg").textContent = "…";
-    try { await call("api/action/clipboard_set", "POST", { text }); $("clip_msg").textContent = "An den PC gesendet ✓ (Strg+V)."; }
+    try { await call("api/action/clipboard_set", "POST", { text }); $("clip_msg").textContent = "Liegt in der Zwischenablage des PCs (Strg+V)."; }
     catch (e) { $("clip_msg").textContent = e.message; }
   };
   $("clip_get").onclick = async () => {
@@ -192,32 +166,24 @@
   /* ---------------- Jobs: Abbrechen und Verlauf ---------------- */
   $("jcancel").onclick = async () => {
     const s = states[current], j = s && s.snapshot && s.snapshot.job;
-    if (!j || !confirm("Job „" + (j.title || j.tool) + "“ abbrechen?")) return;
+    if (!j || !await ask({ title: "Job abbrechen?", text: j.title || j.tool, ok: "Job abbrechen", no: "Weiterlaufen lassen", danger: true })) return;
     $("jcancel").disabled = true;
     try { await call("api/job/" + encodeURIComponent(j.job_id) + "/cancel", "POST"); }
-    catch (e) { alert(e.message); }
+    catch (e) { tell(e.message); }
     $("jcancel").disabled = false;
   };
 
-  const ICON = { done: "✓", error: "✗" };
   async function loadHistory() {
     if (!features.includes("job_history")) return;
     try {
       const d = await call("api/jobs/history?limit=12");
       const box = $("hist_list");
       box.textContent = "";
-      if (!d.jobs.length) { box.textContent = "Noch keine abgeschlossenen Jobs."; box.className = "muted"; return; }
-      box.className = "";
+      if (!d.jobs.length) { box.append(mk("p", "Noch keine abgeschlossenen Jobs.", "empty")); return; }
       for (const j of d.jobs) {
-        const r = row("devrow" + (j.state === "error" ? " bad" : ""));
-        const info = document.createElement("div");
-        const b = document.createElement("b");
-        b.textContent = (ICON[j.state] || "") + " " + j.tool + (j.title ? ": " + j.title : "");
-        const sm = document.createElement("small");
-        sm.className = "muted";
-        sm.textContent = new Date(j.finished * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-          + " · " + mm(j.duration_s) + (j.message ? " · " + j.message : "");
-        info.append(b, document.createElement("br"), sm);
+        const r = row("item" + (j.state === "error" ? " bad" : "")), info = document.createElement("div");
+        info.append(mk("b", j.title || j.tool), mk("small", j.tool + ", " + new Date(j.finished * 1000).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + ", " + mm(j.duration_s)
+          + (j.state === "error" ? ". " + (j.message || "Fehlgeschlagen") : "")));
         r.append(info);
         box.append(r);
       }
@@ -235,13 +201,13 @@
     for (const o of d.outputs || []) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "segbtn" + (o.default ? " on" : "");
+      b.className = o.default ? "on" : ""; b.setAttribute("aria-pressed", o.default);
       b.textContent = o.name;
       b.title = o.default ? "aktuelle Ausgabe" : (o.communications ? "Kommunikationsgerät (Discord, Teams)" : "als Ausgabe wählen");
       b.onclick = async () => {
         if (o.default) return;
         info.textContent = "…";
-        try { await call("api/action/audio_output", "POST", { device: o.id }); info.textContent = "Ausgabe: " + o.name + " ✓"; }
+        try { await call("api/action/audio_output", "POST", { device: o.id }); info.textContent = ""; toast("Ton kommt jetzt aus: " + o.name, true); }
         catch (e) { info.textContent = "Fehler: " + e.message; }
         loadAudio();
       };
@@ -249,12 +215,8 @@
     }
   }
 
-  whileVisible("ctrl", loadProcesses, 8000);
-  whileVisible("ctrl", loadAudio, 15000);                                       // An- und Abstecken erscheint nach spätestens 15 s
-  whileVisible("tools", () => { loadHistory(); loadPrograms(); }, 10000);      // Programme (ComfyUI …) stehen bei den KI-Tools
-  // Nur bei neuer Funktionsliste oder anderem PC, und nur für die sichtbare Ansicht; den Rest erledigen die Intervalle oben.
-  window.addEventListener("pcc:featureschange", () => {
-    if (!document.querySelector('[data-view="tools"]').hidden) loadPrograms();
-    if (!document.querySelector('[data-view="ctrl"]').hidden) loadAudio();
-  });
+  // Nur laden, was gerade zu sehen ist; watch() startet auch, wenn der Agent die Funktion erst später meldet
+  const areas = [watch($("proc_box"), loadProcesses, 8000), watch($("audiopanel"), loadAudio, 15000),     // An- und Abstecken erscheint nach spätestens 15 s
+    watch($("progpanel"), loadPrograms, 10000), watch($("histpanel"), loadHistory, 10000)];
+  window.addEventListener("pcc:pc", () => areas.forEach(a => a.again()));
 })();

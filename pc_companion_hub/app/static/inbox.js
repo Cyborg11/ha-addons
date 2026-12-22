@@ -1,6 +1,6 @@
 "use strict";
 // Prompt inbox for SIG (PC-Companion phase 12.7): leave prompts for the Smart Image Generator, also while the PC is off.
-// The hub keeps them until the PC and the studio run, then hands them over and deletes them. The panel lives in Tools; while the
+// The hub keeps them until the PC and the studio run, then hands them over and deletes them. The panel lives in "Bilder"; while the
 // PC is off it moves onto the "PC ist aus" page. Only full-access devices see it, and only for PCs whose agent has SIG's token.
 (function () {
   const $ = id => document.getElementById(id);
@@ -13,7 +13,6 @@
   };
   let data = null, status = "offline", pcId = null, sigFeature = false, loadId = 0, timer = null, busy = false;
 
-  const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const images = n => n + (n === 1 ? " Bild" : " Bilder");
   const since = ts => ago(Math.max(0, Date.now() / 1000 - ts));
 
@@ -33,6 +32,7 @@
     if (box.parentNode !== target) target.appendChild(box);
     home.hidden = !(show && !off);
     offSlot.hidden = !(show && off);
+    layout();
   }
 
   function paintForm() {
@@ -50,7 +50,7 @@
     $("ib_send").textContent = online ? "An SIG senden" : "Für später merken";
     $("ib_send").disabled = busy || !!full;
     $("ib_hint").textContent = full ? "Die Inbox ist voll (" + data.max + " Prompts). Erst einen löschen."
-      : online ? "Der Prompt geht gleich an das Studio. Fortschritt und Bild kommen wie gewohnt als Job und in der Galerie."
+      : online ? "Der Prompt geht gleich an das Studio. Den Fortschritt zeigt der Monitor im Zimmer, das Bild erscheint hier."
       : "Der PC ist aus. Der Hub merkt sich den Prompt und gibt ihn ab, sobald PC und Studio laufen. Danach löscht er ihn.";
   }
 
@@ -58,7 +58,7 @@
     const row = mk("div", null, "ibrow" + (it.error ? (it.final ? " bad" : " warn") : ""));
     const body = mk("div", null, "ibbody");
     body.appendChild(mk("div", it.text, "ibtext"));
-    body.appendChild(mk("div", images(it.count) + " · " + since(it.created), "ibmeta"));
+    body.appendChild(mk("div", images(it.count) + ", " + since(it.created), "ibmeta"));
     if (it.error) body.appendChild(mk("div", it.error, "iberr"));
     row.appendChild(body);
     const btns = mk("div", null, "ibbtns");
@@ -68,7 +68,7 @@
       btns.appendChild(again);
     }
     const del = mk("button", "Löschen", "linkbtn"); del.type = "button";
-    del.onclick = () => { if (confirm("Diesen Prompt aus der Inbox löschen?")) act("DELETE", "api/inbox/" + encodeURIComponent(it.id)); };
+    del.onclick = async () => { if (await ask({ title: "Diesen Prompt löschen?", ok: "Löschen", danger: true })) act("DELETE", "api/inbox/" + encodeURIComponent(it.id)); };
     btns.appendChild(del);
     row.appendChild(btns);
     return row;
@@ -79,8 +79,8 @@
     const body = mk("div", null, "ibbody");
     const result = s.state === "done" && s.images;
     const head = mk("div", null, "ibmeta");
-    head.appendChild(mk("b", (STATE[s.state] || STATE.unknown) + (result ? " · " + images(s.images) : "")));
-    head.appendChild(document.createTextNode((result ? "" : " · " + images(s.count)) + " · übergeben " + since(s.at)));
+    head.appendChild(mk("b", (STATE[s.state] || STATE.unknown) + (result ? ", " + images(s.images) : "")));
+    head.appendChild(document.createTextNode((result ? "" : ", " + images(s.count)) + ", übergeben " + since(s.at)));
     body.appendChild(head);
     row.appendChild(body);
     const btns = mk("div", null, "ibbtns");
@@ -88,7 +88,7 @@
       const a = mk("a", "Studio öffnen", "linkbtn"); a.href = data.studio; a.target = "_blank"; a.rel = "noopener";
       btns.appendChild(a);
     } else if (s.state === "done") {
-      const g = mk("button", "Zur Galerie", "linkbtn"); g.type = "button"; g.onclick = () => showTab("gallery");
+      const g = mk("button", "Ansehen", "linkbtn"); g.type = "button"; g.onclick = () => { showTab("gallery"); if (window.pccReloadGallery) window.pccReloadGallery(); };
       btns.appendChild(g);
     }
     const hide = mk("button", "Ausblenden", "linkbtn"); hide.type = "button";
@@ -111,11 +111,11 @@
     const items = $("ib_items"), sent = $("ib_sent");
     items.innerHTML = ""; sent.innerHTML = "";
     if (data.items.length) {
-      items.appendChild(mk("h4", "Wartet (" + data.items.length + " von " + data.max + ")"));
+      items.appendChild(mk("h2", "Wartet (" + data.items.length + " von " + data.max + ")"));
       data.items.forEach(it => items.appendChild(itemRow(it)));
     }
     if (data.sent.length) {
-      sent.appendChild(mk("h4", "An SIG übergeben"));
+      sent.appendChild(mk("h2", "An SIG übergeben"));
       data.sent.slice(0, 8).forEach(s => sent.appendChild(sentRow(s)));
     }
   }
@@ -157,10 +157,10 @@
       data = d;
       $("ib_text").value = "";
       const waiting = d.items.find(i => i.id === d.id);
-      msg.textContent = !waiting ? "An SIG übergeben ✓"
+      msg.textContent = !waiting ? "An SIG übergeben."
         : waiting.final ? "Nicht übergeben, der Grund steht unten."
-        : status === "online" ? "Gemerkt ✓ Der Hub versucht es gleich wieder."
-        : "Gemerkt ✓ Geht weiter, sobald der PC läuft.";
+        : status === "online" ? "Gemerkt. Der Hub versucht es gleich wieder."
+        : "Gemerkt. Geht weiter, sobald der PC läuft.";
     } catch (e) { msg.textContent = e.message; }
     busy = false;
     paint();

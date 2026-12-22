@@ -1,11 +1,11 @@
 "use strict";
 // Agent-Status (PC-Companion Phase 11.4): Version, alter Stand, Laufzeit, Takt, LHM, MQTT, Auto-Update, letzte Meldungen.
-// Steht unter Steuerung › Steuern im Bereich „PC-Companion“, nur mit Vollzugriff und Agent-Feature agent_status. Abfrage alle 60 s.
+// Steht unter System im Bereich „PC-Companion“, nur mit Vollzugriff und Agent-Feature agent_status. Abfrage alle 60 s.
 (function () {
   const $ = id => document.getElementById(id);
   const box = $("agentinfo");
   if (!box) return;
-  let timer = 0, busy = false;
+  let busy = false;
   const opened = {};                              // aufgeklappte Details je Klasse, bleiben beim Neuaufbau (jede Minute) offen
   const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const dur = s => s < 90 ? s + " Sek." : s < 5400 ? Math.round(s / 60) + " Min." : s < 172800 ? Math.round(s / 3600) + " Std." : Math.round(s / 86400) + " Tage";
@@ -89,23 +89,8 @@
     busy = false;
   }
 
-  const ctrl = document.querySelector('[data-view="ctrl"]');
-  const sub = document.querySelector('.subview[data-sub="control"]');
-  // pcc:features kommt mit jeder Statusmeldung (etwa jede Sekunde): nur neu laden, wenn der Bereich auf- oder zugeht,
-  // sonst fragte die Ansicht den Agenten jede Sekunde und klappte offene Details wieder zu.
-  let active = false;
-  function sync() {
-    const show = role === "full" && features.includes("agent_status");
-    box.hidden = !show;
-    const on = show && !ctrl.hidden && !sub.hidden;
-    if (on === active) return;
-    active = on;
-    clearInterval(timer); timer = 0;
-    if (on) { load(); timer = setInterval(() => { if (!document.hidden) load(); }, 60000); }
-  }
-  const mo = new MutationObserver(sync);
-  mo.observe(ctrl, { attributes: true, attributeFilter: ["hidden"] });
-  mo.observe(sub, { attributes: true, attributeFilter: ["hidden"] });
-  window.addEventListener("pcc:pc", () => { box.textContent = ""; active = false; sync(); });
-  window.addEventListener("pcc:features", sync);
+  // Nur laden, wenn der Bereich auf- oder zugeht (watch), sonst klappten offene Details wieder zu.
+  const area = watch(box, load, 60000);
+  window.addEventListener("pcc:pc", () => { box.textContent = ""; area.again(); });
+  window.addEventListener("pcc:featureschange", () => { box.hidden = !(role === "full" && features.includes("agent_status")); });
 })();

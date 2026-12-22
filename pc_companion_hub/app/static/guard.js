@@ -3,7 +3,7 @@
 // Der Wächter verhindert nichts: „Trotzdem starten“ ist immer möglich. Fehler oder ein älterer Agent ohne Feature führen nie zu einer Sperre.
 (function () {
   const $ = id => document.getElementById(id);
-  const LABEL = { job_running: "KI-Job", game_running: "Spiel", program_running: "Programm", gpu_busy: "GPU belegt", gpu_lock: "GPU-Sperre" };
+  const LABEL = { job_running: "KI-Job", game_running: "Spiel", program_running: "Programm", gpu_busy: "Grafikkarte belegt", gpu_lock: "Grafikkarte belegt" };
   // Aktion je Konflikt (nur mit Schreibrecht sichtbar): beendet bzw. bricht ab, danach wird neu geprüft
   const FIX = {
     program_running: { label: "Beenden", path: c => "api/programs/" + encodeURIComponent(c.id) + "/stop", ask: c => c.name + " beenden?" },
@@ -22,16 +22,16 @@
     const box = $("guard_list");
     box.textContent = "";
     for (const c of d.conflicts) {
-      const row = document.createElement("div"), txt = document.createElement("div"), kind = document.createElement("small"), name = document.createElement("b"), det = document.createElement("span");
-      row.className = "gconf";
-      kind.textContent = LABEL[c.kind] || c.kind; name.textContent = c.name; det.textContent = c.detail || "";
-      txt.append(kind, name, det); row.append(txt);
+      const row = document.createElement("div"), txt = document.createElement("div"), name = document.createElement("b"), det = document.createElement("small");
+      row.className = "item";
+      name.textContent = c.name; det.textContent = [LABEL[c.kind] || c.kind, c.detail].filter(Boolean).join(": ");
+      txt.append(name, det); row.append(txt);
       const fix = FIX[c.kind];
       if (fix && c.id != null) {
         const b = document.createElement("button");
         b.className = "stctl"; b.type = "button"; b.textContent = fix.label;
         b.onclick = async () => {
-          if (!confirm(fix.ask(c))) return;
+          if (!await ask(fix.ask(c), { ok: fix.label, danger: true, no: "Nein" })) return;
           b.disabled = true; $("guard_msg").textContent = "…";
           try {
             const r = await fetch(pcq(fix.path(c)), { method: "POST", headers: authHeaders() });
@@ -68,5 +68,4 @@
       sheet.onclick = e => { if (e.target === sheet) state.done(false); };
     });
   };
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("guard_sheet").hidden) $("guard_cancel").click(); });
 })();

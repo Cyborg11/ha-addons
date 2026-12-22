@@ -1,15 +1,13 @@
 "use strict";
-// Self test (PC-Companion Phase 12.6) in Steuerung › Geräte & Protokoll: read-only checks, nothing happens on the PC.
+// Self test (PC-Companion Phase 12.6) in System: read-only checks, nothing happens on the PC.
 // Runs when the area opens and on "Erneut prüfen"; one row per check with a coloured dot and what to do.
 (function () {
   const $ = id => document.getElementById(id);
   const list = $("st_list"), sum = $("st_sum"), btn = $("st_run");
   if (!list) return;
-  const ctrl = document.querySelector('[data-view="ctrl"]');
-  const sub = document.querySelector('.subview[data-sub="devices"]');
   const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const WORD = { ok: "in Ordnung", warn: "Hinweis", bad: "Fehler", off: "nicht eingerichtet", skip: "nicht geprüft" };
-  let active = false, running = false, runId = 0;
+  let running = false, runId = 0;
 
   function count(items, state) { return items.filter(i => i.state === state).length; }
 
@@ -28,7 +26,7 @@
     const head = bad || warn ? [bad ? bad + " Fehler" : "", warn ? warn + (warn === 1 ? " Hinweis" : " Hinweise") : ""].filter(Boolean).join(", ")
       : "Alles in Ordnung";
     const at = new Date(d.checked * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-    sum.textContent = head + " · geprüft um " + at;
+    sum.textContent = head + ", geprüft um " + at + ".";
     sum.className = bad ? "stsum bad" : warn ? "stsum warn" : "stsum ok";
   }
 
@@ -49,16 +47,8 @@
     btn.disabled = false;
   }
 
-  function sync() {
-    const on = !ctrl.hidden && !sub.hidden;
-    if (on === active) return;
-    active = on;
-    if (on) run();
-  }
   btn.onclick = run;
-  const mo = new MutationObserver(sync);
-  mo.observe(ctrl, { attributes: true, attributeFilter: ["hidden"] });
-  mo.observe(sub, { attributes: true, attributeFilter: ["hidden"] });
+  const area = watch(list, run);
   // Another PC: forget the old rows and check again if the area is open.
-  window.addEventListener("pcc:pc", () => { runId++; running = false; list.textContent = ""; active = false; sync(); });
+  window.addEventListener("pcc:pc", () => { runId++; running = false; list.textContent = ""; area.again(); });
 })();

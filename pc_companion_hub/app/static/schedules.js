@@ -1,5 +1,5 @@
 "use strict";
-// Zeitpläne (Phase 10.5): Liste und Editor unter Steuerung → Automatik. Die Ausführung macht der Hub (auch bei ausgeschaltetem PC).
+// Zeitpläne (Phase 10.5): Liste und Editor unter Automatik. Die Ausführung macht der Hub (auch bei ausgeschaltetem PC).
 (function () {
   const $ = id => document.getElementById(id);
   const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -24,19 +24,18 @@
     $("sched_empty").hidden = items.length > 0;
     for (const s of items) {
       const row = document.createElement("div");
-      row.className = "devrow schedrow" + (s.enabled ? "" : " off");
+      row.className = "item" + (s.enabled ? "" : " off");
       const info = document.createElement("div"), nm = document.createElement("b"), tx = document.createElement("div"), nx = document.createElement("small");
-      nm.textContent = s.name; tx.textContent = s.text; tx.className = "muted";
-      nx.className = "muted";
-      nx.textContent = !s.enabled ? "ausgeschaltet" : (s.skip_date && s.skip_date === s.next ? "nächster Lauf übersprungen (" + fmtDate(s.skip_date) + ")" : "nächster Lauf: " + fmtDate(s.next));
+      nm.textContent = s.name; tx.textContent = s.text;
+      nx.textContent = !s.enabled ? "Ausgeschaltet" : (s.skip_date && s.skip_date === s.next ? "Nächster Lauf übersprungen (" + fmtDate(s.skip_date) + ")" : "Nächster Lauf: " + fmtDate(s.next));
       info.append(nm, tx, nx);
       const acts = document.createElement("div");
-      acts.className = "row";
+      acts.className = "acts";
       const btns = [
-        [s.skip_date ? "Nicht überspringen" : "Nächsten überspringen", async () => { try { await call(s.skip_date ? "DELETE" : "POST", "api/schedules/" + encodeURIComponent(s.id) + "/skip"); await load(); } catch (e) { alert(e.message); } }],
-        [s.enabled ? "Aus" : "An", async () => { try { await call("PUT", "api/schedules/" + encodeURIComponent(s.id), { ...strip(s), enabled: !s.enabled }); await load(); } catch (e) { alert(e.message); } }],
+        [s.skip_date ? "Nicht überspringen" : "Nächsten überspringen", async () => { try { await call(s.skip_date ? "DELETE" : "POST", "api/schedules/" + encodeURIComponent(s.id) + "/skip"); await load(); } catch (e) { tell(e.message); } }],
+        [s.enabled ? "Ausschalten" : "Einschalten", async () => { try { await call("PUT", "api/schedules/" + encodeURIComponent(s.id), { ...strip(s), enabled: !s.enabled }); await load(); } catch (e) { tell(e.message); } }],
         ["Bearbeiten", () => openEditor(s)],
-        ["Löschen", async () => { if (!confirm("Zeitplan „" + s.name + "“ löschen?")) return; try { await call("DELETE", "api/schedules/" + encodeURIComponent(s.id)); await load(); } catch (e) { alert(e.message); } }],
+        ["Löschen", async () => { if (!await ask({ title: "Zeitplan „" + s.name + "“ löschen?", ok: "Löschen", danger: true })) return; try { await call("DELETE", "api/schedules/" + encodeURIComponent(s.id)); await load(); } catch (e) { tell(e.message); } }],
       ];
       for (const [label, fn] of btns) { const b = document.createElement("button"); b.className = "stctl"; b.type = "button"; b.textContent = label; b.onclick = fn; acts.append(b); }
       row.append(info, acts);
@@ -87,7 +86,6 @@
   $("sched_cancel").onclick = closeEditor;
   $("sched_sheet").addEventListener("click", e => { if (e.target === $("sched_sheet")) closeEditor(); });
   $("sched_new").onclick = () => openEditor(null);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sched_sheet").hidden) closeEditor(); });
   for (const [k, l] of Object.entries(MODES)) $("sched_mode").append(new Option(l, k));
   $("sched_save").onclick = async () => {
     const t = $("sched_type").value;
@@ -101,5 +99,5 @@
 
   let loadedPc = null;
   window.addEventListener("pcc:state", () => { if (loadedPc !== current) { loadedPc = current; load(); } });
-  setInterval(() => { if (!document.hidden && !$("sched_list").closest(".subview").hidden) load(); }, 60000);   // „nächster Lauf“ aktuell halten
+  watch($("sched_list"), load, 60000);                                          // „Nächster Lauf“ aktuell halten
 })();

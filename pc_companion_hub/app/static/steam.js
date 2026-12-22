@@ -1,5 +1,5 @@
 "use strict";
-// Tab „Spiele“ (Phase 9): Steam-Bibliothek des PCs, „Läuft gerade“, Starten und Beenden.
+// Bereich „Spiele“ (Phase 9): Steam-Bibliothek des PCs als Regal, „Läuft gerade“, Starten und Beenden.
 (function () {
   const $ = id => document.getElementById(id);
   const REFRESH_MS = 30000;
@@ -41,13 +41,13 @@
     for (const en of entries) if (en.isIntersecting) { lazy.unobserve(en.target); en.target._load(); }
   }, { rootMargin: "300px" }) : null;
 
-  const fmtH = min => min == null ? "–" : min < 60 ? min + " Min." : (min / 60).toFixed(min < 600 ? 1 : 0).replace(".", ",") + " Std.";
+  const fmtH = min => min == null ? "–" : min < 60 ? min + " Min." : de(min / 60, min < 600 ? 1 : 0) + " Std.";
   const fmtGb = g => g == null ? "–" : g >= 100 ? Math.round(g) + " GB" : g.toFixed(1).replace(".", ",") + " GB";
   const STATE = { installed: "", update_required: "Update", updating: "Lädt", downloading: "Lädt", paused: "Pausiert", other: "" };
   const badge = g => {
     if (running && running.appid === g.appid) return "Läuft";
     if (g.progress != null && g.state !== "paused") return "Lädt " + Math.round(g.progress * 100) + " %";
-    return STATE[g.state] || (g.non_steam ? "Eigenes" : "");
+    return STATE[g.state] || "";
   };
 
   /* ---- Raster ---- */
@@ -63,7 +63,7 @@
     grid.textContent = "";
     for (const g of list) {
       const b = document.createElement("button");
-      b.className = "sttile" + (running && running.appid === g.appid ? " live" : "");
+      b.className = "sttile" + (running && running.appid === g.appid ? " live" : ""); b.type = "button";
       b.title = g.name;
       const frame = document.createElement("div");
       frame.className = "stcover";
@@ -78,13 +78,34 @@
       cap.className = "gcap"; cap.textContent = g.name;
       b.append(frame, cap);
       if (g.size_gb) { const sz = document.createElement("span"); sz.className = "gsize"; sz.textContent = fmtGb(g.size_gb); b.append(sz); }
-      b.onclick = () => openSheet(g.appid);
+      b.onclick = () => openFrom(g.appid, img);
       img._load = () => loadArt(img, g.appid, "cover", 300, g.art_ver, covers, ok => { if (ok) ph.hidden = true; });
       grid.append(b);
       if (lazy) lazy.observe(img); else img._load();
     }
-    $("st_count").textContent = q ? list.length + " von " + games.length : games.length + " installiert";
+    fillShelf(grid, list.length);
+    $("st_count").textContent = q ? list.length + " von " + games.length : games.length || "";
     $("st_msg").textContent = list.length ? "" : (games.length ? "Kein Spiel gefunden." : "Keine installierten Spiele gefunden.");
+  }
+
+  // Das Brett läuft bis zum Ende der letzten Reihe weiter
+  let shelfCols = 0;
+  function fillShelf(grid, count) {
+    grid.querySelectorAll(".filler").forEach(f => f.remove());
+    shelfCols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    for (let i = count % shelfCols; count && i > 0 && i < shelfCols; i++) {
+      const f = mk("div", null, "sttile filler"); f.setAttribute("aria-hidden", "true"); f.append(mk("div", null, "stcover"), mk("span", "\u00a0", "gcap")); grid.append(f);
+    }
+  }
+  new ResizeObserver(() => { const g = $("st_grid"), real = g.children.length - g.querySelectorAll(".filler").length; if (real && getComputedStyle(g).gridTemplateColumns.split(" ").length !== shelfCols) fillShelf(g, real); }).observe($("st_grid"));
+
+  // Das Cover wandert aus dem Regal ins Detailblatt
+  function openFrom(appid, img) {
+    if (!document.startViewTransition || calm() || !img.src) { openSheet(appid); return; }
+    img.style.viewTransitionName = "picture";
+    const t = document.startViewTransition(() => { img.style.viewTransitionName = ""; openSheet(appid); const big = $("st_sheet_img"); if (!big.src) big.src = img.src; big.style.viewTransitionName = "picture"; });
+    t.finished.finally(() => { $("st_sheet_img").style.viewTransitionName = ""; });
+    t.ready.catch(() => {});
   }
 
   async function load(force) {
@@ -112,7 +133,7 @@
     const box = $("st_now");
     box.hidden = !running;
     $("st_dl").hidden = !down;
-    if (down) $("st_dl").textContent = "Lädt: " + down.name + (down.progress != null ? " – " + Math.round(down.progress * 100) + " %" : "");
+    if (down) $("st_dl").textContent = "Steam lädt " + down.name + (down.progress != null ? ", " + Math.round(down.progress * 100) + " %" : "") + ".";
     if (!running) { heroApp = 0; return; }
     $("st_now_name").textContent = running.name;
     $("st_now_time").textContent = runtime(running.since);
@@ -120,7 +141,7 @@
       heroApp = running.appid;
       const g = games.find(x => x.appid === running.appid), probe = new Image();
       $("st_now_bg").style.backgroundImage = "";
-      loadArt(probe, running.appid, "hero", 640, g ? g.art_ver : 0, heroes, ok => { if (ok && heroApp === running.appid) $("st_now_bg").style.backgroundImage = "url(" + probe.src + ")"; });
+      loadArt(probe, running.appid, "hero", 1280, g ? g.art_ver : 0, heroes, ok => { if (ok && heroApp === running.appid) $("st_now_bg").style.backgroundImage = "url(" + probe.src + ")"; });
     }
   }
 
@@ -141,7 +162,6 @@
   function closeSheet() { openId = 0; $("st_sheet").hidden = true; }
   $("st_sheet_close").onclick = closeSheet;
   $("st_sheet").addEventListener("click", e => { if (e.target === $("st_sheet")) closeSheet(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("st_sheet").hidden) closeSheet(); });
 
   let sheetArt = 0;
   function paintSheet() {
@@ -161,7 +181,7 @@
     $("st_update").hidden = !(features.includes("steam_update") && !g.non_steam && !isRun && g.state === "update_required");
     const pu = window.__pendingMsg && window.__pendingMsg.pending_update;
     $("st_update_go").hidden = $("st_update").hidden && !(pu && pu.appid === g.appid);
-    $("st_update_go").textContent = pu && pu.appid === g.appid ? "Startet nach dem Update – abbrechen" : "Update laden und danach starten";
+    $("st_update_go").textContent = pu && pu.appid === g.appid ? "Start nach dem Update abbrechen" : "Update laden und danach starten";
     $("st_stop").hidden = !isRun;
     $("st_uninstall").hidden = !(features.includes("steam_uninstall") && !g.non_steam && !isRun && g.launchable && g.state !== "updating" && g.state !== "downloading");
     $("st_uninstall").textContent = "Deinstallieren" + (g.size_gb ? " (" + fmtGb(g.size_gb) + " frei)" : "");
@@ -182,23 +202,23 @@
       msg.textContent = "Start ausgelöst. Wenn Steam noch nicht läuft, dauert es bis zu eine Minute.";
     } catch (e) {
       if (e.status === 409 && !force) {
-        if (confirm(e.message + "\n\n„" + name + "“ trotzdem starten?")) return launch(appid, name, true);
+        if (await ask({ title: "„" + name + "“ trotzdem starten?", text: e.message, ok: "Trotzdem starten" })) return launch(appid, name, true);
         msg.textContent = "";
       } else msg.textContent = e.message;
     }
   }
   async function stopGame(appid, name) {
-    if (!appid || !confirm("„" + name + "“ beenden? Nicht gespeicherter Fortschritt geht verloren.")) return;
+    if (!appid || !await ask({ title: "„" + name + "“ beenden?", text: "Nicht gespeicherter Fortschritt geht verloren.", ok: "Beenden", danger: true })) return;
     const msg = $("st_sheet_msg");
     const out = $("st_sheet").hidden ? $("st_msg") : msg;
-    try { const d = await call("POST", "api/steam/games/" + appid + "/stop"); out.textContent = "Beendet (" + d.processes + " Prozesse)."; }
+    try { const d = await call("POST", "api/steam/games/" + appid + "/stop"); out.textContent = "Beendet."; toast("„" + name + "“ beendet", true); void d; }
     catch (e) { out.textContent = e.message; }
   }
   $("st_uninstall").onclick = async () => {
     const g = games.find(x => x.appid === openId);
     if (!g) return;
     const sz = g.size_gb ? " Das gibt " + fmtGb(g.size_gb) + " Speicher frei." : "";
-    if (!confirm("„" + g.name + "“ deinstallieren?" + sz + "\n\nSteam fragt danach am PC noch einmal nach; erst nach dieser Bestätigung wird etwas gelöscht.")) return;
+    if (!await ask({ title: "„" + g.name + "“ deinstallieren?", text: (sz + " Steam fragt danach am PC noch einmal nach, erst dann wird etwas gelöscht.").trim(), ok: "Deinstallieren", danger: true })) return;
     const msg = $("st_sheet_msg");
     msg.textContent = "Sende an Steam …";
     try {
@@ -264,12 +284,11 @@
         box.append(row(it.name, pct || names[it.state]));
         if (it.progress != null) box.append(bar(it.progress, it.state === "paused" ? "paused" : ""));
         const sub = document.createElement("small");
-        sub.className = "muted";
-        sub.textContent = names[it.state] + (it.bytes_total ? " · " + fmtBytes(it.bytes_done) + " von " + fmtBytes(it.bytes_total) : "");
+        sub.textContent = names[it.state] + (it.bytes_total ? ", " + fmtBytes(it.bytes_done) + " von " + fmtBytes(it.bytes_total) : "");
         box.append(sub); list.append(box);
       }
-      if (!dl.items.length) { const p = document.createElement("div"); p.className = "muted"; p.textContent = "Es lädt gerade nichts."; list.append(p); }
-      if (dl.update_required) { const p = document.createElement("div"); p.className = "muted dlwait"; p.textContent = dl.update_required + (dl.update_required === 1 ? " Spiel wartet" : " Spiele warten") + " auf ein Update (Steam startet es, sobald es dran ist)."; list.append(p); }
+      if (!dl.items.length) { const p = document.createElement("div"); p.className = "hint"; p.textContent = "Es lädt gerade nichts."; list.append(p); }
+      if (dl.update_required) { const p = document.createElement("div"); p.className = "hint"; p.textContent = dl.update_required + (dl.update_required === 1 ? " Spiel wartet" : " Spiele warten") + " auf ein Update (Steam startet es, sobald es dran ist)."; list.append(p); }
       for (const l of st.libraries || []) {
         const box = document.createElement("div");
         box.className = "dlitem";
@@ -277,7 +296,7 @@
         box.append(row(l.name, l.free_gb == null ? "–" : fmtTb(l.free_gb) + " frei von " + fmtTb(l.total_gb)));
         box.append(bar(used, used > 0.95 ? "crit" : used > 0.85 ? "warn" : ""));
         const sub = document.createElement("small");
-        sub.className = "muted"; sub.textContent = "Steam-Spiele hier: " + fmtTb(l.games_gb);
+        sub.textContent = "Steam-Spiele hier: " + fmtTb(l.games_gb);
         box.append(sub); libs.append(box);
       }
       $("st_dl_sum").textContent = dl.items.length ? dl.items.length + " aktiv" : "";
@@ -289,8 +308,8 @@
   }
   dlbox.addEventListener("toggle", dlWatch);
   $("st_dl_open").onclick = async () => {
-    try { await call("POST", "api/steam/open/downloads"); $("st_dl_list").prepend(Object.assign(document.createElement("div"), { className: "muted", textContent: "Die Downloads-Seite ist am PC geöffnet." })); }
-    catch (e) { $("st_dl_list").prepend(Object.assign(document.createElement("div"), { className: "muted", textContent: e.message })); }
+    try { await call("POST", "api/steam/open/downloads"); $("st_dl_list").prepend(mk("p", "Die Downloads-Seite ist am PC geöffnet.", "hint")); }
+    catch (e) { $("st_dl_list").prepend(mk("p", e.message, "msg")); }
   };
 
   /* ---- Aufräumen (Phase 11.11): große, lange nicht gespielte Spiele ---- */
@@ -307,15 +326,14 @@
       const b = document.createElement("button");
       b.type = "button"; b.className = "cleanitem" + (old ? " old" : "");
       const sub = document.createElement("small");
-      sub.className = "muted";
       sub.textContent = g.last_played ? "zuletzt gespielt " + ago(now - g.last_played) : "noch nie gespielt";
       b.append(row(g.name, fmtGb(g.size_gb)), sub);
       b.onclick = () => openSheet(g.appid);
       list.append(b);
     }
-    if (n) { const t = document.createElement("div"); t.className = "cleantotal"; t.textContent = n + (n === 1 ? " Spiel" : " Spiele") + " seit über 90 Tagen nicht gespielt – zusammen " + fmtGb(free) + "."; list.prepend(t); }
-    if (!items.length) list.append(Object.assign(document.createElement("div"), { className: "muted", textContent: games.length ? "Keine Steam-Spiele mit bekannter Größe." : "Noch keine Spiele geladen." }));
-    $("st_clean_sum").textContent = n ? fmtGb(free) + " frei machbar" : "";
+    if (n) { const t = document.createElement("div"); t.className = "cleantotal"; t.textContent = n + (n === 1 ? " Spiel" : " Spiele") + " seit über 90 Tagen nicht gespielt, zusammen " + fmtGb(free) + "."; list.prepend(t); }
+    if (!items.length) list.append(Object.assign(document.createElement("p"), { className: "empty", textContent: games.length ? "Keine Steam-Spiele mit bekannter Größe." : "Noch keine Spiele geladen." }));
+    $("st_clean_sum").textContent = n ? fmtGb(free) + " können frei werden" : "";
   }
   clean.addEventListener("toggle", () => { if (clean.open) paintClean(); });
   window.pccOpenCleanup = () => {                                         // aus „Laufwerk wird voll“ (Gesundheit, Meldung)
@@ -335,7 +353,7 @@
     artApp = appid; artKind = "cover";
     $("st_art").hidden = false; $("st_art_note").hidden = true;
     $("st_art_nsfw").checked = artNsfw;
-    $("st_art_title").textContent = "Bilder ändern – " + (artGame() || {}).name;
+    $("st_art_title").textContent = "Bilder für „" + (artGame() || {}).name + "“";
     paintArtTabs(); loadSuggestions(true);
   }
   function closeArt() { artSeq++; artApp = 0; $("st_art").hidden = true; }
@@ -375,7 +393,7 @@
         const frame = document.createElement("div"), img = document.createElement("img"), cap = document.createElement("span");
         frame.className = "stcover"; frame.style.aspectRatio = ratio; img.alt = "";
         if (it.nsfw) { const nb = document.createElement("span"); nb.className = "stbadge nsfw"; nb.textContent = "NSFW"; frame.append(nb); }
-        cap.className = "gcap"; cap.textContent = [it.width && it.height ? it.width + "×" + it.height : "", it.style || ""].filter(Boolean).join(" · ");
+        cap.className = "gcap"; cap.textContent = [it.width && it.height ? it.width + "×" + it.height : "", it.style || ""].filter(Boolean).join(", ");
         frame.append(img); b.append(frame, cap);
         b.onclick = () => selectArt(it, b);
         grid.append(b);
@@ -419,7 +437,7 @@
   };
   $("st_art_cancel").onclick = () => { artSel = 0; $("st_art_preview").hidden = true; for (const b of $("st_art_grid").children) b.classList.remove("sel"); };
   $("st_art_reset").onclick = async () => {
-    if (!confirm("Das eigene Bild entfernen und wieder das Steam-Standardbild verwenden?")) return;
+    if (!await ask({ title: "Eigenes Bild entfernen?", text: "Danach zeigt Steam wieder das Standardbild.", ok: "Entfernen" })) return;
     try { await call("DELETE", "api/steam/art/" + artApp + "/" + artKind); await afterArtChange("Zurückgesetzt."); }
     catch (e) { artMsg(e.message); }
   };
@@ -428,12 +446,11 @@
   $("st_art_close").onclick = closeArt;
   $("st_art").addEventListener("click", e => { if (e.target === $("st_art")) closeArt(); });
   $("st_art_exit").onclick = async () => {
-    if (!confirm("Steam jetzt beenden? Laufende Spiele und Downloads werden dabei unterbrochen.")) return;
+    if (!await ask({ title: "Steam jetzt beenden?", text: "Laufende Spiele und Downloads werden dabei unterbrochen.", ok: "Beenden", danger: true })) return;
     try { await call("POST", "api/steam/open/exit"); artMsg("Steam wird beendet. Danach am PC wieder starten, dann sind die neuen Bilder sichtbar."); }
     catch (e) { artMsg(e.message); }
   };
   $("st_art_open").onclick = () => { const id = openId; closeSheet(); openArt(id); };
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("st_art").hidden) closeArt(); });
   window.addEventListener("pcc:pc", () => { closeArt(); artThumbs.forEach(u => URL.revokeObjectURL(u)); artThumbs.clear(); });
 
   /* ---- Aufwecken und starten (Offline-Seite, Warte-Seite, Hinweis) ---- */
@@ -450,7 +467,7 @@
   const offCovers = new Map();
 
   async function wakeLaunch(appid, name) {
-    if (!confirm("PC aufwecken und „" + name + "“ starten?")) return;
+    if (!await ask({ title: "PC aufwecken und „" + name + "“ starten?", ok: "Aufwecken und starten" })) return;
     const msg = $("wakemsg");
     msg.textContent = "Sende Magic Packet …";
     try { await call("POST", "api/steam/games/" + appid + "/launch?wake=true&name=" + encodeURIComponent(name)); msg.textContent = ""; }
@@ -469,7 +486,7 @@
     grid.textContent = "";
     for (const g of list) {
       const b = document.createElement("button");
-      b.className = "sttile";
+      b.className = "sttile"; b.type = "button";
       b.title = g.name;
       const frame = document.createElement("div"), img = document.createElement("img"), ph = document.createElement("span"), cap = document.createElement("span");
       frame.className = "stcover"; img.alt = ""; ph.className = "stph"; ph.textContent = g.name;
@@ -491,10 +508,10 @@
     const wake = $("wakepending"), off = $("offpending");
     wake.hidden = !(p && m.status === "waking");
     off.hidden = !(p && m.status === "offline");
-    for (const [el, txt] of [[wake, "wakepending_txt"], [off, "offpending_txt"]]) if (!el.hidden) $(txt).textContent = "Startet danach: " + p.name;
+    for (const [el, txt] of [[wake, "wakepending_txt"], [off, "offpending_txt"]]) if (!el.hidden) $(txt).textContent = "Danach startet " + p.name + ".";
     paintOfflineGames(m);
-    if (m.pending_update && !p) showToast("Wartet auf das Update, dann startet: " + m.pending_update.name + " …", null);
-    else if (p && m.status === "online") showToast("Startet gleich: " + p.name + " …", null);
+    if (m.pending_update && !p) showToast("Wartet auf das Update, dann startet " + m.pending_update.name + ".", null);
+    else if (p && m.status === "online") showToast("Gleich startet " + p.name + ".", null);
     else if (r && r.at !== lastToast) { lastToast = r.at; showToast(r.ok ? "„" + r.name + "“ gestartet." : "„" + r.name + "“ nicht gestartet: " + r.message, r.ok); }
     else if (!p && !m.pending_update && $("launchtoast").className === "toast") $("launchtoast").hidden = true;
     window.__pendingMsg = m;
@@ -523,10 +540,11 @@
     for (const m of [covers, heroes]) { m.forEach(u => URL.revokeObjectURL(u)); m.clear(); }
   });
 
-  new MutationObserver(async () => {
-    if (view.hidden) return;
-    if (loadedPc !== current || Date.now() - loadedAt > REFRESH_MS) { await load(true); }
-    paintGrid(); paintNow();
-  }).observe(view, { attributes: true, attributeFilter: ["hidden"] });
-  new MutationObserver(dlWatch).observe(view, { attributes: true, attributeFilter: ["hidden"] });
+  watch($("st_grid"), async () => {
+    dlWatch();
+    if (games.length && loadedPc === current) { paintGrid(); paintNow(); }
+    if (loadedPc !== current || Date.now() - loadedAt > REFRESH_MS) { await load(true); paintGrid(); paintNow(); }
+  });
+  // Spieleliste für das Befehlsfeld (command.js)
+  window.pccGames = { list: async () => { if (loadedPc !== current || !games.length) await load(true); return games; }, open: openSheet, cover: (img, g) => loadArt(img, g.appid, "cover", 200, g.art_ver, covers) };
 })();

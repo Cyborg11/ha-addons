@@ -295,7 +295,7 @@ def test_api_question_notifies_without_the_prompt(tmp_path, monkeypatch):
         title, message, tag, actions = c.sent[0]
         assert title == "SIG hat eine Rückfrage" and "Leuchtturm" not in message and tag.endswith("sig-question")
         assert actions[0] == {"action": "URI", "title": "Studio öffnen", "uri": fake.studio}
-        assert actions[1]["uri"] == "https://hub.example/#do=tab:tools&pc=" + c.app.state.hub.pc_id
+        assert actions[1]["uri"] == "https://hub.example/#do=tab:gallery&pc=" + c.app.state.hub.pc_id
 
 
 def test_api_retry(tmp_path, monkeypatch):

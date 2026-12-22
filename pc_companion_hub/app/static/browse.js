@@ -39,20 +39,18 @@
     $("br_path").textContent = (folder ? folder + "/" : "") + path;
     $("br_up").disabled = !folder;
     for (const it of d.items) {
-      const row = document.createElement("div"), name = document.createElement("button"), meta = document.createElement("small");
-      row.className = "mh"; name.type = "button"; name.className = "linkbtn";
-      name.textContent = (it.dir ? "📁 " : "") + it.name;
-      meta.className = "muted"; meta.textContent = it.dir ? "" : fmt(it.size);
+      const row = mk("div", null, "brow"), name = mk("button", null, "bopen"), meta = mk("small", it.dir ? "" : fmt(it.size));
+      name.type = "button"; name.append(icon(it.dir ? "folder" : "file"), mk("span", it.name));
       if (it.dir) name.onclick = () => d.folder == null ? open(it.name, "") : open(d.folder, (d.path ? d.path + "/" : "") + it.name);
       else name.onclick = () => getFile(it, false);
       row.append(name, meta);
       if (!it.dir) {
-        const dl = document.createElement("button"); dl.type = "button"; dl.textContent = "Laden"; dl.onclick = () => getFile(it, true); row.append(dl);
+        const dl = mk("button", null, "icon"); dl.type = "button"; dl.append(icon("save")); dl.title = "Laden"; dl.setAttribute("aria-label", it.name + " laden"); dl.onclick = () => getFile(it, true); row.append(dl);
       }
       list.append(row);
     }
-    if (!d.items.length) { const p = document.createElement("div"); p.className = "muted"; p.textContent = "Leer."; list.append(p); }
-    if (d.truncated) { const p = document.createElement("div"); p.className = "muted"; p.textContent = "Nur die ersten " + d.items.length + " von " + d.total + " Einträgen."; list.append(p); }
+    if (!d.items.length) list.append(mk("p", "Dieser Ordner ist leer.", "empty"));
+    if (d.truncated) list.append(mk("p", "Nur die ersten " + d.items.length + " von " + d.total + " Einträgen.", "hint"));
   }
   async function open(f, p) {
     const my = ++seq;
@@ -67,7 +65,7 @@
     open(folder, path.split("/").slice(0, -1).join("/"));
   };
   function maybeLoad() {
-    if ($("browsebox").hidden || loadedPc === current) return;
+    if (role !== "full" || $("browsebox").hidden || loadedPc === current) return;
     loadedPc = current; folder = null; path = "";
     open(null, "");
   }
