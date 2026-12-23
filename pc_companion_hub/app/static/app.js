@@ -1,72 +1,97 @@
 "use strict";
-// Kern der App: Anmeldung, Verbindung zum Hub, Ansichten, mehrere PCs, Job-Karte und Kacheln. Das Zimmer steht in stage.js und room.js,
-// die Werte der Bauteile in dash.js, die Zeitleiste in ruler.js.
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-};
+// Kern der App: Anmeldung, Verbindung zum Hub, Bereiche, mehrere PCs, Job-Karte und Kacheln. Wie das aussieht und wo es steht, bestimmt das
+// Design (app/designs, Aufbau in DESIGNS.md). Dieser Code kennt nur die Elemente der Bausteine (app/blocks).
 let token = store.get("pcc_ui_token") || "";
 let ws, retry = 1000, wakeLock = null, view = "";
 
-/* ---------------- Ansichten ---------------- */
-const VIEWS = ["dash", "steam", "gallery", "tools", "files", "auto", "claude", "system"];
-const VIEW_ONLY = ["dash", "steam", "gallery", "tools"];                    // Geräte „Nur ansehen“
-const VIEW_NAME = { dash: "PC", steam: "Spiele", gallery: "Bilder", tools: "Tools", files: "Dateien", auto: "Automatik", claude: "Claude", system: "System" };
-const OLD_NAME = { ctrl: "dash" };                                         // Namen aus älteren Links und Merkern
-let tab = store.get("pcc_tab") || "dash";
-tab = OLD_NAME[tab] || tab;
+/* ---------------- Bereiche ---------------- */
+// Welche Bereiche es gibt, steht im Layout: .view[data-view] ist ein Bereich, #tabs [data-tab] sein Knopf in der Navigation, der erste ist die
+// Startseite. Links und Befehle nennen immer dieselben Namen (dash, steam, gallery, tools, files, auto, claude, system). Hat ein Design für
+// einen davon keinen eigenen Bereich, sagt data-area, wo er untergebracht ist, zum Beispiel auf einer Unterseite ([data-sub], Knopf: [data-go]).
+const views = [...document.querySelectorAll(".view")], HOME = views[0].dataset.view;
+const viewEl = name => views.find(v => v.dataset.view === name), tabBtn = name => document.querySelector('#tabs [data-tab="' + name + '"]');
+let tab = store.get("pcc_tab") || HOME;
 
-// Zimmer und Zeitleiste gehören zum PC: sichtbar auf seiner Seite und solange er aus ist, startet oder die Anmeldung fehlt.
-// „wait“ ist der erste Moment nach dem Öffnen: Das Zimmer steht schon da, der Monitor zeigt „Verbinde …“.
+function show(name) {
+  view = name;                                                             // „wait“ ist der erste Moment nach dem Öffnen: noch keine Antwort vom Hub
+  for (const id of ["login", "overview", "offline", "waking", "live"]) $(id).hidden = id !== name;
+  $("tabs").hidden = name !== "live";
+  $("pcbar").hidden = pcList.length < 2 || name === "login";
+  paintSearch();
+  place();
+}
 function place() {
-  const room = ["wait", "login", "offline", "waking"].includes(view) || (view === "live" && tab === "dash");
-  $("stage").hidden = !room;
-  $("ruler").hidden = !room || view === "login" || view === "wait";
   document.body.dataset.view = view; document.body.dataset.tab = view === "live" ? tab : "";
-  document.body.classList.toggle("in-room", room);
+  if (PccDesign.place) PccDesign.place(view, tab);
   layout();
 }
 
-function show(name) {
-  view = name;
-  for (const id of ["login", "overview", "offline", "waking", "live"]) $(id).hidden = id !== name;
-  $("tabs").hidden = name !== "live";
-  $("cmd_open").hidden = name === "login" || name === "wait" || role !== "full";
-  $("pcbar").hidden = pcList.length < 2 || name === "login";
-  place();
-}
-
-const tabAllowed = name => {
-  if (!(role === "view" ? VIEW_ONLY : VIEWS).includes(name)) return false;
-  const b = document.querySelector('#tabs [data-tab="' + name + '"]');
-  return !!b && !b.hidden;
-};
+const tabAllowed = name => { const v = viewEl(name), b = tabBtn(name); return !!v && !(role === "view" && v.classList.contains("full")) && !(b && b.hidden); };
 function showTab(name) {
-  name = OLD_NAME[name] || name;
-  if (!tabAllowed(name)) name = "dash";
-  const change = name !== tab;
-  tab = name; store.set("pcc_tab", tab);
-  document.querySelectorAll(".view").forEach(v => { v.hidden = v.dataset.view !== tab; });
+  const at = viewEl(name) || document.querySelector('.view [data-area~="' + name + '"], .view[data-area~="' + name + '"]'), v = at && at.closest(".view");
+  const to = v && tabAllowed(v.dataset.view) ? v.dataset.view : HOME, change = to !== tab;
+  tab = to; store.set("pcc_tab", tab);
+  for (const x of views) x.hidden = x.dataset.view !== tab;
   document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  $("more_open").classList.toggle("on", !!document.querySelector('#tabs .second[data-tab="' + tab + '"]'));
+  const sub = at && v.dataset.view === tab && at.closest("[data-sub]");
+  showSub(sub ? sub.dataset.sub : "");
+  if ($("more_open")) $("more_open").classList.toggle("on", !!tabBtn(tab) && tabBtn(tab).classList.contains("second"));
   if (change) window.scrollTo(0, 0);
   place();
 }
 document.querySelectorAll("#tabs [data-tab]").forEach(b => {
   b.onclick = () => {
-    if (b.dataset.tab === tab) { if (tab === "dash" && window.closePart) window.closePart(); window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); return; }
+    if (b.dataset.tab === tab) { closePart(); window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); return; }
     swap(() => showTab(b.dataset.tab));
   };
 });
 
-// „Mehr“ am Handy: die Bereiche, die nicht in die untere Leiste passen
-$("more_open").onclick = () => {
+// Unterseite des offenen Bereichs zeigen. Ohne Angabe bleibt die letzte offen; fehlt dem Agenten eine Funktion, fällt ihr Knopf weg.
+function showSub(name) {
+  const v = viewEl(tab), pages = [...v.querySelectorAll("[data-sub]")], key = "pcc_sub|" + tab, btn = n => v.querySelector('[data-go="' + n + '"]');
+  if (!pages.length) return;
+  const now = [name, store.get(key), pages[0].dataset.sub].find(n => n && pages.some(p => p.dataset.sub === n) && !(btn(n) && btn(n).hidden));
+  store.set(key, now);
+  for (const p of pages) p.hidden = p.dataset.sub !== now;
+  v.querySelectorAll("[data-go]").forEach(b => { const on = b.dataset.go === now; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+}
+document.querySelectorAll(".view [data-go]").forEach(b => { b.onclick = () => { showSub(b.dataset.go); window.scrollTo(0, 0); place(); }; });
+
+// Eine Stelle der Seite zeigen: öffnet Bereich, Unterseite, Bauteil und Aufklappbares, in dem sie steckt, und rollt hin
+function reveal(el) {
+  const v = el && el.closest(".view");
+  if (!v) return false;                                                    // dieses Design zeigt den Baustein nicht
+  const sub = el.closest("[data-sub]"), part = el.closest("[data-part]");
+  showTab(v.dataset.view);
+  if (sub) { showSub(sub.dataset.sub); place(); }
+  if (part && PccDesign.openPart) PccDesign.openPart(part.dataset.part);
+  for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+  setTimeout(() => {
+    if (!seen(el)) return;
+    el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: el.offsetHeight > innerHeight * .7 ? "start" : "center" });
+    el.classList.add("found"); setTimeout(() => el.classList.remove("found"), 1400);
+  }, PccDesign.openPart ? 350 : 60);
+  return true;
+}
+
+// Bauteile und Geräte des PCs: gpu, cpu, ram, disk, net, energy, health, screen, audio, input, power. data-part sagt, wo sie im Design stehen;
+// ein Design mit eigenen Skripten kann sie anders öffnen (im Diorama fährt die Kamera hin).
+const partEl = id => { const all = [...document.querySelectorAll('.view [data-part~="' + id + '"]')].filter(e => role === "full" || !e.closest(".full")); return all.find(e => !e.hidden) || all[0]; };
+function openPart(id) {
+  if (PccDesign.openPart) { PccDesign.openPart(id); return; }
+  const el = partEl(id);
+  if (el && el.hidden) { showTab(el.closest(".view").dataset.view); window.scrollTo(0, 0); } else reveal(el);
+}
+function closePart() { if (PccDesign.closePart) PccDesign.closePart(); }
+
+// „Mehr“ am Handy: die Bereiche (.second), die nicht in die untere Leiste passen
+if ($("more_open")) $("more_open").onclick = () => {
   const box = $("more_list");
   box.textContent = "";
   for (const b of document.querySelectorAll("#tabs .second")) {
     if (b.hidden) continue;
     const r = mk("button", null, "morerow" + (b.dataset.tab === tab ? " on" : "")); r.type = "button";
-    r.append(b.querySelector("svg").cloneNode(true), mk("b", VIEW_NAME[b.dataset.tab]), mk("span", { files: "Senden, ansehen, laden", auto: "Szenen und Zeitpläne", claude: "Sitzungen am PC", system: "Selbsttest, Geräte, Protokoll" }[b.dataset.tab] || ""));
+    r.append(b.querySelector("svg").cloneNode(true), mk("b", b.textContent.trim()), mk("span", b.dataset.hint || ""));
     r.onclick = () => { $("more_sheet").hidden = true; b.click(); };
     box.append(r);
   }
@@ -89,10 +114,11 @@ function span(sec) {                                                       // Da
   const m = Math.max(0, Math.floor(sec / 60)), h = Math.floor(m / 60);
   return h >= 48 ? Math.floor(h / 24) + " Tagen" : h ? h + " Std." + (h < 12 && m % 60 ? " " + (m % 60) + " Min." : "") : m + " Min.";
 }
+const kwh = v => (v == null ? "–" : v < 0.1 ? Math.round(v * 1000) + " Wh" : de(v, v >= 10 ? 1 : 2) + " kWh");
 
 /* ---------------- Snapshot (etwa jede Sekunde) ---------------- */
 function render(s) {
-  $("badge").textContent = "läuft seit " + span(s.uptime_s || 0);
+  if ($("badge").dataset.online === "uptime") $("badge").textContent = "läuft seit " + span(s.uptime_s || 0);
   renderJob(s);
   window.dispatchEvent(new CustomEvent("pcc:snap", { detail: s }));
 }
@@ -142,7 +168,7 @@ function renderJob(s) {
   const j = s.job, card = $("job");
   card.hidden = !j;
   if (!j) { previewKey = ""; return; }
-  card.className = "job st-" + j.state;
+  card.className = "block job st-" + j.state;
   $("jtool").textContent = j.tool;
   $("jstate").textContent = JOB_STATE[j.state] || j.state;
   $("jtitle").textContent = (j.state === "error" && j.message) ? j.message : (j.title || "");
@@ -270,10 +296,11 @@ const stateClass = m => agentDown(m) ? "waking" : m.status;
 // Nur-Ansicht-Geräte: Steuerung, Dateien und Aufwecken verschwinden (der Hub lehnt sie ohnehin ab)
 function applyRole(r) {
   role = r || "full";
-  document.body.classList.toggle("readonly", role === "view");
-  $("cmd_open").hidden = view === "login" || view === "wait" || role !== "full";
-  if (role === "view" && !VIEW_ONLY.includes(tab)) showTab("dash");
+  document.body.classList.toggle("readonly", role === "view");             // blendet alles mit .full aus
+  paintSearch();
+  if (role === "view" && viewEl(tab) && !tabAllowed(tab)) showTab(HOME);
 }
+const paintSearch = () => document.querySelectorAll('[data-do="search"]').forEach(b => { b.hidden = role !== "full" || ["", "login", "wait"].includes(view); });
 
 // Bereiche zeigen, die der Agent meldet (data-feature, mehrere mit Leerzeichen: eine davon genügt); ältere Agenten bleiben unverändert.
 // pcc:features kommt mit jeder Statusmeldung (etwa jede Sekunde), pcc:featureschange nur, wenn sich PC oder Funktionsliste ändern:
@@ -285,7 +312,7 @@ function setFeatures(list) {
   featuresKey = key;
   if (changed) {
     document.querySelectorAll("[data-feature]").forEach(el => { el.hidden = !el.dataset.feature.split(" ").some(f => features.includes(f)); });
-    if (view === "live" && !tabAllowed(tab)) showTab("dash");
+    if (view === "live") { if (tabAllowed(tab)) showSub(""); else showTab(HOME); }
   }
   window.dispatchEvent(new CustomEvent("pcc:features"));
   if (changed) { window.dispatchEvent(new CustomEvent("pcc:featureschange")); layout(); }
@@ -441,7 +468,7 @@ function paintOffline(m) {
     const bits = [["Prozessor", st.cpu, "%"], ["Grafikkarte", st.gpu, "%"], ["", st.temp, "°C"], ["Arbeitsspeicher", st.ram, "%"]].filter(b => b[1] != null);
     box.textContent = "Letzte Werte: " + bits.map(b => (b[0] ? b[0] + NB : "") + b[1] + NB + b[2]).join(", ");
   }
-  $("offhist").hidden = !offlineSince;
+  if ($("offhist").hidden === !!offlineSince) { $("offhist").hidden = !offlineSince; layout(); }
 }
 function tickOffline() {
   if ($("offline").hidden) return;
@@ -571,12 +598,12 @@ async function wakePc() {
 }
 $("wake").onclick = wakePc;
 
-/* ---------------- Ansicht: Licht, 3D, Display-Helfer ---------------- */
-$("view_open").onclick = () => {
+/* ---------------- Fenster „Ansicht“: Design (design.js), Display-Helfer ---------------- */
+function openView() {
   $("lock_note").hidden = lockAvailable();
   $("full").hidden = !document.documentElement.requestFullscreen;
   $("view_sheet").hidden = false;
-};
+}
 $("view_close").onclick = () => { $("view_sheet").hidden = true; };
 $("view_sheet").onclick = e => { if (e.target === $("view_sheet")) $("view_sheet").hidden = true; };
 
@@ -595,7 +622,7 @@ async function acquireLock() {
 }
 function holdScreen(on) {
   lockWanted = !!on && lockAvailable();
-  $("lock").classList.toggle("on", lockWanted);
+  document.querySelectorAll('#lock, [data-do="awake"]').forEach(b => { b.classList.toggle("on", lockWanted); b.setAttribute("aria-pressed", lockWanted); });
   $("lock").querySelector("span").textContent = lockWanted ? "Display bleibt an" : "Display anlassen";
   if (lockWanted) acquireLock();
   else if (wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
@@ -603,18 +630,14 @@ function holdScreen(on) {
 }
 $("lock").onclick = () => { holdScreen(!lockWanted); if (!lockAvailable()) $("lock_note").hidden = false; };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acquireLock(); });
-$("full").onclick = () => {
+function fullscreen() {
   $("view_sheet").hidden = true;
   try {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen();
   } catch (e) { /* nicht unterstützt */ }
-};
-
-// Der Inhalt unter dem Zimmer beginnt am unteren Rand; ist das Zimmer weggescrollt, zeigt die Kopfzeile die wichtigsten Werte
-if ("IntersectionObserver" in window) {
-  new IntersectionObserver(all => document.body.classList.toggle("scrolled", !all[all.length - 1].isIntersecting && !$("stage").hidden), { rootMargin: "-64px 0px 0px 0px" }).observe($("stage"));
 }
+$("full").onclick = fullscreen;
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 window.addEventListener("DOMContentLoaded", start);          // erst, wenn alle Skripte ihre Ereignisse abonniert haben

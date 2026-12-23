@@ -1,9 +1,9 @@
-// Light bake for the room on the dashboard (app/static/room.js). Traces paths from every vertex of room-mesh.js and from every texel of
+// Light bake for the room of the design Diorama (app/designs/diorama/room.js). Traces paths from every vertex of room-mesh.js and from every texel of
 // the wall and desk light textures and stores how much light of four lamps arrives there, bounces included:
 //   A = soft daylight from the window (front left), F = even fill light, S = the monitor picture, L = the light bars inside the case.
 // The browser multiplies the four values with the current colours, so sun, screen and temperature can change without a new bake.
 //
-//   node dev/bake_room.mjs [samples] [threads]        writes app/static/room-tall.bin and room-wide.bin (gzip)
+//   node dev/bake_room.mjs [samples] [threads]        writes room-tall.bin and room-wide.bin there (gzip)
 //
 // Run it again after every change to room-mesh.js; tests/test_frontend.py compares the vertex count.
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -14,8 +14,8 @@ import { dirname, join } from "node:path";
 import os from "node:os";
 import vm from "node:vm";
 
-const HERE = dirname(fileURLToPath(import.meta.url)), STATIC = join(HERE, "..", "app", "static");
-vm.runInThisContext(readFileSync(join(STATIC, "room-mesh.js"), "utf8"));
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOM = join(HERE, "..", "app", "designs", "diorama");
+vm.runInThisContext(readFileSync(join(ROOM, "room-mesh.js"), "utf8"));
 const M = globalThis.PccRoomMesh, K = M.KIND;
 
 /* ---- scene: triangles in a bounding volume tree ---- */
@@ -205,7 +205,7 @@ if (!isMainThread) {
       if (c === 3 && y === h - 1 && x === w - 1) o = k + 1;
     }
     const packed = gzipSync(Buffer.concat([head, body]), { level: 9 });
-    writeFileSync(join(STATIC, `room-${name}.bin`), packed);
+    writeFileSync(join(ROOM, `room-${name}.bin`), packed);
     console.log(`${name}: ${P.nv} vertices, ${mesh.idx.length / 3} triangles, wall ${P.wall}, desk ${P.desk}, scale ${scale.map(v => v.toFixed(2))}, ${(packed.length / 1024).toFixed(0)} KB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
 }

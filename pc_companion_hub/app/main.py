@@ -11,16 +11,17 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 
 from . import audit as audit_mod, auth, history as history_mod, logredact, notify as notify_mod, stats as stats_mod
 from .hub import Hub
 from . import energy as energy_mod, hubinfo, practice as practice_mod, scenes as scenes_mod, schedules as schedules_mod
-from . import inbox as inbox_mod, selftest as selftest_mod, tiles as tiles_mod
+from . import inbox as inbox_mod, selftest as selftest_mod, tiles as tiles_mod, webui
 from .tsdiag import HostMemory, Tailnet
 from .wol import magic_packet, send_magic_packet
 
@@ -33,7 +34,7 @@ log = logging.getLogger("pc-companion-hub")
 logredact.install()          # Token aus Adressen im Zugriffsprotokoll entfernen
 # Home-Assistant-Ingress (Supervisor) hat diese Quelladresse; HA hat den Nutzer dann schon angemeldet.
 TRUSTED_PROXY_IPS = {"172.30.32.2"}
-STATIC = Path(__file__).parent / "static"
+STATIC = webui.STATIC
 ALLOWED_ACTIONS = {
     "lock", "sleep", "standby", "shutdown", "restart", "restart_agent", "cancel_shutdown", "volume", "mute",
     "media_play_pause", "media_next", "media_prev", "open_url", "clipboard_set", "monitor_off", "display", "audio_output",
@@ -107,6 +108,23 @@ def clean_base(base) -> str | None:
 
 async def _no_send(title, message, tag=None, actions=None):
     return False, "nicht eingerichtet"
+
+
+class WebFiles(StaticFiles):
+    """Dateien der Oberfläche. Mit ihrer aktuellen Version angefragt (``?v=``) darf der Browser sie für immer behalten, sonst fragt er
+    jedes Mal nach und bekommt meist nur „unverändert“. So passen Seite, Skripte und Stile nach einem Update immer zusammen."""
+
+    def __init__(self, directory: Path, designs: webui.Designs):
+        super().__init__(directory=directory)
+        self.designs = designs
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        file = Path(self.directory) / path
+        resp.headers["Cache-Control"] = self.designs.cache_control(file, parse_qs(scope["query_string"].decode("latin-1")).get("v", [None])[0])
+        if resp.status_code == 200 and file.suffix in webui.TYPES:
+            resp.headers["Content-Type"] = webui.TYPES[file.suffix] + ("; charset=utf-8" if file.suffix in (".js", ".css", ".json") else "")
+        return resp
 
 
 def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> FastAPI:
@@ -272,6 +290,10 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         log.info("PC-Companion Hub %s", hub_version or "(Version unbekannt)")
+        try:
+            designs.page()                                                 # einmal vorab: der erste Aufruf geht schneller, Fehler in eigenen Designs stehen gleich im Log
+        except Exception:                                                  # noqa: BLE001 - Zeitpläne und Meldungen laufen auch ohne Oberfläche
+            log.exception("Oberfläche nicht verfügbar")
         tasks = [asyncio.create_task(h.run()) for h in hubs.values()] + [asyncio.create_task(scheduler.run()), asyncio.create_task(energy_ha_loop()),
                                                                           asyncio.create_task(health_loop()), asyncio.create_task(claude_loop()),
                                                                           asyncio.create_task(inbox_loop())]
@@ -1294,7 +1316,34 @@ def create_app(opts: dict | None = None, data_dir: str | Path | None = None) -> 
             clients.discard(websocket)
             ws_devices.pop(websocket, None)
 
-    app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    # ---- Oberfläche: Der Hub setzt die Seite aus dem gewählten Design und den Bausteinen zusammen (webui.py, DESIGNS.md)
+    own_designs = Path(os.environ.get("HUB_DESIGNS", "/config/designs"))
+    webui.prepare(own_designs)
+    designs = webui.Designs(own_designs, str(opts.get("design") or ""))
+    app.state.designs = designs
+
+    @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
+    @app.api_route("/index.html", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
+    def page(request: Request, design: str | None = Query(default=None)):
+        html, used = designs.page(design or request.cookies.get(webui.COOKIE))
+        resp = HTMLResponse(html, headers={"Cache-Control": "no-cache", "Vary": "Cookie"})
+        if design and used == design:                       # Wahl des Geräts merken; hinter Ingress gilt sie nur für diesen Pfad
+            base = request.headers.get("x-ingress-path", "")
+            resp.set_cookie(webui.COOKIE, used, max_age=5 * 365 * 86400, path=base if re.fullmatch(r"/[\w/.-]{1,200}", base) else "/", httponly=True, samesite="lax")
+        return resp
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker(request: Request):
+        return Response(designs.service_worker(request.cookies.get(webui.COOKIE)), media_type="text/javascript", headers={"Cache-Control": "no-cache", "Vary": "Cookie"})
+
+    @app.api_route("/designs/{design_id}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    async def design_file(request: Request, design_id: str, path: str):
+        folder = designs.folder(design_id)
+        if folder is None or webui.inside(folder, path) is None:
+            raise HTTPException(status_code=404, detail="nicht gefunden")
+        return await WebFiles(folder, designs).get_response(path, request.scope)
+
+    app.mount("/", WebFiles(STATIC, designs), name="static")
     return app
 
 

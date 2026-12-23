@@ -1,0 +1,9 @@
+<!-- processes: Prozesse nach Last, einzeln beenden -->
+<details id="proc_box" class="block fold full" data-feature="processes" hidden>
+  <summary>Prozesse beenden</summary>
+  <div class="seg" id="proc_sort"><button class="segbtn" data-k="cpu" type="button">Prozessor</button><button class="segbtn" data-k="mem" type="button">Arbeitsspeicher</button><button class="segbtn" data-k="vram" type="button">Grafikspeicher</button></div>
+  <div id="proc_list" class="rows"></div>
+  <p id="proc_vramhint" class="hint" hidden>Grafikspeicher je Prozess liefert diese Grafikkarte oder dieser Treiber nicht.</p>
+  <button id="proc_reload" type="button">Aktualisieren</button>
+  <p id="proc_msg" class="msg"></p>
+</details>

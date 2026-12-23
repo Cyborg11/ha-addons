@@ -3,6 +3,17 @@
 // with what the PC is doing, moves the camera to a part and turns taps into "open this part". Without WebGL 2 (or when switched off)
 // only the monitor remains, as a plain framed picture.
 (function () {
+  // Room and ruler belong to the PC: in sight on its page and while it is off, starts or nobody has logged in. "wait" is the first moment
+  // after opening the page: the room stands there already, the monitor says "Verbinde …".
+  PccDesign.place = (view, tab) => {
+    const room = ["wait", "login", "offline", "waking"].includes(view) || (view === "live" && tab === "dash");
+    $("stage").hidden = !room;
+    $("ruler").hidden = !room || view === "login" || view === "wait";
+    document.body.classList.toggle("in-room", room);
+  };
+  // Once the room has rolled out of sight, the header shows the most important values
+  new IntersectionObserver(all => document.body.classList.toggle("scrolled", !all[all.length - 1].isIntersecting && !$("stage").hidden), { rootMargin: "-64px 0px 0px 0px" }).observe($("stage"));
+
   const stage = $("stage"), cv = $("room"), mon = $("monitor"), tag = $("tag");
   const NAME = { gpu: "Grafikkarte", cpu: "Prozessor", ram: "Arbeitsspeicher", disk: "Laufwerke", net: "Netzwerk", energy: "Strom", health: "Zustand", screen: "Bildschirm", audio: "Ton", input: "Eingabe", power: "Ein und aus", picture: "Zu den Bildern", clock: "Den Tag abspielen" };
   let room = null, on3d = store.get("pcc_3d") !== "0", failed = false, loading = false, cam = null, flight = null, part = "", big = "";
@@ -260,6 +271,21 @@
     room.setPicture(c, 480 / 340); wake();
   }
   $("picture_off").onclick = () => { hang(""); $("view_sheet").hidden = true; };
+  // Button in the picture viewer: a small copy stays on this device, then the camera goes there
+  function hangUp(blob) {
+    const url = URL.createObjectURL(blob);
+    image(url).then(i => {
+      const k = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      hang(c.toDataURL("image/jpeg", .86));
+      closeViewer(); showTab("dash"); PccStage.visit("picture"); toast("Hängt jetzt im Zimmer", true);
+    }).catch(() => toast("Das Bild lässt sich nicht aufhängen", false)).finally(() => URL.revokeObjectURL(url));
+  }
+  window.addEventListener("pcc:viewer", e => {
+    const b = $("viewer_hang"), pic = e.detail && !e.detail.video && e.detail.blob;
+    b.hidden = !pic || !room;
+    b.onclick = pic ? () => hangUp(pic) : null;
+  });
 
   /* ---------------- Loop ---------------- */
   const wake = () => { dirty = true; if (visible && !raf) raf = requestAnimationFrame(frame); };
@@ -410,6 +436,8 @@
   window.addEventListener("pcc:lost", () => { lost = true; monText = ""; feed(); paintMonitor(); wake(); });
   window.addEventListener("pcc:pc", () => { msg = snap = null; monText = ""; });
   window.addEventListener("pcc:layout", () => { monText = ""; paintMonitor(); feed(); wake(); });
+
+  pccCommand.add([["Licht: wie draußen", "tag nacht hell dunkel auto", "sun", "auto"], ["Licht: immer Tag", "hell", "sun", "day"], ["Licht: immer Nacht", "dunkel", "sleep", "night"]].map(([t, w, i, m]) => ({ t, w, i, any: true, run: () => setMode(m) })));
 
   lightNow(0); paintPage(light);
   window.PccStage = {

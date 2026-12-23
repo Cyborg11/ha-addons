@@ -4,6 +4,7 @@
 // The camera looks through the page like through a window: the front edge of the desk lies exactly on the lower edge of the canvas and
 // does not move when the eye does. That is why the page content below can be the rest of the desk.
 (function () {
+  const HERE = document.currentScript.src.replace(/[^/]*$/, "");            // the light files lie next to this script
   const M = window.PccRoomMesh, Lt = window.PccLight, K = M.KIND;
   const MAX_CORES = 64, FANS = 6;
 
@@ -212,9 +213,9 @@ void main() {
       return t;
     }
 
-    async load(name, base) {
+    async load(name) {
       if (!this.sets[name]) this.sets[name] = (async () => {
-        const light = await loadLight((base || "") + "room-" + name + ".bin"), mesh = M.build(name);
+        const light = await loadLight(HERE + "room-" + name + ".bin"), mesh = M.build(name);
         if (light.nv !== mesh.count) throw new Error("room-" + name + ".bin does not fit the mesh");
         return this.upload(mesh, light);
       })();

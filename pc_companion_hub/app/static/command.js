@@ -1,7 +1,7 @@
 "use strict";
 // Command field ("Was soll der PC tun?", Ctrl K or the magnifier): one place for everything. Finds games, programs, scenes, tiles, settings
 // and parts of the PC, understands "in 30 Minuten aus", "Lautstärke 40" or an address, and offers any other text to SIG or the clipboard.
-// It only calls what the pages offer anyway: same guard, same questions, same rights.
+// It only calls what the pages offer anyway: same guard, same questions, same rights. A design adds its own commands with pccCommand.add().
 (function () {
   const sheet = $("cmd_sheet"), input = $("cmd_q"), list = $("cmd_list"), MAX = 9;
   let rows = [], sel = 0, data = { games: [], programs: [], scenes: [], audio: [] }, loadedFor = "", seq = 0;
@@ -25,27 +25,35 @@
     { t: "Voriger Titel", w: "musik zuruck prev", i: "prev", run: () => act("media_prev") },
     { t: "Lauter", w: "ton volume lautstarke hoch", i: "audio", run: async () => { const d = await act("volume", { delta: 10 }, ""); if (d) toast("Lautstärke " + d.level, true); } },
     { t: "Leiser", w: "ton volume lautstarke runter", i: "audio", run: async () => { const d = await act("volume", { delta: -10 }, ""); if (d) toast("Lautstärke " + d.level, true); } },
-    { t: "Screenshot ansehen", w: "bildschirm foto bild", i: "camera", f: "screenshot", run: () => { openPart("screen"); $("shot_btn").click(); } },
+    { t: "Screenshot ansehen", w: "bildschirm foto bild", i: "camera", f: "screenshot", el: "shot_btn", run: () => { reveal($("shot_btn")); $("shot_btn").click(); } },
     { t: "Bildschirm ausschalten", w: "monitor aus dunkel", i: "screenoff", f: "monitor_off", run: sure("Bildschirme am PC ausschalten?", { ok: "Ausschalten" }, () => act("monitor_off")) },
     { t: "Anzeige erweitern", w: "display monitor extend zwei", i: "extend", f: "display", run: () => act("display", { mode: "extend" }) },
     { t: "Anzeige duplizieren", w: "display monitor clone spiegeln", i: "clone", f: "display", run: () => act("display", { mode: "clone" }) },
     { t: "Nur PC-Bildschirm", w: "display monitor anzeige intern", i: "one", f: "display", run: sure("Nur den Hauptbildschirm nutzen? Der zweite wird dunkel.", { ok: "Umschalten" }, () => act("display", { mode: "internal" })) },
     { t: "Nur Zweitbildschirm", w: "display monitor anzeige fernseher tv extern", i: "two", f: "display", run: sure("Nur den zweiten Bildschirm nutzen? Der PC-Bildschirm wird dunkel.", { ok: "Umschalten" }, () => act("display", { mode: "external" })) },
-    { t: "Zwischenablage vom PC holen", w: "clipboard kopieren text", i: "input", f: "clipboard_read", run: () => { openPart("input"); $("clip_get").click(); } },
-    { t: "Fernbedienung", w: "maus tastatur touchpad remote", i: "input", f: "remote_input", run: () => openPart("input") },
-    { t: "Zufälliges Spiel", w: "spiel random wurfel", i: "dice", f: "steam", run: async () => { showTab("steam"); await pccGames.list(); $("st_random").click(); } },
-    { t: "Den Tag abspielen", w: "zeitraffer 24 stunden verlauf zeitreise", i: "clock", any: true, run: () => { if (view === "live") showTab("dash"); PccRuler.play(); } },
-    { t: "Datei senden", w: "upload hochladen", i: "files", run: () => { showTab("files"); } },
-    { t: "Gerät koppeln", w: "qr handy pairing", i: "system", run: () => { showTab("system"); $("pair_btn").click(); $("devices").scrollIntoView({ block: "center" }); } },
-    { t: "Selbsttest", w: "prufen test diagnose", i: "system", run: () => showTab("system") },
+    { t: "Zwischenablage vom PC holen", w: "clipboard kopieren text", i: "input", f: "clipboard_read", el: "clippanel", run: () => { reveal($("clippanel")); $("clip_get").click(); } },
+    { t: "Fernbedienung", w: "maus tastatur touchpad remote", i: "input", f: "remote_input", el: "remotepanel", run: () => reveal($("remotepanel")) },
+    { t: "Zufälliges Spiel", w: "spiel random wurfel", i: "dice", f: "steam", el: "st_random", run: async () => { showTab("steam"); await pccGames.list(); $("st_random").click(); } },
+    { t: "Datei senden", w: "upload hochladen", i: "files", el: "upload", run: () => reveal($("upload")) },
+    { t: "Gerät koppeln", w: "qr handy pairing", i: "system", el: "devices", run: () => { $("pair_btn").click(); reveal($("devices")); } },
+    { t: "Selbsttest", w: "prufen test diagnose", i: "system", el: "selftestpanel", run: () => reveal($("selftestpanel")) },
     { t: "Agent neu starten", w: "restart companion", i: "restart", run: sure("Agent neu starten? Das Dashboard ist danach kurz offline.", { ok: "Neu starten" }, () => act("restart_agent")) },
     { t: "Dauer-Display", w: "vollbild uhr anzeige altes handy", i: "clock", any: true, run: () => $("dispbtn").click() },
-    { t: "Licht: wie draußen", w: "tag nacht hell dunkel design theme auto", i: "sun", any: true, run: () => $("view_light").children[0].click() },
-    { t: "Licht: immer Tag", w: "hell design theme", i: "sun", any: true, run: () => $("view_light").children[1].click() },
-    { t: "Licht: immer Nacht", w: "dunkel design theme", i: "sleep", any: true, run: () => $("view_light").children[2].click() },
+    ...PccDesign.list.filter(d => d.id !== PccDesign.id && !d.error).map(d => ({ t: "Design: " + d.name, w: "aussehen oberflache theme wechseln umschalten", i: "design", any: true, run: () => PccDesign.use(d.id) })),
   ];
   const PARTS = { gpu: ["Grafikkarte", "gpu temperatur last vram grafik"], cpu: ["Prozessor", "cpu kerne threads prozesse"], ram: ["Arbeitsspeicher", "ram speicher"], disk: ["Laufwerke", "festplatte ssd platz speicher"], net: ["Netzwerk", "internet download upload"], energy: ["Strom", "kosten energie watt verbrauch"], health: ["Zustand", "gesundheit hinweise statistik spielzeit"], screen: ["Bildschirm", "job fps monitor anzeige"], audio: ["Ton", "lautstarke kopfhorer lautsprecher audio"], input: ["Eingabe", "maus tastatur zwischenablage link"], power: ["Ein und aus", "energie plan timer spater ausschalten"] };
-  const TAB_ICON = { dash: "pc", steam: "games", gallery: "gallery", tools: "tools", files: "files", auto: "auto", claude: "claude", system: "system" };
+  // Areas under the names every design uses; what they are called here stands on their buttons
+  const AREAS = { dash: ["pc", ""], steam: ["games", "steam bibliothek spiele"], gallery: ["gallery", "galerie bilder"], tools: ["tools", ""], files: ["files", "upload browser"], auto: ["auto", "szenen zeitplane automatik"], claude: ["claude", ""], system: ["system", "gerate protokoll selbsttest einstellungen"] };
+  function places() {
+    const out = [];
+    for (const b of document.querySelectorAll("#tabs [data-tab], .view [data-go]")) {
+      const v = b.dataset.tab || b.closest(".view").dataset.view, sub = b.dataset.go, page = sub && viewEl(v).querySelector('[data-sub="' + sub + '"]');
+      if (b.hidden || !tabAllowed(v) || (v === HOME && !sub)) continue;
+      const names = [v, ...(page ? (page.dataset.area || "").split(" ") : [])].filter(n => AREAS[n]);
+      out.push({ t: b.textContent.trim(), w: names.map(n => AREAS[n][1]).join(" "), i: names.length ? AREAS[names[names.length - 1]][0] : "right", s: "Bereich", run: () => swap(() => { showTab(v); if (sub) { showSub(sub); place(); } }) });
+    }
+    return out;
+  }
 
   async function load() {
     const key = current + "|" + online();
@@ -62,7 +70,7 @@
   function all() {
     const m = states[current] || {}, on = online(), out = [];
     if (m.status === "offline" && m.wol_configured && !agentDown(m)) out.push({ t: "PC aufwecken", w: "wecken an anschalten einschalten start wake", i: "power", base: 5, run: wakePc });
-    for (const c of FIXED) if ((on || c.any) && has(c.f)) out.push(c);
+    for (const c of FIXED) if ((on || c.any) && has(c.f) && (!c.el || $(c.el).closest(".view"))) out.push(c);          // el: the block it belongs to, a design may leave it out
     for (const s of data.scenes) out.push({ t: s.name, w: "szene " + s.name, i: "auto", s: "Szene", base: 1, run: () => { const b = [...$("scene_chips").children].find(x => x.textContent.endsWith(s.name)); if (b) b.click(); } });
     if (on) {
       const run = (m.snapshot && m.snapshot.steam && m.snapshot.steam.running) || {};
@@ -72,8 +80,8 @@
       }
       for (const p of data.programs) out.push({ t: p.name, w: "programm app starten beenden", i: "tools", s: p.running ? "Programm beenden" : "Programm starten", base: 1, run: () => { showTab("tools"); setTimeout(() => { const r = [...document.querySelectorAll("#prog_list .item")].find(x => x.querySelector("b").textContent === p.name); if (r) r.querySelector("button").click(); }, 700); } });
       for (const o of data.audio) if (!o.default) out.push({ t: "Ton auf " + o.name, w: "audio ausgabe kopfhorer lautsprecher", i: "audio", run: () => act("audio_output", { device: o.id }, "Ton kommt jetzt aus: " + o.name) });
-      for (const [id, [t, w]] of Object.entries(PARTS)) out.push({ t, w, i: { gpu: "pc", cpu: "pc", ram: "pc", disk: "pc", net: "pc", energy: "pc", health: "pc" }[id] || id, s: "Ansehen", run: () => openPart(id) });
-      for (const v of VIEWS) if (v !== "dash" && tabAllowed(v)) out.push({ t: VIEW_NAME[v], w: { gallery: "galerie", files: "upload browser", auto: "szenen zeitplane", system: "gerate protokoll selbsttest", steam: "steam bibliothek" }[v] || "", i: TAB_ICON[v], s: "Bereich", run: () => swap(() => showTab(v)) });
+      for (const [id, [t, w]] of Object.entries(PARTS)) if (partEl(id)) out.push({ t, w, i: { gpu: "pc", cpu: "pc", ram: "pc", disk: "pc", net: "pc", energy: "pc", health: "pc" }[id] || id, s: "Ansehen", run: () => openPart(id) });
+      out.push(...places());
     }
     for (const t of m.tools || []) if (t.state !== "pc_off" && t.state !== "waking") out.push({ t: t.name, w: "tool web seite offnen " + (t.group || ""), i: "out", s: "Öffnen", run: () => window.open(t.url, "_blank", "noopener") });
     return out;
@@ -96,7 +104,7 @@
   }
   function freeText(q) {
     const out = [];
-    if (q.length > 3 && has("sig_send")) out.push({ t: "„" + q + "“ malen lassen", i: "gallery", s: "Prompt für SIG", run: () => { if (view === "live") showTab("gallery"); $("ib_text").value = q; $("ib_text").focus(); } });
+    if (q.length > 3 && has("sig_send")) out.push({ t: "„" + q + "“ malen lassen", i: "gallery", s: "Prompt für SIG", run: () => { reveal($("inboxpanel")); $("ib_text").value = q; $("ib_text").focus(); } });
     if (q.length > 1 && online() && has("clipboard")) out.push({ t: "In die Zwischenablage des PCs", i: "input", s: "Text kopieren", run: () => act("clipboard_set", { text: q }, "Liegt in der Zwischenablage des PCs") });
     return out;
   }
@@ -113,7 +121,7 @@
   function find(q) {
     if (!q) {
       const base = all(), m = states[current] || {}, pick = t => base.find(c => c.t === t), recent = data.games.filter(g => g.launchable).slice(0, 3).map(g => base.find(c => c.g === g));
-      return [pick("PC aufwecken"), ...base.filter(c => c.s === "läuft gerade"), ...base.filter(c => c.s === "Szene").slice(0, 3), ...recent, pick("PC sperren"), pick("Energiesparmodus"), pick("Stumm schalten"), pick("Screenshot ansehen"), pick("Den Tag abspielen")].filter((c, i, a) => c && a.indexOf(c) === i && (m.status === "online" || c.any || c.s === "Szene" || c.t === "PC aufwecken")).slice(0, MAX);
+      return [pick("PC aufwecken"), ...base.filter(c => c.s === "läuft gerade"), ...base.filter(c => c.s === "Szene").slice(0, 3), ...recent, pick("PC sperren"), pick("Energiesparmodus"), pick("Stumm schalten"), pick("Screenshot ansehen"), ...FIXED.filter(c => c.start)].filter((c, i, a) => c && a.indexOf(c) === i && (m.status === "online" || c.any || c.s === "Szene" || c.t === "PC aufwecken")).slice(0, MAX);
     }
     const words = fold(q).split(/\s+/).filter(Boolean);
     const hits = all().map(c => [score(c, words), c]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, MAX).map(x => x[1]);
@@ -149,7 +157,7 @@
     load().then(() => { if (my === seq) paint(); });
   }
   function close() { sheet.hidden = true; input.blur(); }
-  $("cmd_open").onclick = open; $("cmd_close").onclick = close;
+  $("cmd_close").onclick = close;
   sheet.onclick = e => { if (e.target === sheet) close(); };
   input.oninput = () => { sel = 0; paint(); };
   input.onkeydown = e => {
@@ -164,6 +172,7 @@
   });
   window.addEventListener("pcc:pc", () => { loadedFor = ""; data = { games: [], programs: [], scenes: [], audio: [] }; });
   window.addEventListener("pcc:status", () => { if (!sheet.hidden) load(); });
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) $("cmd_open").querySelector("kbd").textContent = "⌘ K";
-  window.pccCommand = { open, find };
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('[data-do="search"] kbd').forEach(k => { k.textContent = "⌘ K"; });
+  // add: [{t: title, w: further words, i: icon, any: also without a running PC, start: show before anything is typed, run}]
+  window.pccCommand = { open, find, add: list => FIXED.push(...list) };
 })();

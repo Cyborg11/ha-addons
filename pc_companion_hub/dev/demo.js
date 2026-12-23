@@ -178,7 +178,7 @@
     if (p === "clipboard") return json({ text: "https://example.org/rezept/kartoffelsuppe" });
     if (p === "claude") return json(claude);
     if (p === "agent") return json({ version: { commit: "a1b2c3d", date: "2026-12-20T18:20:00+01:00" }, head: "a1b2c3d", stale: false, started: nowS() - 34000, uptime_s: 34000, python: "3.13.17", interval_s: 1, loop: { period_s: 1.01, slow: 0, parts: { gpu: { ms: 2.1, max_ms: 14, slow: 0 }, net: { ms: 5.4, max_ms: 6, slow: 0 } } }, lhm: { enabled: true, ok: true, outages: 0 }, nvml: { ok: true, gpu: "RTX 5080", reinits: 0 }, mqtt: { connected: true }, update: { last: "OK: Agent läuft auf a1b2c3d." }, busy: false, errors: [] });
-    if (p === "hub") return json({ version: "0.55.0", update_available: false, auto_update: false, unknown_features: [] });
+    if (p === "hub") return json({ version: "0.56.0", update_available: false, auto_update: false, unknown_features: [] });
     if (p === "selftest") return later(400, json(selftest()));
     if (p === "practice") return json(practice);
     if (p.startsWith("practice/")) { const x = practice.tests.find(t => t.id === p.split("/")[1]); if (method === "PUT") x.mark = body.state ? { state: body.state, at: nowS(), by: "Handy", note: body.note } : null; return json({ ok: true, started: false }); }

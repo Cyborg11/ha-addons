@@ -1,0 +1,42 @@
+<!-- display: Dauer-Display (Vollbild für ein altes Handy) -->
+<section id="display" hidden aria-label="Dauer-Display">
+  <div class="dwrap" id="d_wrap">
+    <div class="dtop">
+      <div class="dclock"><b id="d_time">–</b><span id="d_date"></span></div>
+      <div class="dpc"><i class="dot" id="d_dot"></i><span id="d_pc">PC-Companion</span><small id="d_state"></small></div>
+    </div>
+    <div class="dconn" id="d_conn" hidden>Keine Verbindung zum Hub, verbinde neu …</div>
+    <div class="dlive" id="d_live" hidden>
+      <div class="dgrid">
+        <div class="dval" id="d_gpu"><small>Grafikkarte</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_temp"><small>Temperatur</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_vram"><small>Grafikspeicher</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+        <div class="dval" id="d_cpu"><small>Prozessor</small><div class="dn"><b>–</b><i></i></div><span></span></div>
+      </div>
+      <div class="dgame" id="d_game" hidden></div>
+      <div class="djob" id="d_job" hidden>
+        <img id="d_jpic" alt="" hidden>
+        <div class="djbody">
+          <div class="djhead"><b id="d_jtool"></b><span class="djstate" id="d_jstate"></span><span id="d_jmore"></span></div>
+          <div class="djtitle" id="d_jtitle"></div>
+          <div class="bar"><i id="d_jbar"></i></div>
+          <div class="djfoot"><b id="d_jpct"></b><span id="d_jeta"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="doff" id="d_off" hidden>
+      <h2 id="d_offtitle">PC ist aus</h2>
+      <div id="d_offseen"></div>
+      <div id="d_offstats"></div>
+      <div id="d_tiles" class="dtiles" hidden></div>
+    </div>
+  </div>
+  <div class="dbar" id="d_bar" hidden>
+    <label class="dnight"><input type="checkbox" id="d_night"> Nachts dimmen von <input type="time" id="d_from"> bis <input type="time" id="d_to"></label>
+    <div id="d_lockinfo" class="hint"></div>
+    <div class="row">
+      <button id="d_full" type="button">Vollbild</button>
+      <button id="d_exit" type="button" class="primary">Display beenden</button>
+    </div>
+  </div>
+</section>

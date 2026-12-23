@@ -1,0 +1,32 @@
+<!-- remote: Fernbedienung: Maus und Tastatur für einige Minuten -->
+<section class="block full" id="remotepanel" data-part="input" data-feature="remote_input" hidden>
+  <h2>Fernbedienung</h2>
+  <div id="rc_start_box">
+    <button id="rc_start" class="primary" type="button">Maus und Tastatur 5 Minuten übernehmen</button>
+    <p class="hint" id="rc_hint">Dafür ist die Sicherheits-PIN nötig. Die Sitzung endet von selbst.</p>
+  </div>
+  <div id="rc_live" hidden>
+    <div class="row spread"><b id="rc_left"></b><button id="rc_stop" class="danger" type="button">Beenden</button></div>
+    <label class="chk" id="rc_live_wrap" data-feature="screenshot" hidden><input type="checkbox" id="rc_view"> Bildschirm als Hintergrund zeigen</label>
+    <div id="rc_pad" class="rcpad" role="application" aria-label="Touchpad: ziehen bewegt die Maus, tippen klickt"><span>Ziehen bewegt die Maus, tippen klickt</span></div>
+    <div class="btns three tight">
+      <button type="button" data-rc='{"type":"click","button":"left"}'>Linksklick</button>
+      <button type="button" data-rc='{"type":"click","button":"right"}'>Rechtsklick</button>
+      <button type="button" data-rc='{"type":"click","button":"left","double":true}'>Doppelklick</button>
+      <button type="button" data-rc='{"type":"scroll","steps":-3}'>Hoch scrollen</button>
+      <button type="button" data-rc='{"type":"scroll","steps":3}'>Runter scrollen</button>
+      <button type="button" data-rc='{"type":"key","key":"esc"}'>Esc</button>
+      <button type="button" data-rc='{"type":"key","key":"left"}' aria-label="Pfeil links"><svg class="i"><use href="#i-left"/></svg></button>
+      <button type="button" data-rc='{"type":"key","key":"up"}' aria-label="Pfeil hoch"><svg class="i up"><use href="#i-down"/></svg></button>
+      <button type="button" data-rc='{"type":"key","key":"right"}' aria-label="Pfeil rechts"><svg class="i"><use href="#i-right"/></svg></button>
+      <button type="button" data-rc='{"type":"key","key":"tab"}'>Tab</button>
+      <button type="button" data-rc='{"type":"key","key":"down"}' aria-label="Pfeil runter"><svg class="i"><use href="#i-down"/></svg></button>
+      <button type="button" data-rc='{"type":"key","key":"enter"}'>Enter</button>
+      <button type="button" data-rc='{"type":"key","key":"backspace"}'>Löschen</button>
+      <button type="button" data-rc='{"type":"key","key":"space"}'>Leertaste</button>
+      <button type="button" data-rc='{"type":"key","key":"f11"}'>F11</button>
+    </div>
+    <div class="row"><input id="rc_text" type="text" maxlength="200" placeholder="Text eintippen" aria-label="Text eintippen" autocomplete="off" autocapitalize="off"><button id="rc_send" type="button">Senden</button></div>
+  </div>
+  <p id="rc_msg" class="msg"></p>
+</section>

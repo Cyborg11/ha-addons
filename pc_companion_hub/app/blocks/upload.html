@@ -1,0 +1,21 @@
+<!-- upload: Dateien und Ordner an den PC senden -->
+<section class="block full" id="upload" data-area="files">
+  <h2>An den PC senden <span id="up_limit"></span></h2>
+  <div id="up_drop" class="dropzone" tabindex="0" role="button" aria-label="Dateien wählen oder hierher ziehen">
+    <svg class="i"><use href="#i-files"/></svg>
+    <span>Dateien wählen oder hierher ziehen</span>
+  </div>
+  <div class="row wrap">
+    <select id="up_target" aria-label="Ziel"></select>
+    <button id="up_pick" class="primary" type="button">Dateien wählen</button>
+    <button id="up_pick_dir" type="button" hidden>Ordner wählen</button>
+    <input id="up_files" type="file" multiple hidden>
+    <input id="up_dir" type="file" webkitdirectory multiple hidden>
+  </div>
+  <p id="up_msg" class="msg"></p>
+  <div id="up_list"></div>
+  <div id="up_recent_box" hidden>
+    <h2>Zuletzt gesendet <button id="up_clear" class="linkbtn" type="button">Liste leeren</button></h2>
+    <div id="up_recent" class="rows"></div>
+  </div>
+</section>

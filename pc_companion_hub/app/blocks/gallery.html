@@ -1,0 +1,16 @@
+<!-- gallery: Bilder der KI-Tools und Screenshots -->
+<section class="block" id="gallerypanel" data-area="gallery" data-feature="gallery" hidden>
+  <div class="vhead">
+    <h1>Bilder <span id="gal_count"></span></h1>
+    <div class="row wrap">
+      <div class="seg" id="gal_chips" hidden></div>
+      <select id="gal_folder" aria-label="Ordner" hidden></select>
+      <select id="gal_game" aria-label="Spiel" hidden></select>
+      <select id="gal_sort" aria-label="Sortierung"><option value="desc">Neueste zuerst</option><option value="asc">Älteste zuerst</option></select>
+      <button id="gal_reload" class="icon" type="button" aria-label="Aktualisieren" title="Aktualisieren"><svg class="i"><use href="#i-restart"/></svg></button>
+    </div>
+  </div>
+  <div id="gal_grid"></div>
+  <button id="gal_more" type="button" hidden>Mehr laden</button>
+  <p id="gal_msg" class="msg"></p>
+</section>

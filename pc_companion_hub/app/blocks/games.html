@@ -1,0 +1,15 @@
+<!-- games: Spielebibliothek mit Suche und Zufallsspiel -->
+<section class="block" id="gamespanel" data-area="steam">
+  <div class="vhead">
+    <h1>Spiele <span id="st_count"></span></h1>
+    <div class="row wrap">
+      <input id="st_q" type="search" placeholder="Suchen" aria-label="Spiel suchen" autocomplete="off">
+      <select id="st_sort" aria-label="Sortierung"><option value="recent">Zuletzt gespielt</option><option value="name">Name</option><option value="size">Größe</option></select>
+      <button id="st_random" type="button" title="Öffnet ein zufälliges Spiel, bevorzugt eines mit wenig Spielzeit"><svg class="i"><use href="#i-dice"/></svg>Zufall</button>
+      <button id="st_reload" class="icon" type="button" aria-label="Aktualisieren" title="Aktualisieren"><svg class="i"><use href="#i-restart"/></svg></button>
+    </div>
+  </div>
+  <p id="st_dl" class="hint" hidden></p>
+  <div id="st_grid" class="shelf"></div>
+  <p id="st_msg" class="msg"></p>
+</section>

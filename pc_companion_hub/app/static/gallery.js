@@ -55,6 +55,7 @@
     }
     box.hidden = !body.childElementCount;
   }
+  window.closeViewer = () => closeViewer();
   window.openViewer = function ({ blob, title, info, filename, load, nav, video, meta, thumb }) {
     const v = $("viewer"), my = ++vseq;
     if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
@@ -71,7 +72,7 @@
     $("viewer_title").textContent = title || "";
     $("viewer_info").textContent = info || "";
     if (thumb && !video) $("viewer_img").src = thumb; else $("viewer_img").removeAttribute("src");       // die Vorschau steht sofort da, das Original folgt
-    $("viewer_hang").hidden = true;
+    window.dispatchEvent(new CustomEvent("pcc:viewer", { detail: null }));
     resetZoom();
     const show = b => {
       if (my !== vseq) return;
@@ -79,8 +80,7 @@
       if (video) { const vid = $("viewer_video"); vid.src = viewerUrl; vid.hidden = false; vid.play().catch(() => {}); }
       else $("viewer_img").src = viewerUrl;
       $("viewer_save").onclick = () => saveBlob(b, filename || (video ? "video.mp4" : "bild.png"));
-      $("viewer_hang").hidden = !!video || !window.PccStage || PccStage.flat || !PccStage.room;
-      $("viewer_hang").onclick = () => hangUp(b);
+      window.dispatchEvent(new CustomEvent("pcc:viewer", { detail: { blob: b, video: !!video } }));      // für eigene Knöpfe eines Designs (viewer-actions)
     };
     if (blob) show(blob);
     else if (load) {
@@ -88,18 +88,6 @@
       load().then(b => { if (my !== vseq) return; $("viewer_title").textContent = title || ""; show(b); }).catch(e => { if (my === vseq) $("viewer_title").textContent = e.message; });
     }
   };
-  // Bild ins Zimmer hängen: verkleinert auf diesem Gerät gespeichert, danach fährt die Kamera hin
-  async function hangUp(b) {
-    const url = URL.createObjectURL(b), i = new Image();
-    i.onload = () => {
-      const k = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
-      c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      PccStage.hang(c.toDataURL("image/jpeg", .86));
-      closeViewer(); showTab("dash"); PccStage.visit("picture"); toast("Hängt jetzt im Zimmer", true);
-    };
-    i.src = url;
-  }
   const step = d => { const f = vnav && (d < 0 ? vnav.prev : vnav.next); if (f) f(); };
   $("viewer_prev").onclick = () => step(-1);
   $("viewer_next").onclick = () => step(1);

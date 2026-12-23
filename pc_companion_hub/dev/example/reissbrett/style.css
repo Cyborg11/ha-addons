@@ -1,0 +1,48 @@
+/* Reißbrett: Schlicht as a technical drawing. An example of how little an own design needs: only other values, everything else comes
+   from Schlicht. Try it with  python dev/serve_demo.py  and choose it under the eye. */
+:root {
+  color-scheme: light;
+  --bg: #e9eff6;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --panel: #fbfdff;
+  --front: #fbfdff;
+  --front2: #e6eef7;
+  --well: #f1f6fb;
+  --track: #d5e0ec;
+  --line: #a9bfd6;
+  --shadow: none;
+  --bar: #fbfdff;
+  --ink: #12283f;
+  --ink2: #42607e;
+  --ink3: #4f6a86;
+  --accent: #1557b0;
+  --accent-ink: #ffffff;
+  --primary: #1557b0;
+  --ok: #1557b0;
+  --warn: #a35200;
+  --crit: #b3261e;
+  --gpu: #1557b0;
+  --temp: #c0391f;
+  --cpu: #0b7285;
+  --ram: #6a3fb0;
+  --net: #0b7285;
+  --disk: #a83268;
+  --grid: rgba(18, 40, 63, .12);
+  --radius: 2px;
+  --radius-s: 2px;
+  --pill: 2px;
+  --num: "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+}
+
+/* graph paper instead of coloured light */
+body {
+  background:
+    linear-gradient(rgba(21, 87, 176, .10) 1px, transparent 1px) 0 0 / 100% 24px,
+    linear-gradient(90deg, rgba(21, 87, 176, .10) 1px, transparent 1px) 0 0 / 24px 100%,
+    var(--bg);
+}
+
+/* a pen does not glow */
+.dial svg { stroke-width: 5; stroke-linecap: butt; filter: none; }
+.mark, #badge::before { box-shadow: none !important; }

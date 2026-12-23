@@ -9,7 +9,7 @@ os.environ["HUB_NO_AUTOCREATE"] = "1"
 import pytest
 from fastapi.testclient import TestClient
 
-from app import scenes as sc
+from app import scenes as sc, webui
 from app.main import create_app
 
 MASTER = {"Authorization": "Bearer master"}
@@ -162,5 +162,5 @@ def test_manifest_has_png_icons_with_separate_purposes():
     assert by_purpose == {"any": {"192x192", "512x512"}, "maskable": {"192x192", "512x512"}}
     for s in m["shortcuts"]:
         assert all(i["type"] == "image/png" and (static / i["src"]).is_file() for i in s["icons"])
-    sw = (static / "sw.js").read_text(encoding="utf-8")
-    assert all(ic["src"] in sw for ic in m["icons"])                         # offline verfügbar
+    sw = webui.Designs().service_worker()
+    assert all(f'"{ic["src"]}"' in sw for ic in m["icons"])                  # offline verfügbar

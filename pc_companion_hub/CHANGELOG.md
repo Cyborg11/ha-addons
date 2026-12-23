@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.0
+- **Design umschalten:** Unter „Ansicht“ (Auge oben rechts) wählst du jetzt das Design. **Diorama** ist die Oberfläche aus 0.55 mit dem PC als 3D-Modell, **Schlicht** das frühere Dashboard mit Ringen, Karten und Diagrammen. Die Wahl gilt je Gerät, das Handy kann also anders aussehen als der PC. Womit neue Geräte beginnen, legt die neue Option `design` fest. Auch das Suchfeld schaltet um („Design: Schlicht“).
+- **Schlicht** sieht aus wie bis 0.54 und kann, was seither dazukam: Suchen oder befehlen, Gedrückthalten bei Herunterfahren und Co., eigene Dialoge, das neue Verlaufsdiagramm mit Ablesen unter dem Finger. Links aus Meldungen führen auch dort an die richtige Stelle.
+- **Eigene Designs:** Ein Design ist ein Ordner. Mit `design.json` und einer `style.css` ist ein neues Aussehen in wenigen Zeilen gebaut; wer mehr will, ordnet die fertigen Bausteine neu an oder bringt Skripte mit. Eigene Designs liegen in Home Assistant unter `app_configs/<…>_pc_companion_hub/designs` und erscheinen ohne Neustart in der Auswahl. Hat eins einen Fehler, steht dort, welcher, und das Dashboard bleibt benutzbar. Anleitung: `DESIGNS.md`.
+- **Fix:** Auf der Seite „PC ist aus“ stand die Überschrift „Verlauf“ ohne Diagramm. Jetzt ist es da.
+- **Updates:** Seite, Skripte und Stile passen nach einem Update immer zusammen, und wiederholtes Öffnen lädt weniger nach (Dateien tragen ihre Version in der Adresse).
+
 ## 0.55.1
 - **Fix:** Bei der Rückkehr aus einem Bauteil (vor allem Ton, Zustand und Eingabe) blitzte unter der Tischkante kurz ein schwarzer Streifen auf.
 - **Fix:** Beim Zeitreisen verdeckte „Zurück zu jetzt“ die Uhrzeit am Schieber. Der Knopf steht jetzt immer auf der freien Seite. Am Desktop wird die Uhrzeit beim Ziehen nicht mehr markiert.

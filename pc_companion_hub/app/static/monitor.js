@@ -1,5 +1,6 @@
 "use strict";
-// Gesundheit & Statistik (Phase 10.7): Front „Zustand“ und ihre Seite. Die Auswertung macht der Hub bzw. der Agent; hier wird nur angezeigt.
+// Gesundheit & Statistik (Phase 10.7), Baustein health. Die Auswertung macht der Hub bzw. der Agent; hier wird nur angezeigt.
+// Die Hinweise gehen als pcc:issues auch an das Design; was sie außerhalb des Bausteins braucht, trägt data-needs="health".
 (function () {
   const dur = m => (m >= 60 ? de(m / 60, 1) + " Std." : Math.round(m) + " Min.");
   const row = (left, right) => { const d = mk("div"); d.append(mk("span", left), mk("b", right)); return d; };
@@ -10,7 +11,7 @@
     return r.ok ? r.json() : null;
   }
 
-  async function check() {                                                     // für Front und Hinweise, solange die PC-Seite zu sehen ist
+  async function check() {                                                     // nur Laufwerke, Temperaturen und Dienste: schnell, daher auch ohne offenen Baustein
     const hc = await get("api/health-check").catch(() => null);
     if (!hc) return;
     const ready = hc.supported !== false && hc.checked != null, list = hc.issues || [], box = $("mon_issues");
@@ -37,7 +38,7 @@
     if (hc.uptime_days != null) sm.append(row("Läuft seit", Math.floor(hc.uptime_days) < 1 ? "heute" : Math.floor(hc.uptime_days) + (Math.floor(hc.uptime_days) === 1 ? " Tag" : " Tagen")));
   }
 
-  async function stats() {                                                     // nur, solange die Seite „Zustand“ offen ist
+  async function stats() {                                                     // nur, solange der Baustein zu sehen ist
     const st = await get("api/stats").catch(() => null);
     if (!st) return;
     const last = st.games_weekly[st.games_weekly.length - 1];
@@ -53,6 +54,6 @@
       title: day(d.day).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) + ": " + (d.gpu_avg == null ? "keine Daten" : "im Mittel " + Math.round(d.gpu_avg) + " %, ausgelastet " + dur(d.busy_min)) })), "Mittlere Last an Tagen, an denen der PC lief.");
   }
 
-  const front = watch(document.querySelector('[data-view="dash"]'), check, 120000), page = watch($("monbox"), stats, 120000);
-  window.addEventListener("pcc:pc", () => { front.again(); page.again(); });
+  const areas = [watch('#monbox, [data-needs~="health"]', check, 120000), watch($("monbox"), stats, 120000)];
+  window.addEventListener("pcc:pc", () => areas.forEach(a => a.again()));
 })();

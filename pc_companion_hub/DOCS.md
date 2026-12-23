@@ -14,6 +14,7 @@ Zeigt die Live-Werte deines Gaming-PCs (vom [PC-Companion-Agenten](https://githu
 | `pin` | Kurze PIN für die Anmeldung am Handy, z. B. 6–8 Ziffern. Empfohlen. Nach 5 Fehlversuchen wird die Anmeldung gesperrt. |
 | `ui_token` | Langes Token als Notzugang (Anmeldefeld „Stattdessen Token eingeben“, ältere Geräte). Mindestens eines von `pin` und `ui_token` muss gesetzt sein, sonst lehnt der Hub alles ab. |
 | `public_url` | Optional: Adresse, unter der das Handy den Hub erreicht, z. B. `https://pi.<tailnet>.ts.net`. Wird für die QR-Kopplung vorgeschlagen, wenn du die Oberfläche über Home Assistant öffnest. |
+| `design` | Design für Geräte, die noch keins gewählt haben: `diorama` (Standard), `schlicht` oder der Ordnername eines eigenen Designs. Umschalten lässt es sich an jedem Gerät, siehe „Design wählen“. |
 
 ## Zusatzfunktionen des Agenten
 
@@ -35,7 +36,7 @@ Mit einem Agenten ab Phase 8 (PCCompanion, `GET /health` meldet `features`) ersc
 | Zwischenablage vom PC holen | `clipboard.allow_read: true` |
 | Job-Abbruch | die Tools (SIG, MediaAI) über `ai-core` mit `aicore.pcc` |
 | Agent-Status (System › PC-Companion) | keine (Agent mit Feature `agent_status`); nur Vollzugriff, Abfrage jede Minute, solange der Bereich offen ist |
-| FPS (auf dem Monitor im Zimmer und unter „Bildschirm“, solange ein Spiel läuft) | `fps.presentmon` mit dem Pfad zur PresentMon-exe (Intel, kostenlos) **und** das Windows-Konto in der Gruppe „Leistungsprotokollbenutzer“, siehe „FPS-Messung“ |
+| FPS (beim PC, solange ein Spiel läuft) | `fps.presentmon` mit dem Pfad zur PresentMon-exe (Intel, kostenlos) **und** das Windows-Konto in der Gruppe „Leistungsprotokollbenutzer“, siehe „FPS-Messung“ |
 
 Nur-Ansicht-Geräte sehen davon nur die Bilder (ohne Ordner, die am Agenten mit `private: true` eingetragen sind, etwa die SIG-Ausgabe), die Spiele-Bibliothek, den Job-Verlauf und den Energie-Plan (lesend); alles andere verlangt Vollzugriff.
 
@@ -88,7 +89,7 @@ Windows-Ereignisprotokollierung mit und greift nicht ins Spiel ein. Der Agent st
 3. PowerShell als Administrator: `Add-LocalGroupMember -SID S-1-5-32-559 -Member $env:USERNAME` (Gruppe „Leistungsprotokollbenutzer“),
    danach ab- und wieder anmelden. Ohne die Gruppe darf der Agent nicht messen; der Selbsttest zeigt das in der Zeile „FPS-Messung“.
 
-Der Monitor im Zimmer zeigt die FPS groß an. Unter „Bildschirm“ stehen FPS (Mittel über etwa eine Sekunde), Frametime, 1-%-Tief (99.-Perzentil der Frametime der
+Beim PC stehen, solange ein Spiel läuft, FPS (Mittel über etwa eine Sekunde), Frametime, 1-%-Tief (99.-Perzentil der Frametime der
 letzten 30 s) und die CPU-Last von PresentMon. In Home Assistant erscheinen die Sensoren „FPS“, „FPS 1 % Tief“ und „Frametime“; ohne Spiel
 sind sie „unbekannt“.
 
@@ -102,14 +103,17 @@ Der Hub kann dir über die Home-Assistant-Companion-App Nachrichten schicken. Ei
 
 Gemeldet wird: **KI-Job fertig/fehlgeschlagen** (`notify_jobs`), **PC online/offline** (`notify_pc_state`; der Zustand muss 20 s stabil sein, nach einem Herunterfahren oder Ruhezustand über den Hub gibt es keine Offline-Meldung) und **GPU zu heiß** (`notify_temp_c`, Standard 85 °C, 0 schaltet ab; nach 60 s über der Grenze, höchstens alle 30 Minuten) und **Download fertig** (`notify_steam`, Standard an): Steam hat ein Spiel oder Update fertig geladen, das mindestens eine Minute lief. Der Hub fragt danach beim Agenten nach, ob das Spiel installiert ist; ein pausierter Download wird also nicht gemeldet. Mit dem Knopf „Spiel starten“. **Claude Code** (`notify_claude`, Standard aus; Agent mit Feature `claude_code`): „Claude wartet auf dich“, wenn eine Sitzung nach mindestens `notify_claude_min` Minuten Arbeit (Standard 5) auf eine Freigabe oder Antwort wartet (mindestens 15 s, damit sofort erledigte Freigaben still bleiben), und „Claude ist fertig“, wenn sie danach zur Ruhe kommt. Danach braucht es wieder so viele Minuten Arbeit für die nächste Meldung. Der Hub fragt dafür alle 20 s beim Agenten nach. Beim Start des Hubs werden bestehende Zustände und alte Jobs nicht gemeldet.
 
-Überwachung (Phase 10.7): **KI-Job hängt vielleicht** (`notify_hang_min`, Standard 20, 0 schaltet ab): der Job meldet „läuft“, sein Fortschritt steht so lange still und die GPU bleibt unter 5 % Last; arbeitet die GPU noch, wird nicht gemeldet. **Gesundheit** (Agent mit Feature `health`): alle 5 Minuten werden Laufwerke (fast voll, SMART), ausstehender Neustart und LibreHardwareMonitor geprüft; neue Auffälligkeiten kommen als Meldung (dieselbe frühestens nach einem Tag erneut). Bei „Laufwerk wird voll“ führt der Knopf **Aufräumen** (in der Meldung und auf der PC-Seite) zu „Aufräumen“ im Bereich „Spiele“: alle Steam-Spiele nach Größe, Spiele, die seit über 90 Tagen nicht gespielt wurden, sind markiert und zusammengezählt. Antippen öffnet das Spiel mit „Deinstallieren“. Beides steht auch auf der Seite **Zustand** (Front „Zustand“ oder das Gehäuse im Zimmer), dort mit Spielzeit pro Woche, Job-Dauer im Trend und Auslastung pro Tag (nur Läufe ab etwa 0,2 Wh Strom; Auslastung aus dem 14-Tage-Verlauf).
+Überwachung (Phase 10.7): **KI-Job hängt vielleicht** (`notify_hang_min`, Standard 20, 0 schaltet ab): der Job meldet „läuft“, sein Fortschritt steht so lange still und die GPU bleibt unter 5 % Last; arbeitet die GPU noch, wird nicht gemeldet. **Gesundheit** (Agent mit Feature `health`): alle 5 Minuten werden Laufwerke (fast voll, SMART), ausstehender Neustart und LibreHardwareMonitor geprüft; neue Auffälligkeiten kommen als Meldung (dieselbe frühestens nach einem Tag erneut). Bei „Laufwerk wird voll“ führt der Knopf **Aufräumen** (in der Meldung und beim PC) zu „Aufräumen“ im Bereich „Spiele“: alle Steam-Spiele nach Größe, Spiele, die seit über 90 Tagen nicht gespielt wurden, sind markiert und zusammengezählt. Antippen öffnet das Spiel mit „Deinstallieren“. Beides steht auch auf der Seite **Zustand** (Front „Zustand“ oder das Gehäuse im Zimmer), dort mit Spielzeit pro Woche, Job-Dauer im Trend und Auslastung pro Tag (nur Läufe ab etwa 0,2 Wh Strom; Auslastung aus dem 14-Tage-Verlauf).
 
 ## Verlauf
 
-Der Hub sammelt die Kennzahlen selbst (alle 30 s je PC, 14 Tage lang, `/data/history.db`); am Agenten ist nichts zu tun. Sichtbar ist das an zwei Stellen:
+Der Hub sammelt die Kennzahlen selbst (alle 30 s je PC, 14 Tage lang, `/data/history.db`); am Agenten ist nichts zu tun. Zu sehen ist er so:
 
-- **Zeitleiste:** Die Tischkante unter dem Zimmer ist ein Lineal mit den letzten 24 Stunden, siehe „Benutzung“.
-- **Diagramme:** Auf der Seite eines Bauteils (z. B. Grafikkarte) schaltet „Live · 1 Std. · 6 Std. · 24 Std. · 7 Tage“ den Zeitraum um. Finger oder Maus auf einem Diagramm zeigen den Wert zu diesem Zeitpunkt, in allen Diagrammen der Seite zugleich. Ist der PC aus, steht der Verlauf auf der Seite „PC ist aus“.
+- **Diorama:** Die Seite eines Bauteils (z. B. Grafikkarte) schaltet mit „Live · 1 Std. · 6 Std. · 24 Std. · 7 Tage“ den Zeitraum um. Die Tischkante ist ein Lineal mit den letzten 24 Stunden, siehe „Benutzung“.
+- **Schlicht:** Die Karte „Verlauf“ unten auf dem Dashboard, Zeitraum und Messwert zur Wahl.
+- **PC ist aus:** Der Verlauf steht auf dieser Seite, in beiden Designs.
+
+Finger oder Maus auf einem Diagramm zeigen den Wert zu diesem Zeitpunkt.
 
 Der Verlauf überlebt Neustarts und Updates des Add-ons, wird aber mit dem Add-on gelöscht, wenn du es deinstallierst.
 
@@ -142,7 +146,30 @@ Bei mehreren PCs zeigt die Leiste oben je PC einen Knopf mit Statuspunkt, dazu �
 
 Die Oberfläche liegt auf Port **8099**: `http://<pi-ip>:8099/`. Beim ersten Öffnen die `pin` eingeben (oder das `ui_token`). Das Add-on läuft mit `host_network`, damit das Wake-on-LAN-Paket ins LAN gelangt; der Port lässt sich daher nicht umlegen.
 
-### Das Zimmer
+### Design wählen
+
+Das Auge oben rechts öffnet „Ansicht“, dort steht unter „Design“ die Auswahl:
+
+- **Diorama:** dein PC als 3D-Modell in einem Zimmer, im Licht der Tageszeit.
+- **Schlicht:** Ringe, Karten und Diagramme auf dunklem Grund. Zeigt mehr Zahlen auf einmal und kommt ohne 3D aus, gut für ältere Geräte.
+
+Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes Design haben als der PC. Womit neue Geräte beginnen, legt die Option `design` fest. Umschalten geht auch über das Suchfeld („Design: Schlicht“) oder die Adresse mit `?design=schlicht` am Ende. Beide Designs können dasselbe, nur stehen manche Dinge woanders:
+
+| | Diorama | Schlicht |
+|---|---|---|
+| Werte des PCs | PC: antippen, Fronten unter dem Zimmer | Dashboard |
+| Ein und aus, Ton, Anzeige, Fernbedienung, Link | PC: Einschaltknopf, Kopfhörer, Monitor, Tastatur | Steuerung › Steuern |
+| Prozesse, Zwischenablage | PC: Prozessor, Tastatur | Steuerung › Werkzeuge |
+| Szenen und Zeitpläne | Automatik | Steuerung › Automatik |
+| Selbsttest, Geräte, PC-Companion, Protokoll | System | Steuerung › Geräte und Protokoll |
+| Prompt für SIG | Bilder | Tools |
+| Galerie | Bilder | Galerie |
+
+Wo diese Anleitung „System“ oder „Automatik“ schreibt, gilt in Schlicht die rechte Spalte. Links aus Benachrichtigungen führen in jedem Design an die richtige Stelle.
+
+**Eigene Designs:** Ein Design ist ein Ordner, im kleinsten Fall mit zwei Dateien. Der Hub sucht sie in Home Assistant unter `app_configs/<…>_pc_companion_hub/designs` (in älteren Versionen `addon_configs`), dort liegt auch ein kurzer Hinweis. Voraussetzung ist ein Supervisor ab 2026.07. Wie man ein Design baut, steht in [DESIGNS.md](https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGNS.md). Ein Design kann Skripte enthalten, die im Dashboard alles dürfen, was du darfst: Nimm nur welche, denen du vertraust.
+
+### Diorama
 
 Oben auf der Seite „PC“ steht dein PC als 3D-Modell auf einem Schreibtisch. Es zeigt echte Werte:
 
@@ -153,13 +180,13 @@ Oben auf der Seite „PC“ steht dein PC als 3D-Modell auf einem Schreibtisch. 
 - **Eigenes Bild:** In der Großansicht eines Bildes hängt das Rahmen-Symbol es im Zimmer an die Wand. Es bleibt auf diesem Gerät; abnehmen lässt es sich unter „Ansicht“.
 - **Ohne 3D:** Braucht der Browser zu viel Strom oder kann er kein WebGL 2, schaltet „Zimmer in 3D zeigen“ unter „Ansicht“ das Modell ab; der Monitor bleibt. Ohne Eingabe zeichnet das Zimmer nach einer Minute seltener, im Hintergrund gar nicht.
 
-### Zeitleiste
+**Zeitleiste:** Das Lineal zeigt die letzten 24 Stunden: Das dunkle Band ist die Last (Prozessor oder Grafikkarte, was höher ist), wo nichts steht, war der PC aus. Den Schieber ziehen heißt zurückreisen: Licht, Uhr, PC, Monitor und Fronten zeigen, wie es damals war, auch welches Spiel oder welcher KI-Job lief. „Zurück zu jetzt“ oder ein Tipp auf das Zimmer beendet das, nach 45 s ohne Eingabe geschieht es von selbst. Der Knopf links spielt den ganzen Tag in 15 Sekunden ab.
 
-Das Lineal zeigt die letzten 24 Stunden: Das dunkle Band ist die Last (Prozessor oder Grafikkarte, was höher ist), wo nichts steht, war der PC aus. Den Schieber ziehen heißt zurückreisen: Licht, Uhr, PC, Monitor und Fronten zeigen, wie es damals war, auch welches Spiel oder welcher KI-Job lief. „Zurück zu jetzt“ oder ein Tipp auf das Zimmer beendet das, nach 45 s ohne Eingabe geschieht es von selbst. Der Knopf links spielt den ganzen Tag in 15 Sekunden ab.
+**Bereiche:** **PC** (Zimmer, Bauteile, Steuerung), **Spiele** (wenn der Agent Steam findet), **Bilder** (Prompt für SIG und Galerie), **Tools** (Kacheln aus `tools`, Programme des Agenten, letzte KI-Jobs), **Dateien**, **Automatik** (Szenen und Zeitpläne), **Claude** und **System** (Selbsttest, Geräte, PC-Companion, Benachrichtigungen, Praxistests, Protokoll). Am Handy stehen die letzten vier unter „Mehr“.
 
-### Bereiche
+### Schlicht
 
-**PC** (Zimmer, Bauteile, Steuerung), **Spiele** (wenn der Agent Steam findet), **Bilder** (Prompt für SIG und Galerie), **Tools** (Kacheln aus `tools`, Programme des Agenten, letzte KI-Jobs), **Dateien**, **Automatik** (Szenen und Zeitpläne), **Claude** und **System** (Selbsttest, Geräte, PC-Companion, Benachrichtigungen, Praxistests, Protokoll). Am Handy stehen die letzten vier unter „Mehr“.
+Das **Dashboard** zeigt oben, was läuft (Szenen, Spiel mit FPS, KI-Job), darunter sechs Ringe (Temperatur, Last und Grafikspeicher der Grafikkarte, Last, Arbeitsspeicher und Temperatur des Prozessors) und je Bauteil eine Karte mit der Linie der letzten zwei Minuten. Ringe und Balken werden orange und rot, wenn es warm oder voll wird. Weiter unten stehen Top 5 Programme, Strom und Kosten, Gesundheit und Statistik und der Verlauf. Die Leiste am unteren Rand führt zu **Tools**, **Steuerung** (Steuern, Automatik, Werkzeuge, Geräte und Protokoll), **Galerie**, **Spiele**, **Claude** und **Dateien**.
 
 ### Suchen oder befehlen
 
@@ -215,11 +242,11 @@ Im Bereich „Datei senden“ Ziel wählen und Dateien aussuchen; der Fortschrit
 
 ## Prompt-Inbox für SIG
 
-Prompts für den Smart Image Generator (SIG) kannst du auch ablegen, wenn der PC aus ist. Das Feld „Was soll gemalt werden?“ steht auf der Seite „PC ist aus“ und, wenn der PC läuft, unter Bilder: Text (auf Deutsch, wie im Studio) und die Anzahl Bilder (1–8). Es erscheint nur auf Geräten mit Vollzugriff und nur für PCs, deren Agent den Token des Studios hat.
+Prompts für den Smart Image Generator (SIG) kannst du auch ablegen, wenn der PC aus ist. Das Feld „Was soll gemalt werden?“ steht auf der Seite „PC ist aus“ und, wenn der PC läuft, unter Bilder (in Schlicht unter Tools): Text (auf Deutsch, wie im Studio) und die Anzahl Bilder (1–8). Es erscheint nur auf Geräten mit Vollzugriff und nur für PCs, deren Agent den Token des Studios hat.
 
 - **PC aus:** Der Hub merkt sich bis zu 20 Prompts in `/data/sig_inbox.json`. Sobald der PC online ist, gibt er sie über den Agenten an das Studio ab, den ältesten zuerst, und löscht sie danach. Läuft das Studio noch nicht (z. B. kurz nach dem Aufwecken), versucht er es nach 15 s, 30 s, 1 Min. … bis alle 5 Min. erneut; der Grund steht in der Inbox.
 - **PC an:** Der Prompt geht gleich weiter.
-- **Danach:** Den Fortschritt zeigt der Monitor im Zimmer, das fertige Bild hängt unter Bilder. Die Inbox zeigt einen Tag lang, was aus jedem Prompt wurde (ohne seinen Text): „wartet im Studio“, „läuft“, „Rückfrage im Studio“, „fertig, 2 Bilder“.
+- **Danach:** Der Job erscheint beim PC, das fertige Bild in der Galerie. Die Inbox zeigt einen Tag lang, was aus jedem Prompt wurde (ohne seinen Text): „wartet im Studio“, „läuft“, „Rückfrage im Studio“, „fertig, 2 Bilder“.
 - **Rückfrage:** Fragt das Studio nach (der Text war mehrdeutig), kommt eine Meldung mit „Studio öffnen“. Die Antwort gibst du im Studio. Solange dort eine Rückfrage offen ist, hält der Hub weitere Prompts zurück: Ein kurzer Prompt würde sonst als Antwort gelten.
 - **Abgelehnt:** Lehnt das Studio einen Prompt ab, bleibt er mit dem Grund in der Inbox, bis du ihn löschst oder „Erneut versuchen“ wählst.
 - Prompts stehen nie in Meldungen, im Protokoll oder im Log des Add-ons. Die Vorschau „So verstehe ich dich“ ist für diese Prompts aus, weil sie niemand freigeben würde. Die Nachtschicht des Studios gibt es über die Inbox nicht (das Studio sperrt sie für Agenten).
@@ -228,7 +255,7 @@ Prompts für den Smart Image Generator (SIG) kannst du auch ablegen, wenn der PC
 
 ## Tools (Kachel-Hub) und Job-Status
 
-**Jobs:** Meldet ein Programm (SIG, MediaAI) seinen Status per `report_job` an den Agenten, zeigt der Monitor im Zimmer Titel, Fortschritt, Restzeit und Vorschaubild; fertige und fehlgeschlagene Jobs bleiben 2 Minuten sichtbar. Unter „Bildschirm“ stehen dazu die wartenden Jobs mit ihrer Position und „Abbrechen“. Hält ein KI-Tool die gemeinsame GPU-Sperre von ai-core, steht dort, wer sie seit wann hält; mit der Agent-Option `gpu_lock.game_priority` hält der Agent sie, solange ein Spiel läuft, und neue KI-Jobs warten bis zum Spielende. Einbindung in die Programme: `docs/sig-integration.md` im PCCompanion-Repo.
+**Jobs:** Meldet ein Programm (SIG, MediaAI) seinen Status per `report_job` an den Agenten, zeigt das Dashboard Titel, Fortschritt, Restzeit und Vorschaubild (im Diorama auf dem Monitor); fertige und fehlgeschlagene Jobs bleiben 2 Minuten sichtbar. Unter „Bildschirm“ stehen dazu die wartenden Jobs mit ihrer Position und „Abbrechen“. Hält ein KI-Tool die gemeinsame GPU-Sperre von ai-core, steht dort, wer sie seit wann hält; mit der Agent-Option `gpu_lock.game_priority` hält der Agent sie, solange ein Spiel läuft, und neue KI-Jobs warten bis zum Spielende. Einbindung in die Programme: `docs/sig-integration.md` im PCCompanion-Repo.
 
 **Bereich „Tools“:** Kacheln für alle eigenen Web-Oberflächen, die in einem neuen Tab öffnen: die KI-Tools auf dem PC, aber auch Home Assistant, Add-ons, NAS oder Raspberry Pis. Einrichtung über die Option `tools`:
 
@@ -272,7 +299,7 @@ BIOS „Wake on LAN“ aktivieren · Netzwerkadapter: „Nur Magic Packet“ · 
 
 ## Strom und Kosten
 
-Die Front „Strom“ auf der PC-Seite zeigt die aktuelle Leistung und den Verbrauch von heute, ihre Seite Tage, Kosten, Spiele und KI-Jobs. Der Hub rechnet die Leistung von GPU und CPU (Letzteres braucht `lhm.enabled` am Agenten) in kWh um und ordnet sie dem Tag, dem laufenden KI-Job und dem laufenden Spiel zu.
+Unter „Strom“ (im Diorama eine Front auf der PC-Seite, in Schlicht eine Karte auf dem Dashboard) stehen Verbrauch und Kosten von heute, der Woche und des Monats, die letzten Tage, Spiele und KI-Jobs. Der Hub rechnet die Leistung von GPU und CPU (Letzteres braucht `lhm.enabled` am Agenten) in kWh um und ordnet sie dem Tag, dem laufenden KI-Job und dem laufenden Spiel zu.
 Mit `strompreis_ct_kwh` (ein fester Preis, z. B. `32`) kommen Kosten dazu. **Die Werte sind eine Untergrenze**, keine Zählermessung: Mainboard, Lüfter, Netzteil-Verluste und Peripherie fehlen. Für genaue Zahlen taugt eine Steckdose mit Messung in Home Assistant besser; die kWh-Sensoren des Hubs ergänzen sie.
 Mit Home-Assistant-Anbindung schreibt der Hub jede Minute `sensor.pc_companion_<pc>_kwh_heute` und `…_kosten_heute` (abschaltbar mit `energy_sensors: false`).
 
@@ -297,7 +324,7 @@ Die PWA fragt vor jeder Aktion einmal bestätigend nach. Sie meldet dich dafür 
 
 ## Fernbedienung
 
-Maus und Tastatur des PCs vom Handy (PC › Eingabe, im Zimmer die Tastatur): Touchpad (ziehen bewegt, tippen klickt), Klicks, Scrollen, Pfeile/Enter/Esc/Tab und Texteingabe. Bewusst mehrfach abgesichert: am PC standardmäßig **aus** (`remote_input.enabled: true` in der `config.yaml` des Agenten), im Add-on nur mit gesetzter **`confirm_pin`**; jede Sitzung verlangt die PIN, dauert höchstens 15 Minuten (Standard 5) und endet von selbst. Nur Vollzugriff. Öffnen und Beenden stehen im Protokoll (einzelne Eingaben und der getippte Text nicht). Es gibt keine Alt-/Windows-Tasten, Text höchstens 200 Zeichen. Wichtig: Wer das Handy mit offener Sitzung in der Hand hat, steuert den PC.
+Maus und Tastatur des PCs vom Handy (im Diorama die Tastatur antippen, in Schlicht Steuerung › Steuern): Touchpad (ziehen bewegt, tippen klickt), Klicks, Scrollen, Pfeile/Enter/Esc/Tab und Texteingabe. Bewusst mehrfach abgesichert: am PC standardmäßig **aus** (`remote_input.enabled: true` in der `config.yaml` des Agenten), im Add-on nur mit gesetzter **`confirm_pin`**; jede Sitzung verlangt die PIN, dauert höchstens 15 Minuten (Standard 5) und endet von selbst. Nur Vollzugriff. Öffnen und Beenden stehen im Protokoll (einzelne Eingaben und der getippte Text nicht). Es gibt keine Alt-/Windows-Tasten, Text höchstens 200 Zeichen. Wichtig: Wer das Handy mit offener Sitzung in der Hand hat, steuert den PC.
 
 ## Szenen
 

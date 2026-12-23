@@ -1,0 +1,8 @@
+{
+  "name": "Schlicht",
+  "description": "Ringe, Karten und Diagramme auf dunklem Grund.",
+  "order": 2,
+  "theme_color": "#070b10",
+  "styles": ["style.css"],
+  "preview": "preview.webp"
+}

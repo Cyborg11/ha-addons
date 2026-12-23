@@ -1,4 +1,4 @@
-// Contrast of text and background for every time of day through a year. The page takes its colours from the light in the room
+// Contrast of text and background in Diorama for every time of day through a year. The page takes its colours from the light in the room
 // (light.js and paintPage in stage.js), so a palette cannot be checked once by eye. Prints the worst case of each pair.
 //
 //   node dev/contrast.mjs [--json]          tests/test_frontend.py expects 4.5 for text and 3 for chart lines
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
 
-const STATIC = join(dirname(fileURLToPath(import.meta.url)), "..", "app", "static"), read = f => readFileSync(join(STATIC, f), "utf8");
+const ROOM = join(dirname(fileURLToPath(import.meta.url)), "..", "app", "designs", "diorama"), read = f => readFileSync(join(ROOM, f), "utf8");
 vm.runInThisContext(read("light.js"));
 
 // the colour rules exactly as stage.js has them

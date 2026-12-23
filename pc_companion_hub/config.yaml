@@ -1,5 +1,5 @@
 name: "PC-Companion Hub"
-version: "0.55.1"
+version: "0.56.0"
 slug: pc_companion_hub
 description: "Dashboard und Wake-on-LAN für den PC-Companion-Agenten (Gaming-PC)"
 url: "https://github.com/Cyborg11/PCCompanion"
@@ -16,6 +16,8 @@ homeassistant_api: true
 ingress_port: 8099
 panel_icon: mdi:monitor-dashboard
 panel_title: PC-Companion
+map:
+  - app_config:rw          # eigene Designs: /config/designs (DESIGNS.md)
 ports:
   8099/tcp: 8099
 ports_description:
@@ -46,6 +48,7 @@ options:
   tailscale_authkey: ""
   tailscale_hostname: "pc-companion"
   tools: []
+  design: "diorama"
 schema:
   agent_host: str?
   agent_port: port?
@@ -90,3 +93,4 @@ schema:
       on_pc: bool?
       check: bool?
   tools_check: bool?
+  design: str?

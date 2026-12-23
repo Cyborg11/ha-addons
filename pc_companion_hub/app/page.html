@@ -1,0 +1,34 @@
+<!-- Frame of every page. webui.py fills in the design (head, layout, scripts) and the parts that belong to all of them.
+     The rule at the top lets the old page fade into the new one when the design changes. It has to stand before everything else: phones look
+     for it as soon as they have read the line about the viewport, and without it they skip the fade. -->
+<!doctype html>
+<html lang="de" data-design="{{design}}">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto;types:design}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="{{theme}}">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-maskable-192.png">
+{{head}}
+<title>PC-Companion</title>
+</head>
+<body>
+{{icons}}
+
+{{layout}}
+
+<!-- always there, whatever the design looks like -->
+{{display}}
+{{windows}}
+
+<!-- blocks this design does not use: out of sight, but the scripts find their elements -->
+<div id="spare" hidden>
+{{spare}}
+</div>
+
+<script type="application/json" id="design_data">{{data}}</script>
+{{scripts}}
+</body>
+</html>
