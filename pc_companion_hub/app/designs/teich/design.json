@@ -1,0 +1,10 @@
+{
+  "name": "Teich",
+  "description": "Dein PC als lebendiger Teich: Programme sind Kois, Bauteile Seerosenblätter, Downloads fallen als Regen.",
+  "extends": "schlicht",
+  "order": 3,
+  "theme_color": "#0b3a39",
+  "preload": ["fonts/commissioner.woff2", "fonts/commissioner-flair.woff2"],
+  "styles": ["style.css"],
+  "scripts": ["water.js", "day.js", "koi.js", "pond.js", "reeds.js", "land.js"]
+}

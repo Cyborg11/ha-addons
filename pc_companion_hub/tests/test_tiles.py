@@ -186,7 +186,7 @@ def test_frontend_uses_only_fixed_icons_and_text_nodes():
 
 
 def test_offline_page_shows_tiles_not_on_pc():
-    for design in ("diorama", "schlicht"):
+    for design in ("diorama", "schlicht", "teich"):
         html = webui.Designs().page(design)[0]
         off = html[html.index('<section id="offline"'):html.index('<section id="waking"')]
         assert 'id="offtools"' in off and 'id="offtiles"' in off                 # Kacheln auch bei ausgeschaltetem PC

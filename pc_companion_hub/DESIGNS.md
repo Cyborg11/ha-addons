@@ -1,6 +1,6 @@
 # Eigene Designs: Nachschlagewerk
 
-Ein Design bestimmt, wie das Dashboard aussieht und wo etwas steht. Was es kann, bleibt in jedem Design gleich. Mitgeliefert sind **Diorama** (der PC als 3D-Modell) und **Schlicht** (Ringe, Karten, Diagramme). Ein eigenes Design ist ein Ordner, im kleinsten Fall mit zwei Dateien.
+Ein Design bestimmt, wie das Dashboard aussieht und wo etwas steht. Was es kann, bleibt in jedem Design gleich. Mitgeliefert sind **Diorama** (der PC als 3D-Modell), **Schlicht** (Ringe, Karten, Diagramme) und **Teich** (der PC als Koi-Teich). Ein eigenes Design ist ein Ordner, im kleinsten Fall mit zwei Dateien.
 
 **Zum ersten Mal hier?** [DESIGN-GUIDE.md](DESIGN-GUIDE.md) führt Schritt für Schritt vom einfachen zum aufwendigen Design und sagt, wie ein Agent dabei vorgeht. Diese Seite hier ist zum Nachschlagen.
 
@@ -62,7 +62,7 @@ Es gibt drei Stufen, jede baut auf der vorigen auf:
 |---|---|
 | `name` | Name in der Auswahl, höchstens 40 Zeichen |
 | `description` | ein Satz dazu, höchstens 200 Zeichen |
-| `extends` | Grunddesign: `schlicht`, `diorama` oder ein eigenes. Von dort kommen Layout, Bausteine und Stile, soweit das Design nichts Eigenes mitbringt. Die Skripte des Grunddesigns laufen nur mit, solange auch sein Layout gilt |
+| `extends` | Grunddesign: `schlicht`, `diorama`, `teich` oder ein eigenes. Von dort kommen Layout, Bausteine und Stile, soweit das Design nichts Eigenes mitbringt. Die Skripte des Grunddesigns laufen nur mit, solange auch sein Layout gilt |
 | `theme_color` | Farbe der Browser-Leiste am Handy, Form `#1a2b3c` |
 | `styles` | Liste der Stildateien. Ohne Angabe: `style.css`, falls vorhanden |
 | `scripts` | Liste der Skripte in Ladereihenfolge. Ohne Angabe: `script.js`, falls vorhanden |

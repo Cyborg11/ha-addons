@@ -1,0 +1,274 @@
+<!-- Teich: the page is a pond in a gravel garden. Water (canvas, pads, koi) lies still behind everything, the land with the content slides
+     over it: from below on a phone, from the right on a desktop. Between both runs one shoreline (#coast). The blocks stand on the land.
+     Live values come from the hub without a script; pond.js, reeds.js and land.js add the water, the day and the parts. -->
+<canvas id="pond" aria-hidden="true"></canvas>
+
+<header id="top">
+  <div id="who">
+    <b id="host">PC-Companion</b>
+    <span id="badge" data-online="uptime">…</span>
+    <span id="tk_state" class="sr" role="status"></span>
+  </div>
+  <div class="tools">
+    <button class="icon" data-do="search" type="button" title="Suchen oder befehlen (Strg K)" aria-label="Suchen oder befehlen" hidden><svg class="i"><use href="#i-search"/></svg></button>
+    <button class="icon" data-do="view" type="button" title="Ansicht und Design" aria-label="Ansicht und Design" aria-haspopup="dialog"><svg class="i"><use href="#i-eye"/></svg></button>
+  </div>
+</header>
+
+<nav id="tabs" hidden aria-label="Bereiche">
+  <button data-tab="dash" type="button"><svg class="i"><use href="#i-pc"/></svg><span>PC</span></button>
+  <button data-tab="steam" data-feature="steam" type="button" hidden><svg class="i"><use href="#i-games"/></svg><span>Spiele</span></button>
+  <button data-tab="gallery" data-feature="gallery sig_send" type="button" hidden><svg class="i"><use href="#i-gallery"/></svg><span>Bilder</span></button>
+  <button data-tab="tools" type="button"><svg class="i"><use href="#i-tools"/></svg><span>Tools</span></button>
+  <button data-tab="files" class="second full" data-hint="Senden, ansehen, laden" type="button"><svg class="i"><use href="#i-files"/></svg><span>Dateien</span></button>
+  <button data-tab="auto" class="second full" data-hint="Szenen und Zeitpläne" type="button"><svg class="i"><use href="#i-auto"/></svg><span>Automatik</span></button>
+  <button data-tab="claude" class="second full" data-hint="Sitzungen am PC" data-feature="claude_code" type="button" hidden><svg class="i"><use href="#i-claude"/></svg><span>Claude</span></button>
+  <button data-tab="system" class="second full" data-hint="Selbsttest, Geräte, Protokoll" type="button"><svg class="i"><use href="#i-system"/></svg><span>System</span></button>
+  <button id="more_open" class="full" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-more"/></svg><span>Mehr</span></button>
+</nav>
+
+<!-- on the water -->
+<section id="water" hidden aria-label="Dein PC als Teich">
+  <!-- data-pad: pond.js moves the pad; its rim shows data-fill, its colour data-level -->
+  <button class="pad" data-pad="gpu" data-do="part:gpu" data-level="gpu.temp" data-fill="gpu.load" type="button">
+    <span>Grafikkarte</span><b><span data-value="gpu.load">–</span><i data-unit="gpu.load"></i></b><small data-text="gpu.temp"></small>
+  </button>
+  <button class="pad" data-pad="cpu" data-do="part:cpu" data-level="cpu.temp" data-fill="cpu.load" type="button">
+    <span>Prozessor</span><b><span data-value="cpu.load">–</span><i data-unit="cpu.load"></i></b><small data-text="cpu.temp"></small>
+  </button>
+  <button class="pad" data-pad="ram" data-do="part:ram" data-level="ram.load" data-fill="ram.load" type="button">
+    <span>Speicher</span><b><span data-value="ram.load">–</span><i data-unit="ram.load"></i></b><small data-text="ram.used"></small>
+  </button>
+  <button class="pad" data-pad="net" data-do="part:net" type="button">
+    <span>Netz</span><b><span data-value="net.down">–</span></b><small data-unit="net.down"></small>
+  </button>
+  <button class="pad" data-pad="disk" data-do="part:disk" type="button">
+    <span>Platten</span><b><span data-value="disk.free">–</span></b><small><span data-unit="disk.free"></span> frei</small>
+  </button>
+  <button class="pad" data-pad="energy" data-do="part:energy" data-if="pc.power" type="button">
+    <span>Strom</span><b><span data-value="pc.power">–</span></b><small>Watt</small>
+  </button>
+  <button class="pad" data-pad="health" data-do="part:health" data-needs="health" type="button"><span id="tk_health">Zustand</span></button>
+
+  <button id="tk_boat" data-do="part:screen" type="button" hidden><img id="tk_boatpic" alt=""><b></b><span class="sr">KI-Job ansehen</span></button>
+  <div id="tk_tags" aria-hidden="true"></div>
+  <p id="tk_hint" hidden><span></span><button class="icon" type="button" aria-label="Hinweis schließen"><svg class="i"><use href="#i-close"/></svg></button></p>
+</section>
+<div id="tk_ice" hidden><b></b><span></span></div>
+
+<!-- the last 24 hours as reeds on the bank -->
+<section id="reeds" hidden aria-label="Die letzten 24 Stunden">
+  <div id="tk_day" role="slider" tabindex="0" aria-label="Zeitpunkt in den letzten 24 Stunden" aria-valuemin="-1440" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Jetzt"><canvas></canvas><i></i><output aria-hidden="true" hidden></output></div>
+  <button id="tk_now" type="button" hidden>Zurück zu jetzt</button>
+</section>
+
+<div id="coast" aria-hidden="true"></div>
+<div id="land">
+  <nav id="pcbar" hidden aria-label="PC wählen"></nav>
+  <div id="warn" class="note warn" hidden>Die Versionen von Agent und Hub passen nicht zusammen. Bitte beide aktualisieren.</div>
+
+  <!-- include login -->
+  <!-- include overview -->
+  <!-- include offline -->
+  <!-- include waking -->
+
+  <main id="live" hidden>
+    <!-- data-area: older links lead to "ctrl" -->
+    <div class="view" data-view="dash" data-area="ctrl">
+      <div id="tk_home">
+        <div id="tk_notes"></div>
+        <section class="block full" id="tk_keys">
+          <h2>Steuern</h2>
+          <div class="btns">
+            <button data-do="part:audio" type="button"><svg class="i"><use href="#i-audio"/></svg>Ton</button>
+            <button data-do="part:screen" type="button"><svg class="i"><use href="#i-screen"/></svg>Bildschirm</button>
+            <button data-do="part:input" type="button"><svg class="i"><use href="#i-input"/></svg>Eingabe</button>
+            <button data-do="part:power" type="button"><svg class="i"><use href="#i-power"/></svg>Ein/Aus</button>
+          </div>
+        </section>
+        <!-- include job -->
+        <!-- include fps -->
+        <!-- include gpulock -->
+        <!-- include scene-buttons -->
+        <div id="tk_top_home"><div id="tk_top">
+          <!-- include top -->
+        </div></div>
+        <div id="tk_hist_home"><div id="tk_hist">
+          <!-- include history -->
+        </div></div>
+        <details class="block fold" id="tk_legend">
+          <summary>So liest du den Teich</summary>
+          <dl>
+            <div><dt>Koi</dt><dd>Ein laufendes Programm. Groß heißt viel Speicher (Arbeits- und Grafikspeicher), schnell heißt viel Last. Tipp einen an, dann siehst du die Werte.</dd></div>
+            <div><dt>Seerosenblatt</dt><dd>Ein Bauteil. Der Rand füllt sich mit der Auslastung, bei Hitze oder Platzmangel färbt sich das Blatt wie im Herbst.</dd></div>
+            <div><dt>Lotus</dt><dd>Der Zustand des PCs. Weit offen heißt, alles ist in Ordnung. Je mehr er sich schließt, desto dringender ist ein Hinweis.</dd></div>
+            <div><dt>Regen</dt><dd>Daten aus dem Netz. Je schneller der Download, desto mehr Tropfen.</dd></div>
+            <div><dt>Schilf</dt><dd>Die letzten 24 Stunden: Höhe ist die Last der Grafikkarte, Farbe ihre Temperatur. Zieh darüber, dann zeigen Blätter und Licht diesen Moment.</dd></div>
+            <div><dt>Bild auf dem Wasser</dt><dd>Ein KI-Job. Er treibt ans andere Ufer, dort ist er fertig.</dd></div>
+            <div><dt>Eis</dt><dd>Der PC ist aus. Halt den Finger darauf, dann taut es und der PC startet.</dd></div>
+          </dl>
+        </details>
+      </div>
+
+      <div id="tk_parts" hidden>
+        <section class="part" data-part="gpu" hidden>
+          <h1>Grafikkarte <span data-value="gpu.name"></span></h1>
+          <dl class="tk-figs">
+            <div data-level="gpu.load 101 102"><dt>Last</dt><dd><b data-value="gpu.load"></b> <i data-unit="gpu.load"></i></dd><dd class="bar"><i data-fill="gpu.load"></i></dd></div>
+            <div data-level="gpu.temp"><dt>Temperatur</dt><dd><b data-value="gpu.temp"></b> <i data-unit="gpu.temp"></i></dd><dd class="bar"><i data-fill="gpu.temp"></i></dd></div>
+            <div data-if="gpu.power" data-level="gpu.power 101 102"><dt>Leistung</dt><dd><b data-value="gpu.power"></b> <i data-unit="gpu.power"></i></dd><dd class="bar"><i data-fill="gpu.power"></i></dd></div>
+            <div data-level="gpu.vram"><dt>Grafikspeicher</dt><dd><b data-value="gpu.vram"></b> <i data-unit="gpu.vram"></i></dd><dd class="bar"><i data-fill="gpu.vram"></i></dd></div>
+          </dl>
+          <canvas data-line="gpu.load gpu.temp"></canvas>
+          <p class="legend"><span class="k1">Last</span><span class="k2">Temperatur</span></p>
+          <dl class="tk-more">
+            <div data-if="gpu.clock"><dt>Takt</dt><dd data-text="gpu.clock"></dd></div>
+            <div data-if="gpu.fan"><dt>Lüfter</dt><dd><span data-text="gpu.fan"></span><span data-if="gpu.fan_rpm">, <span data-text="gpu.fan_rpm"></span></span></dd></div>
+            <div data-if="gpu.mem_temp"><dt>Temperatur des Speichers</dt><dd data-text="gpu.mem_temp"></dd></div>
+          </dl>
+          <div data-slot="top" data-kind="0"></div>
+          <div data-slot="hist" data-metric="0"></div>
+        </section>
+
+        <section class="part" data-part="cpu" hidden>
+          <h1>Prozessor</h1>
+          <dl class="tk-figs">
+            <div data-level="cpu.load"><dt>Last</dt><dd><b data-value="cpu.load"></b> <i data-unit="cpu.load"></i></dd><dd class="bar"><i data-fill="cpu.load"></i></dd></div>
+            <div data-if="cpu.temp" data-level="cpu.temp"><dt>Temperatur</dt><dd><b data-value="cpu.temp"></b> <i data-unit="cpu.temp"></i></dd><dd class="bar"><i data-fill="cpu.temp"></i></dd></div>
+          </dl>
+          <canvas data-line="cpu.load"></canvas>
+          <h2>Jeder Thread</h2>
+          <div class="cores" data-each="cores" aria-hidden="true"><template><i data-fill=".load"></i></template></div>
+          <dl class="tk-more">
+            <div data-if="cpu.clock"><dt>Takt</dt><dd data-text="cpu.clock"></dd></div>
+            <div data-if="cpu.power"><dt>Leistung</dt><dd data-text="cpu.power"></dd></div>
+          </dl>
+          <div data-slot="top" data-kind="1"></div>
+          <!-- include processes -->
+          <div data-slot="hist" data-metric="4"></div>
+        </section>
+
+        <section class="part" data-part="ram" hidden>
+          <h1>Arbeitsspeicher</h1>
+          <dl class="tk-figs">
+            <div data-level="ram.used"><dt>Belegt</dt><dd><b data-value="ram.used"></b> <i data-unit="ram.used"></i></dd><dd class="bar"><i data-fill="ram.used"></i></dd></div>
+            <div><dt>Frei</dt><dd><b data-value="ram.free"></b> <i data-unit="ram.free"></i></dd><dd><small>von <span data-text="ram.total"></span></small></dd></div>
+          </dl>
+          <canvas data-line="ram.load"></canvas>
+          <dl class="tk-more"><div data-if="ram.temp"><dt>Temperatur der Module</dt><dd data-text="ram.temp"></dd></div></dl>
+          <div data-slot="top" data-kind="2"></div>
+          <div data-slot="hist" data-metric="5"></div>
+        </section>
+
+        <section class="part" data-part="disk" hidden>
+          <h1>Laufwerke</h1>
+          <div class="tk-disks" data-each="disks"><template>
+            <div data-level=".load 85 95"><p><b data-value=".name"></b><span><span data-text=".free"></span> frei von <span data-text=".total"></span></span></p><div class="bar"><i data-fill=".load"></i></div></div>
+          </template></div>
+          <div class="tk-more" data-each="drives" data-optional><h2>Temperatur</h2><template><p data-level=".temp 50 60"><span data-value=".name"></span><b data-text=".temp"></b></p></template></div>
+          <div data-slot="top" data-kind="3"></div>
+        </section>
+
+        <section class="part" data-part="net" hidden>
+          <h1>Netzwerk</h1>
+          <dl class="tk-figs">
+            <div><dt>Download</dt><dd><b data-value="net.down"></b> <i data-unit="net.down"></i></dd></div>
+            <div><dt>Upload</dt><dd><b data-value="net.up"></b> <i data-unit="net.up"></i></dd></div>
+          </dl>
+          <canvas data-line="net.down net.up"></canvas>
+          <p class="legend"><span class="k1">Download</span><span class="k3">Upload</span></p>
+          <div data-slot="top" data-kind="4"></div>
+        </section>
+
+        <section class="part" data-part="energy" hidden>
+          <h1>Strom <span><span data-text="pc.power"></span> gerade</span></h1>
+          <!-- include energy -->
+        </section>
+
+        <section class="part" data-part="health" hidden>
+          <h1>Zustand</h1>
+          <!-- include health -->
+        </section>
+
+        <section class="part" data-part="screen" hidden>
+          <h1>Bildschirm</h1>
+          <div id="tk_job"></div>
+          <p id="tk_nojob" class="empty" hidden>Gerade läuft kein KI-Job.</p>
+          <!-- include screen -->
+          <!-- include displaymode -->
+        </section>
+
+        <section class="part full" data-part="audio" hidden>
+          <h1>Ton</h1>
+          <!-- include media -->
+          <!-- include audio-output -->
+        </section>
+
+        <section class="part full" data-part="input" hidden>
+          <h1>Eingabe</h1>
+          <!-- include remote -->
+          <!-- include link -->
+          <!-- include clipboard -->
+        </section>
+
+        <section class="part full" data-part="power" hidden>
+          <h1>Ein und aus</h1>
+          <!-- include power -->
+          <!-- include powerplan -->
+        </section>
+      </div>
+    </div>
+
+    <div class="view" data-view="steam" hidden>
+      <!-- include playing -->
+      <!-- include games -->
+      <!-- include downloads -->
+      <!-- include cleanup -->
+    </div>
+
+    <div class="view" data-view="gallery" hidden>
+      <!-- include prompt -->
+      <!-- include gallery -->
+    </div>
+
+    <div class="view" data-view="tools" hidden>
+      <!-- include tiles -->
+      <div class="columns">
+        <!-- include programs -->
+        <!-- include job-history -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="files" hidden>
+      <div class="vhead"><h1>Dateien</h1></div>
+      <div class="columns">
+        <!-- include upload -->
+        <!-- include browse -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="auto" hidden>
+      <div class="vhead"><h1>Automatik</h1></div>
+      <div class="columns">
+        <!-- include scenes -->
+        <!-- include schedules -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="claude" hidden>
+      <!-- include claude -->
+    </div>
+
+    <div class="view full" data-view="system" hidden>
+      <div class="vhead"><h1>System</h1></div>
+      <div class="columns">
+        <!-- include selftest -->
+        <!-- include devices -->
+        <!-- include companion -->
+        <!-- include notify -->
+        <!-- include practice -->
+        <!-- include audit -->
+      </div>
+    </div>
+  </main>
+</div>

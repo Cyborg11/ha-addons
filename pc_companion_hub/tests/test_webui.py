@@ -113,7 +113,7 @@ def test_smallest_design_is_two_files(client):
         assert sheets == ["base.css", "designs/schlicht/style.css", "designs/papier/style.css"], "own rules come last and win"
         entry = {d["id"]: d for d in data_of(page)["list"]}["papier"]
         assert entry == {"id": "papier", "name": "Papier", "text": "", "own": True, "error": "", "theme": "", "preview": ""}
-        assert [d["id"] for d in data_of(page)["list"]] == ["diorama", "schlicht", "papier"]
+        assert [d["id"] for d in data_of(page)["list"]] == ["diorama", "schlicht", "teich", "papier"]
 
 
 def test_change_shows_without_a_restart(client):

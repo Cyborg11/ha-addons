@@ -14,7 +14,7 @@ Zeigt die Live-Werte deines Gaming-PCs (vom [PC-Companion-Agenten](https://githu
 | `pin` | Kurze PIN für die Anmeldung am Handy, z. B. 6–8 Ziffern. Empfohlen. Nach 5 Fehlversuchen wird die Anmeldung gesperrt. |
 | `ui_token` | Langes Token als Notzugang (Anmeldefeld „Stattdessen Token eingeben“, ältere Geräte). Mindestens eines von `pin` und `ui_token` muss gesetzt sein, sonst lehnt der Hub alles ab. |
 | `public_url` | Optional: Adresse, unter der das Handy den Hub erreicht, z. B. `https://pi.<tailnet>.ts.net`. Wird für die QR-Kopplung vorgeschlagen, wenn du die Oberfläche über Home Assistant öffnest. |
-| `design` | Design für Geräte, die noch keins gewählt haben: `diorama` (Standard), `schlicht` oder der Ordnername eines eigenen Designs. Umschalten lässt es sich an jedem Gerät, siehe „Design wählen“. |
+| `design` | Design für Geräte, die noch keins gewählt haben: `diorama` (Standard), `schlicht`, `teich` oder der Ordnername eines eigenen Designs. Umschalten lässt es sich an jedem Gerät, siehe „Design wählen“. |
 
 ## Zusatzfunktionen des Agenten
 
@@ -111,7 +111,8 @@ Der Hub sammelt die Kennzahlen selbst (alle 30 s je PC, 14 Tage lang, `/data/his
 
 - **Diorama:** Die Seite eines Bauteils (z. B. Grafikkarte) schaltet mit „Live · 1 Std. · 6 Std. · 24 Std. · 7 Tage“ den Zeitraum um. Die Tischkante ist ein Lineal mit den letzten 24 Stunden, siehe „Benutzung“.
 - **Schlicht:** Die Karte „Verlauf“ unten auf dem Dashboard, Zeitraum und Messwert zur Wahl.
-- **PC ist aus:** Der Verlauf steht auf dieser Seite, in beiden Designs.
+- **Teich:** Die Karte „Verlauf“ auf der PC-Seite und auf den Seiten von Grafikkarte, Prozessor und Arbeitsspeicher. Das Schilf am Ufer zeigt die letzten 24 Stunden, siehe „Benutzung“.
+- **PC ist aus:** Der Verlauf steht auf dieser Seite, in allen Designs.
 
 Finger oder Maus auf einem Diagramm zeigen den Wert zu diesem Zeitpunkt.
 
@@ -148,22 +149,23 @@ Die Oberfläche liegt auf Port **8099**: `http://<pi-ip>:8099/`. Beim ersten Öf
 
 ### Design wählen
 
-Das Auge oben rechts öffnet „Ansicht“, dort steht unter „Design“ die Auswahl:
+Das Auge oben rechts (im Teich am Desktop oben links) öffnet „Ansicht“, dort steht unter „Design“ die Auswahl:
 
 - **Diorama:** dein PC als 3D-Modell in einem Zimmer, im Licht der Tageszeit.
 - **Schlicht:** Ringe, Karten und Diagramme auf dunklem Grund. Zeigt mehr Zahlen auf einmal und kommt ohne 3D aus, gut für ältere Geräte.
+- **Teich:** dein PC als Koi-Teich. Programme sind Kois, Bauteile Seerosenblätter, das Schilf zeigt die letzten 24 Stunden. Was wofür steht, erklärt „So liest du den Teich“ unten auf der PC-Seite.
 
-Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes Design haben als der PC. Womit neue Geräte beginnen, legt die Option `design` fest. Umschalten geht auch über das Suchfeld („Design: Schlicht“) oder die Adresse mit `?design=schlicht` am Ende. Beide Designs können dasselbe, nur stehen manche Dinge woanders:
+Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes Design haben als der PC. Womit neue Geräte beginnen, legt die Option `design` fest. Umschalten geht auch über das Suchfeld („Design: Schlicht“) oder die Adresse mit `?design=schlicht` am Ende. Alle Designs können dasselbe, nur stehen manche Dinge woanders:
 
-| | Diorama | Schlicht |
-|---|---|---|
-| Werte des PCs | PC: antippen, Fronten unter dem Zimmer | Dashboard |
-| Ein und aus, Ton, Anzeige, Fernbedienung, Link | PC: Einschaltknopf, Kopfhörer, Monitor, Tastatur | Steuerung › Steuern |
-| Prozesse, Zwischenablage | PC: Prozessor, Tastatur | Steuerung › Werkzeuge |
-| Szenen und Zeitpläne | Automatik | Steuerung › Automatik |
-| Selbsttest, Geräte, PC-Companion, Protokoll | System | Steuerung › Geräte und Protokoll |
-| Prompt für SIG | Bilder | Tools |
-| Galerie | Bilder | Galerie |
+| | Diorama | Schlicht | Teich |
+|---|---|---|---|
+| Werte des PCs | PC: antippen, Fronten unter dem Zimmer | Dashboard | PC: Seerosenblatt antippen |
+| Ein und aus, Ton, Anzeige, Fernbedienung, Link | PC: Einschaltknopf, Kopfhörer, Monitor, Tastatur | Steuerung › Steuern | PC: Tasten unter „Steuern“ |
+| Prozesse, Zwischenablage | PC: Prozessor, Tastatur | Steuerung › Werkzeuge | PC: Prozessor, Eingabe |
+| Szenen und Zeitpläne | Automatik | Steuerung › Automatik | Automatik |
+| Selbsttest, Geräte, PC-Companion, Protokoll | System | Steuerung › Geräte und Protokoll | System |
+| Prompt für SIG | Bilder | Tools | Bilder |
+| Galerie | Bilder | Galerie | Bilder |
 
 Wo diese Anleitung „System“ oder „Automatik“ schreibt, gilt in Schlicht die rechte Spalte. Links aus Benachrichtigungen führen in jedem Design an die richtige Stelle.
 
@@ -188,6 +190,20 @@ Oben auf der Seite „PC“ steht dein PC als 3D-Modell auf einem Schreibtisch. 
 
 Das **Dashboard** zeigt oben, was läuft (Szenen, Spiel mit FPS, KI-Job), darunter sechs Ringe (Temperatur, Last und Grafikspeicher der Grafikkarte, Last, Arbeitsspeicher und Temperatur des Prozessors) und je Bauteil eine Karte mit der Linie der letzten zwei Minuten. Ringe und Balken werden orange und rot, wenn es warm oder voll wird. Weiter unten stehen Top 5 Programme, Strom und Kosten, Gesundheit und Statistik und der Verlauf. Die Leiste am unteren Rand führt zu **Tools**, **Steuerung** (Steuern, Automatik, Werkzeuge, Geräte und Protokoll), **Galerie**, **Spiele**, **Claude** und **Dateien**.
 
+### Teich
+
+Die Seite „PC“ ist ein Teich von oben, das Ufer trägt die Knöpfe und Karten. Am Handy schiebt es sich beim Scrollen über das Wasser, am Desktop steht es rechts daneben.
+
+- **Seerosenblätter** sind Bauteile. Der Rand füllt sich mit der Auslastung, bei Hitze oder Platzmangel färbt sich das Blatt wie im Herbst. Antippen öffnet die Seite des Bauteils. Ton, Bildschirm, Eingabe und Ein/Aus öffnen die Tasten unter „Steuern“, zurück geht es mit „Teich“ oder der Zurück-Taste.
+- **Kois** sind die Programme, die den PC gerade am meisten beschäftigen: groß heißt viel Arbeits- und Grafikspeicher, schnell heißt viel Last. Antippen nennt Name und Werte. Der Hub fragt sie beim Öffnen ab und danach etwa alle eineinhalb Minuten, bei einem angetippten Koi öfter. Lange aufs Wasser drücken füttert sie.
+- **Lotus:** Zustand des PCs. Weit offen heißt, alles ist in Ordnung; je mehr er sich schließt, desto dringender ist ein Hinweis.
+- **Regen** sind Daten aus dem Netz, ein **Bild auf dem Wasser** ist ein KI-Job: Am anderen Ufer ist er fertig.
+- **Schilf:** die letzten 24 Stunden, Höhe ist die Last der Grafikkarte, Farbe ihre Temperatur. Wo nichts wächst, war der PC aus. Darüberziehen (oder die Pfeiltasten) zeigt Blätter und Licht zu diesem Zeitpunkt. „Zurück zu jetzt“ beendet das, nach 45 s ohne Eingabe geschieht es von selbst.
+- **Eis:** Der PC ist aus. Den Finger oder die Maustaste etwa eine Sekunde auf dem Eis halten weckt ihn, der Knopf „PC aufwecken“ auch. Nur mit Vollzugriff.
+- **Licht:** wie draußen, nachts steht der Mond in seiner heutigen Phase im Wasser. Unter „Ansicht“ lassen sich „Immer Tag“ und „Immer Nacht“ wählen, „Wasser bewegt sich“ abschalten und Geräusche einschalten. Ohne Eingabe zeichnet der Teich seltener, im Hintergrund gar nicht. Ohne WebGL 2 bleiben Blätter und Werte, Kois und Eis fehlen.
+
+Die Bereiche sind dieselben wie im Diorama.
+
 ### Suchen oder befehlen
 
 Die Lupe oben (am PC Strg K oder „/“) öffnet ein Feld für alles: Spiele, Programme, Szenen, Kacheln, Bauteile und Befehle wie „sperren“ oder „stumm“. Es versteht auch „in 30 Minuten aus“, „Lautstärke 40“ und Adressen (öffnen am PC). Anderer Text geht als Prompt an SIG oder in die Zwischenablage des PCs. Nur mit Vollzugriff.
@@ -204,7 +220,7 @@ Für ein altes Handy oder Tablet am Ladekabel: eine ruhige Vollbild-Anzeige auf 
 GPU-Temperatur, VRAM, CPU-Last), dem laufenden KI-Job mit Vorschaubild und, während eines Spiels mit FPS-Messung, den FPS. Ist der PC aus,
 zeigt sie „zuletzt online“, die letzten Werte und die Kacheln, die nicht auf dem PC laufen (z. B. Home Assistant, NAS).
 
-- **Öffnen:** „Ansicht“ (Auge oben rechts) › Dauer-Display (öffnet die Anzeige im Vollbild) oder die Adresse mit `#display` am Ende, z. B.
+- **Öffnen:** „Ansicht“ (Auge oben) › Dauer-Display (öffnet die Anzeige im Vollbild) oder die Adresse mit `#display` am Ende, z. B.
   als Lesezeichen. Bei der QR-Kopplung unter „Rechte des neuen Geräts“ **Dauer-Display** wählen: Das Gerät bekommt „Nur ansehen“ und
   öffnet nach dem Scannen gleich die Anzeige. Das Gerät merkt sich die Anzeige und öffnet sie auch nach dem Neuladen wieder.
 - **Einstellungen:** Ein Tipp auf die Anzeige zeigt eine Leiste mit „Nachts dimmen“ (Zeitfenster, Standard 22:00–07:00, je Gerät
@@ -299,7 +315,7 @@ BIOS „Wake on LAN“ aktivieren · Netzwerkadapter: „Nur Magic Packet“ · 
 
 ## Strom und Kosten
 
-Unter „Strom“ (im Diorama eine Front auf der PC-Seite, in Schlicht eine Karte auf dem Dashboard) stehen Verbrauch und Kosten von heute, der Woche und des Monats, die letzten Tage, Spiele und KI-Jobs. Der Hub rechnet die Leistung von GPU und CPU (Letzteres braucht `lhm.enabled` am Agenten) in kWh um und ordnet sie dem Tag, dem laufenden KI-Job und dem laufenden Spiel zu.
+Unter „Strom“ (im Diorama eine Front auf der PC-Seite, in Schlicht eine Karte auf dem Dashboard, im Teich das Blatt „Strom“) stehen Verbrauch und Kosten von heute, der Woche und des Monats, die letzten Tage, Spiele und KI-Jobs. Der Hub rechnet die Leistung von GPU und CPU (Letzteres braucht `lhm.enabled` am Agenten) in kWh um und ordnet sie dem Tag, dem laufenden KI-Job und dem laufenden Spiel zu.
 Mit `strompreis_ct_kwh` (ein fester Preis, z. B. `32`) kommen Kosten dazu. **Die Werte sind eine Untergrenze**, keine Zählermessung: Mainboard, Lüfter, Netzteil-Verluste und Peripherie fehlen. Für genaue Zahlen taugt eine Steckdose mit Messung in Home Assistant besser; die kWh-Sensoren des Hubs ergänzen sie.
 Mit Home-Assistant-Anbindung schreibt der Hub jede Minute `sensor.pc_companion_<pc>_kwh_heute` und `…_kosten_heute` (abschaltbar mit `energy_sensors: false`).
 
@@ -324,7 +340,7 @@ Die PWA fragt vor jeder Aktion einmal bestätigend nach. Sie meldet dich dafür 
 
 ## Fernbedienung
 
-Maus und Tastatur des PCs vom Handy (im Diorama die Tastatur antippen, in Schlicht Steuerung › Steuern): Touchpad (ziehen bewegt, tippen klickt), Klicks, Scrollen, Pfeile/Enter/Esc/Tab und Texteingabe. Bewusst mehrfach abgesichert: am PC standardmäßig **aus** (`remote_input.enabled: true` in der `config.yaml` des Agenten), im Add-on nur mit gesetzter **`confirm_pin`**; jede Sitzung verlangt die PIN, dauert höchstens 15 Minuten (Standard 5) und endet von selbst. Nur Vollzugriff. Öffnen und Beenden stehen im Protokoll (einzelne Eingaben und der getippte Text nicht). Es gibt keine Alt-/Windows-Tasten, Text höchstens 200 Zeichen. Wichtig: Wer das Handy mit offener Sitzung in der Hand hat, steuert den PC.
+Maus und Tastatur des PCs vom Handy (im Diorama die Tastatur antippen, in Schlicht Steuerung › Steuern, im Teich „Eingabe“): Touchpad (ziehen bewegt, tippen klickt), Klicks, Scrollen, Pfeile/Enter/Esc/Tab und Texteingabe. Bewusst mehrfach abgesichert: am PC standardmäßig **aus** (`remote_input.enabled: true` in der `config.yaml` des Agenten), im Add-on nur mit gesetzter **`confirm_pin`**; jede Sitzung verlangt die PIN, dauert höchstens 15 Minuten (Standard 5) und endet von selbst. Nur Vollzugriff. Öffnen und Beenden stehen im Protokoll (einzelne Eingaben und der getippte Text nicht). Es gibt keine Alt-/Windows-Tasten, Text höchstens 200 Zeichen. Wichtig: Wer das Handy mit offener Sitzung in der Hand hat, steuert den PC.
 
 ## Szenen
 

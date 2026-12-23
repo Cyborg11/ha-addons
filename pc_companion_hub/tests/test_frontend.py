@@ -49,8 +49,8 @@ def places(html: str) -> tuple[set[str], set[str]]:
     return areas, {p for v in re.findall(r'data-part="([^"]+)"', page) for p in v.split()}
 
 
-def test_the_two_designs_are_there():
-    assert [d.id for d in DESIGNS.scan()] == ["diorama", "schlicht"]
+def test_the_designs_are_there():
+    assert [d.id for d in DESIGNS.scan()] == ["diorama", "schlicht", "teich"]
     for d in KNOWN.values():
         assert DESIGNS.build(d, KNOWN).errors == []
         assert d.text and (d.folder / d.preview).is_file(), "the chooser shows a text and a picture"
