@@ -6,7 +6,8 @@
 <header id="top">
   <div id="who">
     <b id="host">PC-Companion</b>
-    <span id="badge" data-online="uptime" role="status">…</span>
+    <span id="badge" data-online="uptime">…</span>
+    <span id="tk_state" class="sr" role="status"></span>
   </div>
   <div class="tools">
     <button class="icon" data-do="search" type="button" title="Suchen oder befehlen (Strg K)" aria-label="Suchen oder befehlen" hidden><svg class="i"><use href="#i-search"/></svg></button>
@@ -57,7 +58,7 @@
 
 <!-- the last 24 hours as reeds on the bank -->
 <section id="reeds" hidden aria-label="Die letzten 24 Stunden">
-  <div id="tk_day" role="slider" tabindex="0" aria-label="Zeitpunkt in den letzten 24 Stunden" aria-valuemin="-1440" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Jetzt"><canvas></canvas><i></i><output hidden></output></div>
+  <div id="tk_day" role="slider" tabindex="0" aria-label="Zeitpunkt in den letzten 24 Stunden" aria-valuemin="-1440" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Jetzt"><canvas></canvas><i></i><output aria-hidden="true" hidden></output></div>
   <button id="tk_now" type="button" hidden>Zurück zu jetzt</button>
 </section>
 
@@ -98,11 +99,11 @@
         <details class="block fold" id="tk_legend">
           <summary>So liest du den Teich</summary>
           <dl>
-            <div><dt>Koi</dt><dd>Ein laufendes Programm. Groß heißt viel Arbeitsspeicher, schnell heißt viel Last. Tipp einen an, dann siehst du die Werte.</dd></div>
+            <div><dt>Koi</dt><dd>Ein laufendes Programm. Groß heißt viel Speicher (Arbeits- und Grafikspeicher), schnell heißt viel Last. Tipp einen an, dann siehst du die Werte.</dd></div>
             <div><dt>Seerosenblatt</dt><dd>Ein Bauteil. Der Rand füllt sich mit der Auslastung, bei Hitze oder Platzmangel färbt sich das Blatt wie im Herbst.</dd></div>
-            <div><dt>Lotus</dt><dd>Der Zustand des PCs. Offen heißt alles in Ordnung, geschlossen heißt es gibt einen Hinweis.</dd></div>
+            <div><dt>Lotus</dt><dd>Der Zustand des PCs. Weit offen heißt, alles ist in Ordnung. Je mehr er sich schließt, desto dringender ist ein Hinweis.</dd></div>
             <div><dt>Regen</dt><dd>Daten aus dem Netz. Je schneller der Download, desto mehr Tropfen.</dd></div>
-            <div><dt>Schilf</dt><dd>Die letzten 24 Stunden: Höhe ist Last, Farbe ist Temperatur. Zieh darüber, dann zeigt der Teich diesen Moment.</dd></div>
+            <div><dt>Schilf</dt><dd>Die letzten 24 Stunden: Höhe ist die Last der Grafikkarte, Farbe ihre Temperatur. Zieh darüber, dann zeigen Blätter und Licht diesen Moment.</dd></div>
             <div><dt>Bild auf dem Wasser</dt><dd>Ein KI-Job. Er treibt ans andere Ufer, dort ist er fertig.</dd></div>
             <div><dt>Eis</dt><dd>Der PC ist aus. Halt den Finger darauf, dann taut es und der PC startet.</dd></div>
           </dl>
@@ -192,6 +193,7 @@
         <section class="part" data-part="screen" hidden>
           <h1>Bildschirm</h1>
           <div id="tk_job"></div>
+          <p id="tk_nojob" class="empty" hidden>Gerade läuft kein KI-Job.</p>
           <!-- include screen -->
           <!-- include displaymode -->
         </section>

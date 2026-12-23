@@ -5,7 +5,7 @@
 // The page has two shapes: on a phone the land comes from below and scrolls over the pond, on a wide screen it stands on the right.
 // "mode" says how much water there is: home, part (camera at one pad), area (a strip of water), ice (PC off or starting), door (login, all PCs).
 (function () {
-  const root = document.documentElement, cv = $("pond"), water = $("water"), tags = $("tk_tags"), boat = $("tk_boat"), hint = $("tk_hint"), iceText = $("tk_ice"), coastEl = $("coast"), reeds = $("reeds"), head = $("top"), nav = $("tabs");
+  const root = document.documentElement, cv = $("pond"), water = $("water"), tags = $("tk_tags"), boat = $("tk_boat"), hint = $("tk_hint"), iceText = $("tk_ice"), coastEl = $("coast"), reeds = $("reeds"), head = $("top"), who = $("who"), nav = $("tabs"), OVER = ".sheet:not([hidden]), #viewer:not([hidden])";
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), near = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k)), { coast } = PccWater;
   const G = { w: 1, h: 1, vh: 1, wide: false, nav: 0, top: 0, shore: 0, slip: 0, home: 0, reed: 0, box: { x: 0, y: 0, w: 1, h: 1 }, S: 300 };
   const cam = { c: [0, 0], o: [0, 0], z: 1 }, school = new PccKoi.School();
@@ -30,11 +30,11 @@
 
   // Finds a place for every pad that is there: wishes from above, then they push each other apart
   function arrange() {
-    const B = { ...G.box }; if (!boat.hidden) B.h -= 78;
+    const B = { ...G.box }, gap = G.low ? 6 : G.wide ? 22 : 9; if (!boat.hidden) B.h -= 78;
     const S = G.S = Math.sqrt(B.w * B.h), k = G.wide ? 1 : 0, list = PADS.filter(p => !p.el.hidden);
-    for (const p of list) { p.R = Math.max(37, S * p.r * (G.wide ? .92 : 1)); p.wish = [B.x + B.w * p.at[k][0], B.y + B.h * p.at[k][1]]; p.q = [...p.wish]; }
+    for (const p of list) { p.R = Math.max(G.low ? 31 : 37, S * p.r * (G.wide ? .92 : 1)); p.wish = [B.x + B.w * p.at[k][0], B.y + B.h * p.at[k][1]]; p.q = [...p.wish]; }
     for (let n = 0; n < 160; n++) for (const p of list) {
-      for (const o of list) { if (o === p) continue; const dx = p.q[0] - o.q[0], dy = p.q[1] - o.q[1], d = Math.hypot(dx, dy) || 1, want = p.R + o.R + (G.wide ? 22 : 9); if (d < want) { const m = (want - d) * .5 * o.R / (p.R + o.R); p.q[0] += dx / d * m; p.q[1] += dy / d * m; } }
+      for (const o of list) { if (o === p) continue; const dx = p.q[0] - o.q[0], dy = p.q[1] - o.q[1], d = Math.hypot(dx, dy) || 1, want = p.R + o.R + gap + (G.low && (p === lotus || o === lotus) ? 9 : 0); if (d < want) { const m = (want - d) * .5 * o.R / (p.R + o.R); p.q[0] += dx / d * m; p.q[1] += dy / d * m; } }
       p.q[0] += (p.wish[0] - p.q[0]) * .02; p.q[1] += (p.wish[1] - p.q[1]) * .02;
       p.q[0] = clamp(p.q[0], B.x + p.R, B.x + B.w - p.R); p.q[1] = clamp(p.q[1], B.y + p.R, B.y + B.h - p.R - (p === lotus ? 12 : 0));
     }
@@ -46,7 +46,7 @@
   /* ---------------- Shape of the page ---------------- */
   function shoreOf(m) {
     const { w, vh, wide } = G;
-    if (wide) return Math.round({ home: w - clamp(w * .31, G.low ? 330 : 372, 500), part: w - clamp(w * .43, 400, 780), area: G.nav + clamp(w * .11, 30, 210), ice: w - clamp(w * .36, 340, 560), door: w - clamp(w * .42, 340, 640) }[m]);
+    if (wide) return Math.round({ home: w - clamp(w * .31, G.low ? 330 : 372, 500), part: w - clamp(w * .43, 400, 780), area: Math.max(G.nav + clamp(w * .11, 30, 210), w - 1322), ice: w - clamp(w * .36, 340, 560), door: w - clamp(w * .42, 340, 640) }[m]);
     return Math.round({ home: clamp(vh * .655, 420, Math.max(420, vh - 190)), part: clamp(vh * .36, 236, 330), area: G.top + 30, ice: clamp(vh * .50, 300, 470), door: clamp(vh * .32, 190, 300) }[m]);
   }
   function measure(jump) {
@@ -91,7 +91,7 @@
   /* ---------------- Koi: the busiest programs ---------------- */
   // {name, count, gpu, vram, cpu, ram} of every program the PC names among its busiest five of any kind
   const key = () => "tk_koi_" + current;
-  let list = [], measured = false;
+  let list = [], measured = false, asked = "", surveyed = -1e9;
   const weight = i => clamp(Math.max((i.gpu || 0) / 100, (i.cpu || 0) / 60), 0, 1), bulk = i => clamp(((i.ram || 0) + (i.vram || 0)) / 16384, 0, 1);
   const size = i => { const L = clamp(G.S * .30, 84, 176), len = L * (i ? .60 + .82 * Math.sqrt(bulk(i)) : .8), room = Math.min(school.area.w, school.area.h); return Math.min(len, Math.max(46, room * .95)); };
   const label = i => { const f = snap && snap.fps; return f && f.app && f.game && f.app.toLowerCase().replace(/\.exe$/, "") === i.name.toLowerCase().replace(/\.exe$/, "") ? f.game : i.name.replace(/\.exe$/i, ""); };
@@ -105,20 +105,20 @@
   }
   async function survey() {
     if (!features.includes("top5") || view !== "live") return;
-    const pc = current;
+    const pc = current; surveyed = performance.now();
     try {
       const d = await PccData.top(), all = new Map(), of = r => { if (!all.has(r.name)) all.set(r.name, { name: r.name, count: r.count }); return all.get(r.name); };
       if (pc !== current) return;
       for (const r of d.gpu || []) { of(r).gpu = r.gpu_pct; of(r).vram = r.vram_mb; } for (const r of d.cpu || []) of(r).cpu = r.cpu; for (const r of d.ram || []) of(r).ram = r.ram_mb;
-      const first = !list.length; list = [...all.values()]; measured = true; store.set(key(), JSON.stringify(list)); if (first) school.koi = []; stock(first); if (picked) card();
+      const first = !list.length; list = [...all.values()]; measured = true; store.set(key(), JSON.stringify(list)); if (first) { pick(null); school.koi = []; } stock(first); if (picked && (picked.away || !school.koi.includes(picked))) pick(null); if (picked) card();
     } catch (e) { /* next round */ }
   }
-  function recall() { measured = false; list = []; try { const l = JSON.parse(store.get(key()) || "[]"); if (Array.isArray(l)) list = l.filter(i => i && typeof i.name === "string"); } catch (e) { /* nothing kept */ } school.koi = []; stock(true); }
+  function recall() { measured = false; surveyed = -1e9; asked = key(); pick(null); list = []; try { const l = JSON.parse(store.get(key()) || "[]"); if (Array.isArray(l)) list = l.filter(i => i && typeof i.name === "string"); } catch (e) { /* nothing kept */ } school.koi = []; stock(true); }
 
   // Names swim along with the three busiest and with the one under the pointer
   const tagEls = new Map();
   function tag() {
-    const top = measured ? school.koi.filter(k => k.info && k.info.name && !k.away && k.load > .08).sort((a, b) => b.load - a.load).slice(0, G.wide ? 4 : 2) : [], show = new Set(mode === "home" ? top : []);
+    const top = measured && W && !past ? school.koi.filter(k => k.info && k.info.name && !k.away && k.load > .08).sort((a, b) => b.load - a.load).slice(0, G.wide ? 4 : 2) : [], show = new Set(mode === "home" ? top : []);
     for (const k of [hover, picked]) if (k && k.info && k.info.name && school.koi.includes(k)) show.add(k);
     for (const [k, el] of tagEls) if (!show.has(k)) { el.remove(); tagEls.delete(k); }
     for (const k of show) if (!tagEls.has(k)) { const el = mk("span", "", "tk-tag"); tags.append(el); tagEls.set(k, el); }
@@ -128,23 +128,26 @@
   // The koi somebody has chosen: what it stands for, on a small card above the reeds
   const fish = mk("div", null, "tk-fish"), fishName = mk("b"), fishText = mk("span"), fishGo = mk("button", "Prozesse ansehen", "linkbtn"), fishX = mk("button", null, "icon");
   fish.hidden = true; fish.setAttribute("role", "status"); fishGo.type = fishX.type = "button"; fishX.append(icon("close")); fishX.setAttribute("aria-label", "Koi loslassen"); fish.append(fishName, fishX, fishText, fishGo); water.append(fish);
-  fishX.onclick = () => pick(null); fishGo.onclick = () => { pick(null); reveal($("proc_box")); };
+  fishX.onclick = () => { pick(null); PADS[0].el.focus({ preventScroll: true }); }; fishGo.onclick = () => reveal($("proc_box"));      // the card closes with the change of page
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && picked && mode === "home" && !document.querySelector(OVER)) pick(null); });
+  let cardTop = 0;                                                             // upper edge of the card, the koi swims above it
   const mem = mb => (mb >= 1024 ? de(mb / 1024, 1) + NB + "GB" : de(mb) + NB + "MB");
-  function card() {
+  function card() { write(); if (picked) cardTop = fish.offsetTop - fish.offsetHeight; }
+  function write() {
     const i = picked && picked.info; fish.hidden = !picked; if (!picked) return;
     if (!i || !i.name) { fishName.textContent = "Ein Koi"; fishText.textContent = features.includes("top5") ? "Der PC misst gerade noch, wer hier schwimmt." : "Dieser PC nennt keine Werte je Programm."; fishGo.hidden = true; return; }
     const now = list.includes(i) && measured, say = [i.gpu ? "Grafikkarte " + de(i.gpu) + NB + "%" : "", i.cpu ? "Prozessor " + de(i.cpu, i.cpu < 10 ? 1 : 0) + NB + "%" : "", i.ram ? "Arbeitsspeicher " + mem(i.ram) : "", i.vram ? "Grafikspeicher " + mem(i.vram) : ""].filter(Boolean);
     fishName.textContent = label(i) + (i.count > 1 ? " ×" + i.count : ""); fishText.textContent = now ? say.join(", ") || "Gerade ohne nennenswerte Last." : "Der PC misst gerade …"; fishGo.hidden = role !== "full" || !features.includes("processes");
   }
-  function pick(k) { if (picked === k) return; if (picked) picked.held = false; picked = k; if (k) { k.held = true; buzz(12); } card(); tag(); wake(); }
+  function pick(k) { if (picked === k) return; if (picked) picked.held = false; picked = k; if (k) { k.held = true; buzz(12); told(); if (performance.now() - surveyed > 20000) survey(); } card(); tag(); wake(); }
 
   /* ---------------- KI job: its picture drifts across the pond ---------------- */
   const boatPic = $("tk_boatpic"), boatPct = boat.querySelector("b"), sail = { x: 0, y: 0, r: 34, to: 0, at: 0, show: 0 };
   function paintBoat() {
     const j = snap && ((snap.jobs || []).find(x => x.state === "running") || (snap.job && snap.job.state === "running" ? snap.job : null)), was = boat.hidden;
-    boat.hidden = !j;
+    boat.hidden = !j || G.low;                                                  // held sideways there is no room for it, the job stands on the land
     if (j) {
-      const p = clamp(j.progress || 0, 0, 1), src = $("jpic").getAttribute("src") || ""; if (was || p < sail.to - .2) sail.at = p; sail.to = p;
+      const p = clamp(j.progress || 0, 0, 1), src = j.has_preview && previewKey.startsWith(j.job_id + ":") ? $("jpic").getAttribute("src") || "" : ""; if (was || p < sail.to - .2) sail.at = p; sail.to = p;
       boatPct.textContent = Math.round(100 * p) + NB + "%"; boatPic.hidden = !src; if (src && boatPic.getAttribute("src") !== src) boatPic.src = src;
     }
     if (was !== boat.hidden) arrange();
@@ -154,7 +157,7 @@
   /* ---------------- Values ---------------- */
   const GOLD = [.93, .78, .38], AMBER = [1, .55, .12], RED = [.92, .20, .08], tone = p => (p.h > .88 ? RED : p.h > .58 ? AMBER : GOLD);
   function values() {
-    for (const p of leaves) { const q = past && past.p; p.fTo = past ? clamp(((q && { gpu: q.gpu, cpu: q.cpu, ram: q.ram }[p.id]) || 0) / 100, 0, 1) : p.fill(); p.hTo = past ? (p.id === "gpu" && q ? clamp((q.temp - 58) / 30, 0, 1) : 0) : p.heat(); }
+    for (const p of leaves) { const q = past && past.p; p.fTo = past ? clamp(((q && { gpu: q.gpu, cpu: q.cpu, ram: q.ram }[p.id]) || 0) / 100, 0, 1) : p.fill(); p.hTo = past ? (p.id === "gpu" && q && q.temp != null ? clamp((q.temp - 58) / 30, 0, 1) : 0) : p.heat(); if (!W) p.el.style.setProperty("--v", p.fTo.toFixed(3)); }
     const down = past ? 0 : (snap && snap.net && snap.net.down_kbps) || 0; rainTo = clamp(Math.log10(Math.max(1, down / 700)) / 3, 0, 1);
     const bad = issues ? issues.filter(i => i.level === "bad").length : 0; openTo = !issues ? .8 : !issues.length ? 1 : bad ? .12 : .42; sick = bad ? 1 : 0;
     $("tk_health").textContent = !issues ? "Zustand" : !issues.length ? "Alles gut" : issues.length + (issues.length === 1 ? " Hinweis" : " Hinweise");
@@ -174,14 +177,18 @@
   const splash = (x, y, r, a) => { if (W && ice < .5) W.drop(x, y, r, a); };
   function nudge(x, y, power) { for (const p of PADS) { const dx = p.x + p.dx - x, dy = p.y + p.dy - y, d = Math.hypot(dx, dy) || 1, q = clamp(1 - (d - p.R) / 150, 0, 1) * power; if (d > p.R * .6) { p.vx += dx / d * q; p.vy += dy / d * q; } } }
   const canWake = () => view === "offline" && role === "full" && !$("wake").hidden && !$("wake").disabled;
+  function thawed() { holes.length = 0; melt = null; iceText.classList.remove("gone"); wake(); }             // the hole is closed again
+  async function wakeUp() { melt.hold = false; melt.done = true; buzz(35); PccSound.play("thaw"); await wakePc(); setTimeout(() => { if (view === "offline") refreeze(); }, 3000); }
+  function refreeze() { if (melt && still()) thawed(); else if (melt) melt.done = false; }
   function feed(x, y) {
-    PccSound.play("feed"); buzz(18); store.set("tk_seen", "1"); paintHint();
+    if (!W) return;
+    PccSound.play("feed"); buzz(18); told(); if (still()) return;
     for (let i = 0; i < 9 && school.food.length < 40; i++) { const a = i * 2.4, r = 6 + 9 * Math.sqrt(i) * 1.6, f = { n: "f" + time + i, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, age: 0, el: mk("i", null, "tk-food") }; school.food.push(f); food.push(f); tags.append(f.el); splash(f.x, f.y, 7, .5); }
   }
   cv.addEventListener("pointerdown", e => {
     if (e.button) return;
     const [x, y] = spot(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, fed: false, id: e.pointerId };
-    if (mode === "ice") { if (canWake()) { iceText.classList.add("gone"); melt = { x, y, r: 6, hold: true }; holes.length = 0; holes.push(melt); PccSound.play("ice"); buzz(10); } wake(); return; }
+    if (mode === "ice") { if (canWake()) { iceText.classList.add("gone"); melt = { x, y, r: 6, hold: true }; holes.length = 0; holes.push(melt); PccSound.play("ice"); buzz(10); if (still()) { melt.r = 60; down.timer = setTimeout(() => { if (melt) { melt.r = 150; wakeUp(); wake(); } }, 1100); } } wake(); return; }
     splash(x, y, 24, 1.5); nudge(x, y, 26); PccSound.play("plop"); wake();
     down.timer = setTimeout(() => { if (down && down.moved < 12 && mode !== "door") { down.fed = true; feed(...spot(down.x, down.y)); } }, 430);
   });
@@ -192,14 +199,14 @@
     if (mode === "ice") return;
     school.pointer = { x, y }; tiltTo = [(e.clientX / G.w - .5) * .16, (e.clientY / G.h - .5) * .16];
     if (Math.hypot(x - lastDrop[0], y - lastDrop[1]) > (down ? 12 : 26)) { lastDrop = [x, y]; splash(x, y, down ? 15 : 10, down ? .55 : .16); if (down) nudge(x, y, 5); }
-    if (e.pointerType === "mouse") { const k = mode === "home" || mode === "part" ? school.hit(x, y, 10) : null; if (k !== hover) { hover = k; cv.style.cursor = k ? "pointer" : ""; tag(); } }
+    if (e.pointerType === "mouse") { const k = W && !past && (mode === "home" || mode === "part") ? school.hit(x, y, 10) : null; if (k !== hover) { hover = k; cv.style.cursor = k ? "pointer" : ""; tag(); } }
     wake();
   });
   const release = e => {
     const d = down; down = null; if (d) clearTimeout(d.timer);
-    if (melt) melt.hold = false;
+    if (melt) { melt.hold = false; if (still() && !melt.done) thawed(); }
     if (!d || e.type !== "pointerup" || d.moved > 10 || d.fed || mode === "ice" || mode === "door") return;
-    const [x, y] = spot(e.clientX, e.clientY), k = school.hit(x, y, e.pointerType === "mouse" ? 12 : 26);
+    const [x, y] = spot(e.clientX, e.clientY), k = W && !past ? school.hit(x, y, e.pointerType === "mouse" ? 12 : 26) : null;
     if (k && k !== picked && mode !== "area") pick(k); else { pick(null); school.scare = { x, y, r: 150, power: .8 }; }
   };
   for (const n of ["pointerup", "pointercancel", "pointerleave"]) cv.addEventListener(n, release);
@@ -213,11 +220,13 @@
   function ringDrops(p, a) { for (let i = 0; i < 6; i++) splash(p.x + Math.cos(i * 1.05) * p.R * .98, p.y + Math.sin(i * 1.05) * p.R * .98, 16, a); }
   window.addEventListener("deviceorientation", e => { if (e.gamma == null || G.wide) return; tiltTo = [clamp(e.gamma / 90, -.5, .5) * .5, clamp((e.beta - 40) / 90, -.5, .5) * .4]; });
 
+  let knows = store.get("tk_seen") === "1";
+  function told() { if (knows) return; knows = true; store.set("tk_seen", "1"); paintHint(); }                     // did what the hint says, or closed it
   function paintHint() {
-    const show = mode === "home" && store.get("tk_seen") !== "1"; hint.hidden = !show;
-    if (show) hint.querySelector("span").textContent = "Tipp ein Blatt oder einen Koi an. Lange aufs Wasser drücken füttert die Kois.";
+    const show = mode === "home" && !knows; hint.hidden = !show;
+    if (show) hint.querySelector("span").textContent = W ? "Tipp ein Blatt oder einen Koi an. Lange aufs Wasser drücken füttert die Kois. Zieh am Schilf, dann siehst du die letzten 24 Stunden." : "Tipp ein Blatt an, dann siehst du die Werte. Zieh am Schilf, dann siehst du die letzten 24 Stunden.";
   }
-  hint.querySelector("button").onclick = () => { store.set("tk_seen", "1"); paintHint(); };
+  hint.querySelector("button").onclick = () => { told(); PADS[0].el.focus({ preventScroll: true }); };
 
   /* ---------------- Camera ---------------- */
   function aim() {
@@ -226,7 +235,7 @@
       const left = G.wide ? G.nav : 0, right = G.wide ? G.shore : G.w, low = G.wide ? G.vh : G.shore, w = right - left, h = low - G.top, R = G.wide ? Math.min(w * .30, h * .30) : Math.min(w * .27, h * .44);
       return { c: [p.x, p.y], o: [left + w / 2 - (G.wide ? 14 : 0), G.top + h * (G.wide ? .46 : .47) - scroll * .35], z: clamp(R / (p.R || p.r), 1, 3.4) };
     }
-    if (picked && mode === "home") { const B = G.box, z = 1.28, x = clamp(picked.x, B.x + B.w * .25, B.x + B.w * .75), y = clamp(picked.y, B.y + B.h * .3, B.y + B.h * .7); return { c: [x, y], o: [B.x + B.w / 2, B.y + B.h / 2 - scroll * .35], z }; }
+    if (picked && mode === "home") { const B = G.box; return { c: [clamp(picked.x, B.x + B.w * .25, B.x + B.w * .75), Math.max(picked.y, B.y + B.h * .2)], o: [B.x + B.w / 2, G.top + (cardTop - G.top) / 2 - scroll * .35], z: 1.28 }; }
     return { c: [0, 0], o: [0, -scroll * (mode === "home" ? .35 : .12)], z: 1 };
   }
 
@@ -236,7 +245,7 @@
   function range(v) { const a = spot(G.wide ? G.nav : 0, G.wide ? 20 : G.top * .75), b = spot(v[2] - (G.wide ? 60 : 0), G.wide ? v[3] - 30 : Math.max(90, v[3] - 46)); school.area = { x: a[0], y: a[1], w: Math.max(60, b[0] - a[0]), h: Math.max(60, b[1] - a[1]) }; }
   function step(dt, snapTo) {
     const go = snapTo ? 1e6 : dt, A = aim(), v = sight();                       // go: time for everything that glides; without movement it arrives at once
-    if (Math.abs(cam.z - A.z) > .003 || Math.hypot(cam.c[0] - A.c[0], cam.c[1] - A.c[1]) > .5 || Math.abs(G.slip) > .4) busyUntil = Math.max(busyUntil, performance.now() + 120);
+    if (Math.abs(cam.z - A.z) > .003 || Math.hypot(cam.c[0] - A.c[0], cam.c[1] - A.c[1]) > (picked || part === "screen" ? 16 : .5) || Math.abs(G.slip) > .4) busyUntil = Math.max(busyUntil, performance.now() + 120);
     // while the page rolls the water follows at once, everything else glides
     for (const i of [0, 1]) { cam.c[i] = near(cam.c[i], A.c[i], go, 4.6); cam.o[i] = near(cam.o[i], A.o[i], go, 4.6); }
     cam.z = Math.exp(near(Math.log(cam.z), Math.log(A.z), go, 4.6)); G.slip = Math.abs(G.slip) < .4 ? 0 : near(G.slip, 0, go, 6.2);
@@ -244,7 +253,7 @@
     warmTo(go); for (const i of [0, 1]) tilt[i] = near(tilt[i], tiltTo[i], go, 3);
 
     range(v);
-    school.cold = ice; school.pads = mode === "home" || mode === "part" ? PADS.filter(p => !p.el.hidden).map(p => ({ x: p.x, y: p.y, r: p.R })) : []; if (dt > 0) school.step(dt, time);
+    school.cold = past && !past.on ? 1 : ice; school.pads = mode === "home" || mode === "part" ? PADS.filter(p => !p.el.hidden).map(p => ({ x: p.x, y: p.y, r: p.R })) : []; if (dt > 0) school.step(dt, time);
     for (const f of food) { if (f.eaten) { splash(f.x, f.y, 9, .8); if (Math.random() < .5) PccSound.play("gulp"); } if (!school.food.includes(f)) { f.el.remove(); f.gone = true; } }
     for (let i = food.length - 1; i >= 0; i--) if (food[i].gone) food.splice(i, 1);
     for (const f of school.koi) if (dt > 0 && f.deep < .25 && f.speed > 34 && Math.random() < dt * 2.2) splash(f.x, f.y, 8, .10 + f.speed / 700);
@@ -260,19 +269,21 @@
     if (iced) ice = near(ice, iceTo, go, iceTo > ice ? .9 : 1.9); else ice = iceTo;
     if (melt) {                                                                 // a held finger melts a hole; full size starts the PC
       melt.r += (melt.hold ? 78 : -120) * dt; if (melt.hold) busyUntil = performance.now() + 300;
-      if (melt.hold && melt.r > 92) { melt.hold = false; melt.done = true; buzz(35); PccSound.play("thaw"); wakePc(); }
+      if (melt.hold && melt.r > 92) wakeUp();
       if (melt.done) melt.r = Math.min(190, melt.r + 200 * dt); else if (melt.r < 4) { holes.length = 0; melt = null; iceText.classList.remove("gone"); }
     }
     if (ice < .02 && melt) { holes.length = 0; melt = null; iceText.classList.remove("gone"); }
     rain = near(rain, rainTo, go, 1.2);
-    if (visible && dt > 0 && rain > .02) { let n = rain * rain * 26 * dt + rain * 1.6 * dt; while (n > 0) { if (Math.random() < n) { const q = spot(Math.random() * v[2], Math.random() * v[3]); splash(q[0], q[1], 6.5, .75 + .5 * Math.random()); } n -= 1; } }
+    if (visible && dt > 0 && rain > .02) { let n = rain * rain * 26 * dt + rain * 1.6 * dt; while (n > 0) { if (Math.random() < n) { const q = spot(Math.random() * v[2], Math.random() * v[3]); splash(q[0], q[1], cam.z > 1.4 ? 14 : 6.5, (cam.z > 1.4 ? .4 : .75) + .4 * Math.random()); } n -= 1; } }
     sail.at = near(sail.at, sail.to, go, .7); sail.show = near(sail.show, boat.hidden ? 0 : 1, go, 4);
     sail.x = G.box.x + 38 + (G.box.w - 76) * sail.at; sail.y = G.box.y + G.box.h - 38 + (still() ? 0 : 3 * Math.sin(time * .9)); if (!boat.hidden && visible && dt > 0 && Math.random() < dt * 1.4) splash(sail.x - 22, sail.y + 20 * (Math.random() - .5), 13, .22);
   }
   function place2(el, x, y, s, o) { el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)" + (s !== 1 ? " scale(" + s.toFixed(3) + ")" : ""); if (o !== undefined) el.style.opacity = o.toFixed(2); }
   function labels() {
+    who.style.opacity = G.wide ? "" : clamp(1 - (window.scrollY - 40) / 80, 0, 1).toFixed(2);      // the leaves pass below the head while the page rolls
     if (mode !== "home" && mode !== "part") return;
-    for (const p of PADS) { const [x, y] = screen(p.x + p.dx + drift(p, 0), p.y + p.dy + drift(p, 1)); if (p === lotus) p.el.style.setProperty("--inv", Math.min(1, 1.35 / cam.z).toFixed(3)); place2(p.el, x, y, cam.z * (1 - .03 * p.press), clamp(p.show * 1.4 - .4, 0, 1) * p.dim); const m = p.R * cam.z * .4, out = x < m || y < m || x > (G.wide ? G.shore : G.w - m) || y > (G.wide ? G.vh - m : G.shore); if (p.out !== out) { p.out = out; p.el.style.visibility = out ? "hidden" : ""; } }
+    for (const p of PADS) { const [x, y] = screen(p.x + p.dx + drift(p, 0), p.y + p.dy + drift(p, 1)); if (p === lotus) p.el.style.setProperty("--inv", Math.min(1, 1.35 / cam.z).toFixed(3)); const m = p.R * cam.z * .4, out = x < (G.wide ? G.nav : 0) + m || y < m || x + m > (G.wide ? G.shore - 16 : G.w) || y + m > (G.wide ? G.vh : G.shore - 16), under = G.wide ? 1 : clamp((y - G.top * .6) / (p.R * cam.z * .6), 0, 1);
+      place2(p.el, x, y, cam.z * (1 - .03 * p.press), clamp(p.show * 1.4 - .4, 0, 1) * p.dim * under); if (p.out !== out) { p.out = out; p.el.style.visibility = out ? "hidden" : ""; } }
     if (!boat.hidden) { const [x, y] = screen(sail.x, sail.y); place2(boat, x, y, cam.z, sail.show); boat.style.setProperty("--sway", (still() ? 0 : 2.4 * Math.sin(time * .7)).toFixed(2) + "deg"); }
     for (const [k, el] of tagEls) { const [x, y] = screen(k.spine[10], k.spine[11]), tw = el.offsetWidth / 2 + 4, far = k.len * .16 * cam.z + 16;
       const hits = at => (!boat.hidden && Math.hypot(sail.x - k.spine[10], sail.y + cam.o[1] - at) < 62) || PADS.some(p => { if (p.show < .5) return false; const [px, py] = screen(p.x, p.y); return Math.hypot(Math.max(0, Math.abs(px - x) - tw), Math.max(0, Math.abs(py - at) - 14)) < p.R * cam.z; }); let low = y + far, under = hits(low); if (under && !hits(y - far)) { low = y - far; under = false; } place2(el, clamp(x, el.offsetWidth / 2 + 6 + (G.wide ? G.nav : 0), sight()[2] - el.offsetWidth / 2 - 8), low, 1, low < G.top + 12 && !G.wide ? 0 : k === picked || k === hover ? 1 : under || k.away || low > G.shore - G.reed * .6 - (G.wide ? -1e4 : 0) ? 0 : .92); }
@@ -281,29 +292,34 @@
   const drift = (p, i) => (still() ? 0 : 2.6 * Math.sin(time * (.31 + .05 * p.i) + p.i * 2 + i * 1.7));
   function draw(steps) {
     const v = sight(); if (!W || v[2] < 2 || v[3] < 2) return;
+    try { paint(steps, v); } catch (e) { console.warn(e.message); flat(); }
+  }
+  function paint(steps, v) {
     const s = PADS.map(p => ({ ...p, x: p.x + p.dx + drift(p, 0), y: p.y + p.dy + drift(p, 1), r: p.R, fill: p.f, heat: p.h, turn: p.turn + (still() ? 0 : .05 * Math.sin(time * .23 + p.i)) }));
     const lamp = G.wide ? [G.shore + G.slip + 6, G.vh * .24, 210, 0] : [G.w * .90, G.shore + G.slip - window.scrollY + 4, 170, 0]; lamp[3] = light.lamp * .85;
     const moon = [G.moon[0], G.moon[1] - (G.wide ? 0 : window.scrollY * .35), G.moon[2], 0]; moon[3] = clamp((-light.height - 4) / 8, 0, 1) * (1 - clamp((cam.z - 1) * 2, 0, .7));
-    W.draw({ t: time, steps, cam, shore: [G.wide ? 1 : 0, G.shore + G.slip - (G.wide ? 0 : window.scrollY)], light: { ...light, lamp, lampC: [1.25, .70, .30], moon, phase: moonPhase(Date.now()) }, koi: school.koi, pads: s.slice(0, 6), lotus: { ...s[6], open, sick, r: lotus.R * .90, y: s[6].y - lotus.R * .16 }, ice, holes, rain, tilt, clip: v });
+    W.draw({ t: time, steps, cam, shore: [G.wide ? 1 : 0, G.shore + G.slip - (G.wide ? 0 : window.scrollY)], light: { ...light, lamp, lampC: [1.25, .70, .30], moon, phase: moonPhase(Date.now()) }, koi: school.koi, pads: s.slice(0, 6), lotus: { ...s[6], open, sick, r: lotus.R * .90, y: s[6].y - lotus.R * .16 }, ice, holes, tilt, clip: v });
   }
 
   /* ---------------- When to paint ---------------- */
-  const STEPS = [1, .8, .62, .48, .36]; let raf = 0, last = 0, slow = 0, level = 0, lazy = 1, stillDue = false, posed = "";
+  const STEPS = [1, .8, .62, .48, .36]; let raf = 0, last = 0, slow = 0, level = 0, lazy = 1, stillDue = false, owed = 0, posed = "";
   const fit = () => W && W.resize(G.w, G.h, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.6e6 / (G.w * G.h))) * STEPS[level]);
   function wake() { busyUntil = performance.now() + 2200; if (still()) paintStill(); else if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (document.hidden || document.body.classList.contains("dispmode")) { last = 0; return; }
-    const gap = now < busyUntil ? 0 : 1000 / (now > busyUntil + 60000 ? 24 : 30) * lazy - 6; if (last && now - last < gap) return;
+    const v = sight(); if ((v[2] < 2 || v[3] < 2) && !G.slip) { last = 0; return; }                              // scrolled away
+    const quiet = now > busyUntil, gap = document.querySelector(OVER) ? 100 : !quiet ? 0 : mode === "ice" && ice > .98 && !melt ? 160 : 1000 / (now > busyUntil + 60000 ? 24 : 30) * lazy - 6; if (last && now - last < gap) return;
     const real = last ? now - last : 33, dt = Math.min(.05, real / 1000); last = now;
     // too slow for this device: fewer pixels first, fewer pictures after that
-    if (real < 400) { slow = slow * .93 + (real > 44 * lazy ? .07 : 0); if (slow > .6) { slow = 0; if (level < STEPS.length - 1) { level++; fit(); } else lazy = Math.min(3, lazy + 1); } }
-    time += dt; step(dt); draw(Math.max(1, Math.min(3, Math.round(dt * 60)))); labels(); if (window.PccReeds) PccReeds.sway(time);
+    if (real < 400) { slow = slow * .93 + (real > Math.max(44 * lazy, gap + 25) ? .07 : 0); if (slow > .6) { slow = 0; if (level < STEPS.length - 1) { level++; fit(); } else lazy = Math.min(3, lazy + 1); } }
+    owed += dt * 60; const waves = Math.min(3, Math.floor(owed + .01)); owed = clamp(owed - waves, 0, 1);           // waves run at the same speed on every screen
+    time += dt; step(dt); draw(waves); labels(); if (window.PccReeds) PccReeds.sway(time);
   }
   // Without movement: one picture whenever something has changed
   function paintStill() {
     if (stillDue) return; stillDue = true;
-    requestAnimationFrame(() => { stillDue = false; if (raf) { cancelAnimationFrame(raf); raf = 0; } time = 5; if (posed !== mode || school.koi.some(k => !k.posed)) { posed = mode; range(sight()); for (let i = 0; i < 260; i++) school.step(1 / 30, i / 30); for (const k of school.koi) k.posed = true; } step(0, true); for (const p of PADS) p.show = (mode === "home" || mode === "part") && !p.el.hidden ? 1 : 0; if (light) draw(0); labels(); if (window.PccReeds) PccReeds.sway(time); });
+    requestAnimationFrame(() => { stillDue = false; if (raf) { cancelAnimationFrame(raf); raf = 0; } time = 5; if (posed !== mode || school.koi.some(k => !k.posed)) { posed = mode; range(sight()); for (let i = 0; i < 260; i++) school.step(1 / 30, i / 30); for (const k of school.koi) k.posed = true; } step(0, true); for (const p of PADS) p.show = (mode === "home" || mode === "part") && !p.el.hidden ? 1 : 0; if (light) draw(0); labels(); if (window.PccReeds) PccReeds.sway(time); if (W && W.waiting) setTimeout(wake, 80); });
   }
 
   /* ---------------- Sounds, off unless somebody wants them ---------------- */
@@ -325,30 +341,37 @@
 
   /* ---------------- Events ---------------- */
   window.addEventListener("pcc:snap", e => { snap = e.detail; const had = pad("energy").el.hidden; queueMicrotask(() => { if (pad("energy").el.hidden !== had) arrange(); paintBoat(); values(); tag(); if (still()) wake(); }); });
-  window.addEventListener("pcc:issues", e => { issues = e.detail || []; values(); if (still()) wake(); });
+  window.addEventListener("pcc:issues", e => { issues = e.detail; values(); if (still()) wake(); });
+  let before = "";
   window.addEventListener("pcc:state", e => {
-    const m = e.detail; iceTo = m.status === "offline" ? 1 : m.status === "waking" ? clamp((m.waking_left ?? 60) / (m.waking_total || 120), .12, .92) : 0;
+    const m = e.detail; if (m.status === "offline" && before === "waking") refreeze(); before = m.status; iceTo = m.status === "offline" ? 1 : m.status === "waking" ? clamp((m.waking_left ?? 60) / (m.waking_total || 120), .12, .92) : 0;
     if (!iced) { ice = iceTo; iced = true; } if (m.status !== "online") snap = null;
-    const text = canWake() ? [matchMedia("(any-pointer: coarse)").matches || !G.wide ? "Halt den Finger aufs Eis" : "Halt die Maustaste auf dem Eis", "Dann taut es, und der PC startet."] : ["", ""]; iceText.querySelector("b").textContent = text[0]; iceText.querySelector("span").textContent = text[1];
+    const text = canWake() ? [matchMedia("(any-pointer: coarse)").matches || !G.wide ? "Halt den Finger aufs Eis" : "Halt die Maustaste auf dem Eis gedrückt", "Dann taut es, und der PC startet."] : ["", ""]; iceText.querySelector("b").textContent = text[0]; iceText.querySelector("span").textContent = text[1];
     if (still()) wake();
   });
-  window.addEventListener("pcc:pc", () => { snap = null; issues = null; iced = false; past = null; pick(null); recall(); values(); });
+  window.addEventListener("pcc:pc", () => { snap = null; issues = null; iced = false; iceTo = 0; past = null; recall(); values(); daylight(); });
+  window.addEventListener("pcc:featureschange", () => { if (asked !== key()) recall(); area.again(); });
   window.addEventListener("resize", () => { measure(true); fit(); }); new ResizeObserver(() => { if (head.offsetHeight !== G.top || cv.clientHeight !== G.h) { measure(true); fit(); } }).observe(head);
-  window.addEventListener("scroll", () => { busyUntil = performance.now() + 300; if (still()) wake(); }, { passive: true });
+  window.addEventListener("scroll", () => { if (G.wide) return; busyUntil = performance.now() + 300; if (still()) wake(); }, { passive: true });
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => { options(); wake(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { daylight(); wake(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (level || lazy > 1) { level = 0; lazy = 1; slow = 0; fit(); } daylight(); wake(); } });
   setInterval(() => { if (!past && !document.hidden) { daylight(); if (still()) wake(); } }, 30000);
 
   window.PccPond = {
     G, fish, wake,
     get mode() { return mode; }, get still() { return still(); },
-    focus(id) { part = id; setMode(); },
+    focus(id) { part = id; if (id) told(); setMode(); },
     // {t, on, p}: the pond shows that moment; live() comes back
-    travel(q) { past = q; values(); daylight(); wake(); }, live() { if (!past) return; past = null; values(); daylight(); if (window.PccReeds) PccReeds.back(); wake(); },
+    travel(q) { past = q; pick(null); tag(); values(); daylight(); wake(); }, live() { if (!past) return; past = null; tag(); values(); daylight(); if (window.PccReeds) PccReeds.back(); wake(); },
     get past() { return past; },
   };
 
-  try { W = PccWater.create(cv); } catch (e) { console.warn(e.message); W = null; }
-  root.classList.toggle("tk-flat", !W);                                        // no WebGL: the style sheet paints water and pads
-  options(); daylight(true); setMode(); range(sight()); recall(); values(); fit(); watch(water, survey, 25000); wake();
+  // No WebGL: the style sheet paints water and pads
+  function flat() { W = null; root.classList.add("tk-flat"); tag(); values(); paintHint(); }
+  try { W = PccWater.create(cv); } catch (e) { console.warn(e.message); }
+  if (!W) root.classList.add("tk-flat");
+  cv.addEventListener("webglcontextlost", () => root.classList.add("tk-flat")); cv.addEventListener("webglcontextrestored", () => { if (W) { root.classList.remove("tk-flat"); wake(); } });
+  options(); daylight(true); setMode(); range(sight()); recall(); values(); fit();
+  // Each survey makes the PC measure for some seconds: often only while somebody looks at one koi
+  const area = watch(water, () => { if (performance.now() - surveyed > (picked ? 20000 : 85000)) survey(); }, 25000); wake();
 })();

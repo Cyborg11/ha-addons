@@ -210,7 +210,7 @@ void main(){
   /* ---------- the water itself ---------- */
   const WATER_FS = COMMON + `
 in vec2 v; out vec4 o;
-uniform vec2 uView, uC, uO; uniform float uZ, uT, uIce, uRain, uMurk, uNight, uGlow; uniform vec4 uShore, uSimR, uHole[${MAX_HOLES}], uLamp, uMoon; uniform float uPhase; uniform sampler2D uSim, uFloor, uFish, uShade;
+uniform vec2 uView, uC, uO; uniform float uZ, uT, uIce, uNight, uGlow; uniform vec4 uShore, uSimR, uHole[${MAX_HOLES}], uLamp, uMoon; uniform float uPhase; uniform sampler2D uSim, uFloor, uFish, uShade;
 uniform vec3 uAmb, uSun, uSky, uDeepC, uShallowC, uLampC, uFoam; uniform vec2 uSunDir, uTilt;
 float coast(float u){ return 15. * sin(u * .0081 + 1.3) + 8. * sin(u * .0187 + .4) + 3.5 * sin(u * .043 + 2.); }
 float caustic(vec2 p, float t){ p = mod(p, 6.28318) - 250.; vec2 i = p; float c = 1.; for (int n = 0; n < 4; n++) { float k = t * (1. - 3.5 / float(n + 1)); i = p + vec2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x)); c += 1. / length(vec2(p.x / (sin(i.x + k) / .005), p.y / (cos(i.y + k) / .005))); }
@@ -238,7 +238,7 @@ void main(){
   float open = (1. - .62 * dL) * (1. - .55 * dF);
   vec3 light = uAmb * (.72 - .20 * dL) + uSun * (.34 + ca * 1.75 * (1. - .42 * dep)) * open;
   vec2 lp = s - uLamp.xy; float lamp = uLamp.w * exp(-dot(lp, lp) / (uLamp.z * uLamp.z)); light += uLampC * lamp * (.9 + ca * .5) * open;
-  float k = 1. - exp(-dep * (1.30 + uMurk)); vec3 body = mix(uShallowC, uDeepC, ss(.15, .95, dep)), col = mix(ground * light * mix(vec3(1), uShallowC * 1.7 + .32, .30 + .45 * dep), body * (1. - .28 * dF - .30 * dL) + uLampC * lamp * .10, k * .92) + uSun * ca * .085 * (1. - k * .35) * open;
+  float k = 1. - exp(-dep * 1.30); vec3 body = mix(uShallowC, uDeepC, ss(.15, .95, dep)), col = mix(ground * light * mix(vec3(1), uShallowC * 1.7 + .32, .30 + .45 * dep), body * (1. - .28 * dF - .30 * dL) + uLampC * lamp * .10, k * .92) + uSun * ca * .085 * (1. - k * .35) * open;
 
   // koi
   vec4 f = texture(uFish, fuv); vec3 fc = f.rgb * (1. + (ca - .30) * .42 * (1. - uNight * .6) + lamp * .6); col = col * (1. - f.a) + fc;
@@ -275,9 +275,9 @@ void main(){
   function create(cv) {
     const gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false });
     if (!gl) return null;
-    const half = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"); gl.getExtension("OES_texture_float_linear");
-    if (!half) return null;
-    let lost = false;
+    const able = () => { const half = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"); gl.getExtension("OES_texture_float_linear"); return half; };
+    if (!able()) return null;
+    let lost = false, waiting = true, par = null;
 
     function program(vs, fs) {
       const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([k, src]) => { const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; });
@@ -317,12 +317,16 @@ void main(){
     let P, Q, K, floor, simA, simB, fish, shade, simR = [0, 0, 1, 1], W = 1, H = 1, pw = 1, ph = 1, dpr = 1;
     const drops = [];
 
+    // Starts the compilers; finish() takes over when they are done, so the page does not stand still on the first visit
     function build() {
+      able(); par = gl.getExtension("KHR_parallel_shader_compile"); waiting = true; simA = simB = fish = shade = null;
       P = { sim: program(QUAD_VS, SIM_FS), floor: program(QUAD_VS, FLOOR_FS), koi: program(KOI_VS, KOI_FS), koiShade: program(KOI_VS, SHADE_FS), pad: program(PAD_VS, PAD_FS), padShade: program(PAD_VS, PAD_SHADE_FS), lotus: program(PAD_VS, LOTUS_FS), water: program(QUAD_VS, WATER_FS) };
-      Object.values(P).forEach(ready);
+      if (!par) finish();
+    }
+    function finish() {
+      Object.values(P).forEach(ready); waiting = false;
       Q = vao([-1, -1, 1, -1, -1, 1, 1, 1], 2); K = vao(koiMesh(), 3);
       floor = target(1024, 1024, "byte", true); gl.bindFramebuffer(gl.FRAMEBUFFER, floor.f); gl.viewport(0, 0, 1024, 1024); gl.disable(gl.BLEND); gl.useProgram(P.floor.p); gl.bindVertexArray(Q.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindTexture(gl.TEXTURE_2D, floor.t); gl.generateMipmap(gl.TEXTURE_2D);
-      simA = simB = fish = shade = null;
     }
 
     // Size in CSS pixels and how many real pixels one of them gets
@@ -347,9 +351,13 @@ void main(){
       [simA, simB] = [simB, simA];
     }
 
-    // s: {t, steps, cam: {c, o, z}, shore: [dir, base], light, koi: [], pads: [], lotus, ice, holes, rain, murk, tilt, clip: [x, y, w, h]}
+    // s: {t, steps, cam: {c, o, z}, shore: [dir, base], light, koi: [], pads: [], lotus, ice, holes, tilt, clip: [x, y, w, h]}
     function draw(s) {
       if (lost || !simA) return;
+      if (waiting) {
+        if (!Object.values(P).every(x => gl.getProgramParameter(x.p, par.COMPLETION_STATUS_KHR))) { const c = s.light.deep.map((v, i) => Math.min(1, v * (s.light.amb[i] + .4 * s.light.sun[i]))); into(null); gl.disable(gl.SCISSOR_TEST); gl.clearColor(c[0], c[1], c[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+        finish();
+      }
       const L = s.light, cam = { uC: s.cam.c, uO: s.cam.o, uZ: s.cam.z, uView: [W, H] };
       gl.disable(gl.SCISSOR_TEST);
       for (let i = 0; i < s.steps; i++) step();
@@ -371,7 +379,7 @@ void main(){
       into(null); cut(null); gl.disable(gl.BLEND);
       gl.useProgram(P.water.p); bind(0, simA.t); bind(1, floor.t); bind(2, fish.t); bind(3, shade.t);
       const holes = new Float32Array(MAX_HOLES * 4); (s.holes || []).slice(0, MAX_HOLES).forEach((h, i) => holes.set([h.x, h.y, h.r, 0], i * 4));
-      set(P.water, { ...cam, uT: s.t % 5000, uIce: s.ice, uRain: s.rain, uMurk: s.murk || 0, uNight: L.night, uGlow: L.glow, uShore: [s.shore[0], s.shore[1], 0, 0], uSimR: simR, uHole: holes, uLamp: L.lamp, uMoon: L.moon, uPhase: L.phase, uSim: 0, uFloor: 1, uFish: 2, uShade: 3, uAmb: L.amb, uSun: L.sun, uSky: L.sky, uDeepC: L.deep, uShallowC: L.shallow, uLampC: L.lampC, uFoam: L.foam, uSunDir: L.dir, uTilt: s.tilt || [0, 0] });
+      set(P.water, { ...cam, uT: s.t % 5000, uIce: s.ice, uNight: L.night, uGlow: L.glow, uShore: [s.shore[0], s.shore[1], 0, 0], uSimR: simR, uHole: holes, uLamp: L.lamp, uMoon: L.moon, uPhase: L.phase, uSim: 0, uFloor: 1, uFish: 2, uShade: 3, uAmb: L.amb, uSun: L.sun, uSky: L.sky, uDeepC: L.deep, uShallowC: L.shallow, uLampC: L.lampC, uFoam: L.foam, uSunDir: L.dir, uTilt: s.tilt || [0, 0] });
       gl.bindVertexArray(Q.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       gl.enable(gl.BLEND); bind(0, simA.t);
@@ -387,7 +395,7 @@ void main(){
     return {
       resize, draw, SPINE,
       drop(x, y, r, amp) { if (drops.length < 60) drops.push([x, y, r, amp]); },
-      get lost() { return lost; },
+      get lost() { return lost; }, get waiting() { return waiting && !lost; },
     };
   }
 

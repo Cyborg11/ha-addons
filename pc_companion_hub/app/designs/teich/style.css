@@ -91,10 +91,12 @@
 
 /* ---------- Page ---------- */
 html { background: var(--bg); }
+html, body { overflow-x: clip; }
 body { display: flow-root; position: relative; min-height: 100vh; min-height: 100svh; padding: 0; background: none; font-size: 16px; line-height: 1.5; }
 h1, h2, h3, #host { font-family: var(--num); text-wrap: balance; }
 h1 { font-size: 27px; font-weight: 700; line-height: 1.15; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#top :focus-visible, #tabs :focus-visible, #water :focus-visible, #reeds :focus-visible { outline-color: #fff; }
 #pond { position: fixed; left: 0; top: 0; z-index: 0; width: 100%; height: 100vh; height: 100lvh; background: linear-gradient(180deg, #17685c, var(--deep)); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* ---------- On the water ---------- */
@@ -117,6 +119,10 @@ h1 { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .tk-wide #top::before { left: -130px; right: -90px; }
 .tk-low #host { font-size: 20px; }
 .tk-low[data-pond=area] #who { display: none; }
+@media (max-width: 760px) { .tk-low[data-pond=part] #who { display: none; } .tk-low[data-pond=part] #top .tools { margin-left: auto; } }
+.tk-low #who { min-width: 0; }
+.tk-low #badge { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-low #badge::before { display: inline-block; margin-right: 7px; }
 .tk-low[data-pond=area] #top .tools { flex-direction: column; margin-left: 0; }
 
 #water { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; color: var(--on-water); }
@@ -128,13 +134,15 @@ h1 { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .pad b i { margin-left: 1px; font-style: normal; font-size: .52em; }
 .pad small { font-size: clamp(12px, calc(var(--r, 40px) * .16), 17px); font-weight: 600; }
 .pad small:empty { display: none; }
-.pad[data-pad=health] { align-content: end; }
-.pad[data-pad=health] > span { padding: 2px 10px; border-radius: 99px; background: rgba(3, 26, 27, .58); text-shadow: none; white-space: nowrap; font-size: 12.5px; scale: var(--inv, 1); transform-origin: 50% 100%; }
+.pad[data-pad=health] { align-content: start; padding-top: calc(var(--r, 40px) * 1.6); }
+.pad[data-pad=health] > span { padding: 2px 10px; border-radius: 99px; background: rgba(3, 26, 27, .58); text-shadow: none; white-space: nowrap; font-size: 12.5px; scale: var(--inv, 1); transform-origin: 50% 0; }
 .pad .tk-then { position: absolute; inset: 0; display: none; }
 .tk-past .pad .tk-then { display: grid; align-content: center; justify-items: center; gap: inherit; }
 .tk-then > span { visibility: hidden; font-size: clamp(12.5px, calc(var(--r, 40px) * .165), 17px); }
 .tk-past .pad:not([data-pad=health]) > b, .tk-past .pad > small { visibility: hidden; }
 .tk-past .pad[data-pad=health] .tk-then { display: none; }
+/* a moment of the past knows neither programs nor jobs nor notes */
+.tk-past #tk_boat, .tk-past #tk_tags, .tk-past #tk_health { visibility: hidden; }
 
 #tk_boat, #tk_boat:hover:not(:disabled) { position: absolute; left: 0; top: 0; display: block; width: 68px; height: 68px; min-height: 0; padding: 4px; overflow: visible; border: 0; border-radius: 3px; background: #f3efe2; box-shadow: 0 7px 14px rgba(2, 18, 18, .5), 0 1px 0 rgba(255, 255, 255, .7) inset; pointer-events: auto; opacity: 0; }
 #tk_boat img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 1px; rotate: var(--sway, 0deg); }
@@ -150,31 +158,34 @@ h1 { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .tk-fish > span { grid-column: 1 / -1; font-size: 15px; line-height: 1.4; }
 .tk-fish .linkbtn, .tk-fish .linkbtn:hover:not(:disabled) { grid-column: 1 / -1; justify-self: start; min-height: 40px; color: #bfe8cf; font-size: 15px; font-weight: 600; }
 #water .icon { width: 40px; min-height: 40px; border: 0; border-radius: 50%; color: inherit; background: rgba(255, 255, 255, .10); }
-.tk-wide .tk-fish { left: calc((var(--shore) + 84px) / 2); top: calc(100vh - var(--reed) - 14px); translate: -50% -100%; }
-#tk_hint { top: calc(var(--shore) - 12px); }
-.tk-wide #tk_hint { left: calc((var(--shore) + 150px) / 2); top: 16px; translate: -50% 0; }
+.tk-wide .tk-fish, .tk-wide #tk_hint { left: calc((var(--shore) + 84px) / 2); top: calc(100vh - var(--reed) - 14px); translate: -50% -100%; }
 
-#tk_ice { position: fixed; left: 0; right: 0; top: calc((var(--shore) + 60px) / 2); z-index: 1; display: grid; justify-items: center; gap: 2px; padding: 0 24px; text-align: center; color: #0e2f33; pointer-events: none; translate: 0 -50%; text-shadow: 0 0 14px rgba(240, 250, 250, .9), 0 0 4px rgba(240, 250, 250, .8); }
-#tk_ice { transition: opacity .3s; }
+#tk_ice { position: fixed; left: 50%; top: calc((var(--shore) + 60px) / 2); z-index: 1; display: grid; justify-items: center; gap: 2px; width: max-content; max-width: calc(100% - 24px); padding: 10px 20px 11px; border-radius: 18px; text-align: center; color: #eef8f8; background: rgba(5, 34, 34, .78); pointer-events: none; translate: -50% -50%; transition: opacity .3s; }
+#tk_ice:has(b:empty) { display: none; }
 #tk_ice.gone { opacity: 0; }
 #tk_ice b { font: 700 25px/1.2 var(--num); }
 #tk_ice span { font-size: 16px; font-weight: 600; }
-.night #tk_ice { color: #eef8f8; text-shadow: 0 0 14px rgba(2, 18, 22, .95), 0 0 4px rgba(2, 18, 22, .9); }
-.tk-wide #tk_ice { top: 47vh; right: calc(100vw - var(--shore)); }
+.tk-wide #tk_ice { left: calc(var(--shore) / 2); top: 47vh; max-width: calc(var(--shore) - 60px); }
 
 /* ---------- Reeds: the last 24 hours ---------- */
 #reeds { position: absolute; left: 0; right: 0; top: calc(var(--shore) - var(--reed)); z-index: 4; height: calc(var(--reed) + 42px); transform: translateY(var(--slip)); }
 #tk_day { position: relative; height: 100%; color: var(--ink2); font-family: var(--text); cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 #tk_day canvas { width: 100%; height: 100%; }
-#tk_day:focus-visible { outline-offset: -3px; }
+/* only the lower part answers, the open water above belongs to the pond */
+#reeds, #tk_day { pointer-events: none; }
+#tk_day::before { content: ""; position: absolute; inset: 28px 0 0; pointer-events: auto; }
+#tk_now { pointer-events: auto; }
+#tk_day:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px rgba(3, 26, 27, .85); }
 #tk_day > i { position: absolute; top: -14px; bottom: 38px; width: 2px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(3, 26, 27, .35); }
 #tk_day > i::after { content: ""; position: absolute; left: -7px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: #d8371b; border: 3px solid #fff; }
-#tk_day output { position: absolute; top: -18px; display: grid; justify-items: center; padding: 6px 13px 6px; border-radius: 14px; white-space: nowrap; font-size: 13.5px; line-height: 1.3; color: #f1f8f1; background: rgba(5, 34, 34, .93); translate: -50% -100%; pointer-events: none; }
+#tk_day output { position: absolute; top: 16px; display: grid; justify-items: center; padding: 6px 13px 6px; border-radius: 14px; white-space: nowrap; font-size: 13.5px; line-height: 1.3; color: #f1f8f1; background: rgba(5, 34, 34, .93); translate: -50% -100%; pointer-events: none; }
 #tk_day output b { font: 700 16px/1.2 var(--num); }
-#tk_now, #tk_now:hover:not(:disabled) { position: absolute; right: 12px; top: -56px; z-index: 1; min-height: 40px; padding: 6px 16px; border: 0; border-radius: 99px; color: var(--accent-ink); background: var(--primary); font-size: 14px; }
+#tk_now, #tk_now:hover:not(:disabled) { position: absolute; right: 12px; top: 4px; z-index: 1; min-height: 40px; padding: 6px 16px; border: 0; border-radius: 99px; color: var(--accent-ink); background: var(--primary); font-size: 14px; }
 .tk-wide #tk_day > i { bottom: 24px; }
 .tk-wide #reeds { position: fixed; top: auto; left: calc(env(safe-area-inset-left) + 104px); right: calc(100vw - var(--shore) + 34px); bottom: 0; height: calc(var(--reed) + 26px); transform: none; }
 .tk-wide #tk_day { color: #dcebe2; }
+.tk-wide:not(.tk-low) #tk_day output { top: -18px; }
+.tk-wide:not(.tk-low) #tk_now { top: -56px; }
 #tk_now.left, #tk_now.left:hover:not(:disabled) { left: 12px; right: auto; }
 
 /* ---------- The land ---------- */
@@ -277,6 +288,16 @@ canvas[data-line], .chart canvas { background: var(--well); }
 .view .btns.tight { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 .part .row { flex-wrap: wrap; }
 .part .row > button { flex: 1 1 auto; }
+.part .row > input { flex: 1 1 170px; }
+.part .row > input + button { flex: none; }
+html:not(.tk-wide) .vhead .row > input { flex-basis: 100%; }
+.vhead .row > select { flex-basis: 120px; padding-right: 24px; }
+html:not(.tk-wide) .vhead .row > button:not(.icon) .i { display: none; }
+
+/* the whole card of a fold answers, small links are as high as a finger */
+.fold > summary { margin: -18px; padding: 18px; }
+.fold[open] > summary { margin-bottom: -6px; }
+.jfoot button, .ibbtns .linkbtn { min-height: 44px; }
 
 /* ---------- PC: home and parts ---------- */
 #tk_home > :last-child { margin-bottom: 0; }
@@ -301,14 +322,18 @@ canvas[data-line], .chart canvas { background: var(--well); }
 #tk_legend dt { font: 700 16px/1.3 var(--num); }
 #tk_legend dd { font-size: 15px; color: var(--ink2); }
 
-.tk-strip { position: relative; display: flex; gap: 6px; margin: 0 calc(-1 * var(--pad)) 16px; padding: 3px var(--pad); overflow-x: auto; scrollbar-width: none; }
+.tk-strip { position: relative; scroll-padding-inline: 120px 24px; display: flex; gap: 6px; margin: 0 calc(-1 * var(--pad)) 16px; padding: 6px var(--pad); overflow-x: auto; scrollbar-width: none; }
 .tk-strip::-webkit-scrollbar { display: none; }
 .tk-strip button { flex: none; min-height: 44px; padding: 8px 15px; font-size: 14.5px; background: var(--well); }
 .tk-strip .on, .tk-strip .on:hover:not(:disabled) { color: var(--accent-ink); background: var(--primary); }
 .tk-strip .back { position: sticky; left: 0; z-index: 1; padding-left: 9px; background: var(--front); box-shadow: 0 0 0 1px var(--line); }
 .tk-strip .back::before { content: ""; position: absolute; inset: -4px -20px -4px -18px; z-index: -1; background: linear-gradient(90deg, var(--bg) 82%, transparent); }
 .tk-strip .back::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--front); }
-.tk-wide .tk-strip { margin: 0 calc(-1 * var(--side)) 20px 0; padding: 3px var(--side) 3px 1px; }
+/* a mouse cannot roll sideways: beside the pond the strip wraps */
+.tk-wide .tk-strip { flex-wrap: wrap; overflow: visible; margin: 0 0 20px; padding: 3px 0 3px 1px; }
+.tk-wide .tk-strip button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.tk-wide .tk-strip .back { position: relative; padding-left: 8px; }
+.tk-wide .tk-strip .back::before { display: none; }
 .part > h1 { margin: 0 2px 14px; font-size: 29px; }
 .part > h1 span { font: 500 17px/1.3 var(--text); color: var(--ink2); }
 .part > h2 { margin: 18px 2px 8px; font: 700 17px/1.3 var(--num); }
@@ -348,7 +373,9 @@ canvas[data-line], .chart canvas { background: var(--well); }
 #offline p { max-width: 62ch; }
 #wake { width: 100%; margin-top: 10px; }
 .tk-wide #wake { width: auto; padding: 0 34px; }
+#offline { justify-items: stretch; }
 #offline > div > h2 { margin: 0 0 12px; font-size: 20px; }
+#offinbox h2, #offtiles h2 { margin: 16px 0 8px; font: 700 16px/1.3 var(--num); }
 #offgames, #offtools, #offinbox, #offhist { width: 100%; max-width: none; margin: 0 0 26px; }
 #offline .hint { margin: 0; }
 #waking .offmain, #login .narrow { max-width: none; padding: 0; text-align: left; background: none; }
@@ -370,14 +397,16 @@ canvas[data-line], .chart canvas { background: var(--well); }
 .toast.bad { color: #fff; background: #8f2410; }
 
 /* ---------- Without WebGL: the style sheet paints pads and water ---------- */
-.tk-flat #pond { background: radial-gradient(120% 70% at 30% 20%, #2d8a76, transparent 70%), linear-gradient(180deg, #17685c, var(--deep)); }
-.tk-flat.night #pond { background: radial-gradient(120% 70% at 30% 20%, #0f4a4a, transparent 70%), linear-gradient(180deg, #0a3436, var(--deep)); }
-.tk-flat .pad { background: radial-gradient(circle, #1f5a34 0 60%, #174a2b 84%, transparent 85%), conic-gradient(from 8deg, #efdb86 calc(var(--v, 0) * 344deg), #41683a 0); }
+/* the canvas stays for the finger; a lost one would be white */
+.tk-flat #pond { opacity: 0; }
+.tk-flat body::before { content: ""; position: fixed; inset: 0; z-index: 0; background: radial-gradient(120% 70% at 30% 20%, #2d8a76, transparent 70%), linear-gradient(180deg, #17685c, var(--deep)); }
+.tk-flat.night body::before { background: radial-gradient(120% 70% at 30% 20%, #0f4a4a, transparent 70%), linear-gradient(180deg, #0a3436, var(--deep)); }
+.tk-flat .pad { background: radial-gradient(circle closest-side, #1f5a34 0 60%, #174a2b 84%, transparent 85%), conic-gradient(from 8deg, #efdb86 calc(var(--v, 0) * 344deg), #41683a 0); }
 .tk-flat .pad[data-pad=health] { background: radial-gradient(circle at 50% 38%, #f6d9da 0 34%, transparent 35%); }
-.tk-flat .pad.lv-warn { background: radial-gradient(circle, #7d4a10 0 60%, #6a3c0b 84%, transparent 85%), conic-gradient(from 8deg, #ffb14a calc(var(--v, 0) * 344deg), #41683a 0); }
-.tk-flat .pad.lv-crit { background: radial-gradient(circle, #7a2212 0 60%, #65190c 84%, transparent 85%), conic-gradient(from 8deg, #ff6d45 calc(var(--v, 0) * 344deg), #41683a 0); }
-.tk-flat[data-pond=ice] #pond { background: linear-gradient(160deg, #dcecef, #9fc3ca); }
-.tk-flat.night[data-pond=ice] #pond { background: linear-gradient(160deg, #38565e, #1b343b); }
+.tk-flat .pad.lv-warn { background: radial-gradient(circle closest-side, #7d4a10 0 60%, #6a3c0b 84%, transparent 85%), conic-gradient(from 8deg, #ffb14a calc(var(--v, 0) * 344deg), #41683a 0); }
+.tk-flat .pad.lv-crit { background: radial-gradient(circle closest-side, #7a2212 0 60%, #65190c 84%, transparent 85%), conic-gradient(from 8deg, #ff6d45 calc(var(--v, 0) * 344deg), #41683a 0); }
+.tk-flat[data-pond=ice] body::before { background: linear-gradient(160deg, #dcecef, #9fc3ca); }
+.tk-flat.night[data-pond=ice] body::before { background: linear-gradient(160deg, #38565e, #1b343b); }
 
 @media (max-width: 359px) { :root { --pad: 12px; } .tk-figs dd b { font-size: 32px; } }
 @media (forced-colors: active) { .pad, #tk_day { border: 1px solid ButtonText; } }

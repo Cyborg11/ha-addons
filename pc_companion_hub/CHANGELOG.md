@@ -1,8 +1,8 @@
 # Changelog
 
 ## 0.57.0
-- **Neues Design: Teich.** Dein PC als lebendiger Teich im Kiesgarten, zu wählen unter „Ansicht“ (Auge oben rechts). Jeder Koi ist ein laufendes Programm: groß heißt viel Arbeitsspeicher, schnell heißt viel Last. Jedes Seerosenblatt ist ein Bauteil: Der Rand füllt sich mit der Auslastung, bei Hitze oder vollem Laufwerk färbt sich das Blatt wie im Herbst. Der Lotus ist offen, solange alles in Ordnung ist, Downloads fallen als Regen, und ein KI-Job treibt als Bild ans andere Ufer.
-- **Anfassen:** Ein Blatt antippen führt zum Bauteil, die Kamera fährt mit. Ein Koi nennt Programm und Werte. Lange aufs Wasser drücken füttert die Kois. Am Schilf entlangziehen zeigt den Teich, wie er in den letzten 24 Stunden war.
+- **Neues Design: Teich.** Dein PC als lebendiger Teich im Kiesgarten, zu wählen unter „Ansicht“ (Auge oben rechts). Jeder Koi ist ein laufendes Programm: groß heißt viel Speicher, schnell heißt viel Last. Jedes Seerosenblatt ist ein Bauteil: Der Rand füllt sich mit der Auslastung, bei Hitze oder vollem Laufwerk färbt sich das Blatt wie im Herbst. Der Lotus ist offen, solange alles in Ordnung ist, Downloads fallen als Regen, und ein KI-Job treibt als Bild ans andere Ufer.
+- **Anfassen:** Ein Blatt antippen führt zum Bauteil, die Kamera fährt mit. Ein Koi nennt Programm und Werte. Lange aufs Wasser drücken füttert die Kois. Am Schilf entlangziehen zeigt Werte und Licht der letzten 24 Stunden.
 - **PC aus:** Der Teich ist zugefroren. Finger aufs Eis halten, dann taut es und der PC startet. Den Knopf „PC aufwecken“ gibt es weiterhin.
 - **Licht wie draußen:** Tag, Abendrot, Nacht mit dem Mond in seiner heutigen Phase. Unter „Ansicht“ lassen sich Tag oder Nacht festlegen, die Bewegung abschalten und Geräusche einschalten.
 - Das Standard-Design für neue Geräte bleibt das Diorama. Wer mit dem Teich beginnen will, setzt die Option `design` auf `teich`.
