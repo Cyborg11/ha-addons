@@ -1,0 +1,19 @@
+<!-- devices: Gekoppelte Geräte, QR-Kopplung, Abmelden -->
+<section class="block full" id="devices">
+  <h2>Geräte</h2>
+  <div id="dev_list" class="rows">…</div>
+  <div class="row wrap">
+    <button id="pair_btn" class="primary" type="button">Gerät per QR koppeln</button>
+    <button id="logout_btn" type="button">Abmelden</button>
+  </div>
+  <div id="pair_box" hidden>
+    <img id="pair_qr" alt="QR-Code zur Kopplung" width="220" height="220">
+    <p>Mit der Handy-Kamera scannen. Gültig noch <b id="pair_left">5:00</b>, einmal verwendbar.</p>
+    <label class="field"><span>Adresse des Hubs für das Handy</span><input id="pair_base" type="url" inputmode="url" placeholder="http://192.168.1.10:8099"></label>
+    <label class="field"><span>Rechte des neuen Geräts</span><select id="pair_role"><option value="full">Vollzugriff</option><option value="view">Nur ansehen</option><option value="display">Dauer-Display (nur ansehen, zum Beispiel ein altes Handy)</option></select></label>
+    <code id="pair_url"></code>
+    <p id="pair_hint" class="msg"></p>
+    <button id="pair_close" type="button">Schließen</button>
+  </div>
+  <p id="dev_msg" class="msg"></p>
+</section>

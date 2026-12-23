@@ -1,4 +1,4 @@
-// FPS of the running game (agent Phase 12.10, feature "fps") on the page "Bildschirm", values from the snapshot field fps.
+// FPS of the running game (agent Phase 12.10, feature "fps"), values from the snapshot field fps.
 (() => {
   const NOTE = {
     starting: "Die Messung startet …",
@@ -16,7 +16,7 @@
     const box = $("fpsbox");
     box.hidden = !f || f.state === "off";
     if (box.hidden) return;
-    box.className = "fpsbox st-" + f.state;
+    box.className = "block fpsbox st-" + f.state;
     const val = $("fps_val");
     val.textContent = f.fps != null ? Math.round(f.fps) : "–";
     val.className = level(f.fps);

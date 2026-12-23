@@ -1,0 +1,11 @@
+<!-- login: Anmeldung mit PIN oder Token -->
+<section id="login" hidden>
+  <form class="narrow" id="loginform">
+    <h1>Anmelden</h1>
+    <label for="token" id="loginhint">PIN eingeben</label>
+    <input id="token" type="password" autocomplete="off" inputmode="numeric" enterkeyhint="go" placeholder="PIN">
+    <button id="save" class="primary" type="submit">Anmelden</button>
+    <div id="loginmsg" role="alert"></div>
+    <button id="switchmode" class="linkbtn" type="button" hidden>Stattdessen Token eingeben</button>
+  </form>
+</section>

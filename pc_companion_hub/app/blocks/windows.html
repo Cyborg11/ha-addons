@@ -1,0 +1,153 @@
+<!-- windows: Fenster: Suche, Ansicht, Spiel, Bilder ändern, Zeitplan, Szene, Rückfragen, PIN, Bildbetrachter, Meldungen -->
+<div id="cmd_sheet" class="sheet cmd" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-label="Suchen oder befehlen">
+    <div class="cmdhead"><svg class="i"><use href="#i-search"/></svg><input id="cmd_q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Was soll der PC tun?" aria-label="Was soll der PC tun?" role="combobox" aria-expanded="true" aria-controls="cmd_list"><button id="cmd_close" class="icon" type="button" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div id="cmd_list" role="listbox" aria-label="Treffer"></div>
+    <p id="cmd_hint" class="hint">Spiel, Programm, Szene oder Befehl. Auch „in 30 Minuten aus“, „Lautstärke 40“ oder eine Adresse.</p>
+  </div>
+</div>
+
+<div id="more_sheet" class="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-label="Weitere Bereiche"><div id="more_list"></div></div>
+</div>
+
+<div id="view_sheet" class="sheet" hidden>
+  <div class="sheetbox narrowbox" role="dialog" aria-modal="true" aria-labelledby="view_title">
+    <h1 id="view_title">Ansicht</h1>
+    <h2>Design</h2>
+    <div id="design_list" class="designs" role="group" aria-label="Design"></div>
+    <p id="design_note" class="hint">Gilt nur für dieses Gerät.</p>
+    <!-- include view-options -->
+    <div class="menu">
+      <button id="lock" type="button"><svg class="i"><use href="#i-sun"/></svg><span>Display anlassen</span></button>
+      <button id="full" type="button"><svg class="i"><use href="#i-full"/></svg><span>Vollbild</span></button>
+      <button id="dispbtn" type="button"><svg class="i"><use href="#i-clock"/></svg><span>Dauer-Display</span></button>
+    </div>
+    <p id="lock_note" class="hint" hidden>„Display anlassen“ geht nur über HTTPS.</p>
+    <button id="view_close" type="button">Schließen</button>
+  </div>
+</div>
+
+<div id="st_sheet" class="sheet" hidden>
+  <div class="sheetbox game" role="dialog" aria-modal="true" aria-labelledby="st_sheet_name">
+    <img id="st_sheet_img" alt="">
+    <div>
+      <h1 id="st_sheet_name"></h1>
+      <div id="st_sheet_meta" class="rows"></div>
+      <div class="stack">
+        <button id="st_launch" class="primary stctl" type="button">Starten</button>
+        <button id="st_stop" class="danger stctl" type="button" hidden>Beenden</button>
+        <button id="st_update_go" class="stctl" type="button" hidden>Update laden und danach starten</button>
+        <button id="st_update" class="stctl" type="button" hidden>Update laden (prüft Dateien)</button>
+        <button id="st_art_open" class="stctl" type="button">Bilder ändern</button>
+        <button id="st_uninstall" class="danger stctl" type="button" hidden>Deinstallieren</button>
+        <button id="st_sheet_close" type="button">Schließen</button>
+      </div>
+      <p id="st_sheet_msg" class="msg"></p>
+    </div>
+  </div>
+</div>
+
+<div id="st_art" class="sheet" hidden>
+  <div class="sheetbox wide" role="dialog" aria-modal="true" aria-labelledby="st_art_title">
+    <h1 id="st_art_title"></h1>
+    <div class="seg" id="st_art_tabs" role="tablist"></div>
+    <div id="st_art_preview" class="artpreview" hidden>
+      <img id="st_art_img" alt="">
+      <div class="row"><button id="st_art_apply" class="primary stctl" type="button">Übernehmen</button><button id="st_art_cancel" type="button">Abbrechen</button></div>
+    </div>
+    <label class="chk" id="st_art_nsfw_box"><input type="checkbox" id="st_art_nsfw"> Auch NSFW-Bilder anzeigen</label>
+    <div id="st_art_grid" class="artgrid"></div>
+    <button id="st_art_more" type="button" hidden>Mehr laden</button>
+    <p id="st_art_msg" class="msg"></p>
+    <div class="row wrap">
+      <button id="st_art_reset" class="stctl" type="button" hidden>Auf Standard zurücksetzen</button>
+      <button id="st_art_close" type="button">Schließen</button>
+    </div>
+    <p id="st_art_note" class="hint" hidden>Steam zeigt neue eigene Bilder meist erst nach einem Neustart des Steam-Clients. <button id="st_art_exit" class="linkbtn stctl" type="button">Steam jetzt beenden</button></p>
+  </div>
+</div>
+
+<div id="sched_sheet" class="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sched_title">
+    <h1 id="sched_title"></h1>
+    <label class="field"><span>Name</span><input id="sched_name" maxlength="40" placeholder="z. B. Morgens aufwecken"></label>
+    <div class="field"><span>Wochentage</span><div class="seg" id="sched_days"></div></div>
+    <label class="field"><span>Uhrzeit</span><input id="sched_time" type="time"></label>
+    <label class="field"><span>Aktion</span><select id="sched_type"><option value="wake">PC aufwecken</option><option value="scene">Szene ausführen</option><option value="standby_if_idle">PC ausschalten, wenn nichts läuft</option></select></label>
+    <label class="field" id="sched_scene_box" hidden><span>Szene</span><select id="sched_scene"></select></label>
+    <div id="sched_idle_box" hidden>
+      <label class="field"><span>Ausschalten per</span><select id="sched_mode"></select></label>
+      <label class="field"><span>Nichts läuft seit (Minuten, 1 bis 120)</span><input id="sched_idle_min" type="number" min="1" max="120"></label>
+      <label class="field"><span>Höchstens so lange warten (Minuten, 10 bis 720)</span><input id="sched_window_min" type="number" min="10" max="720"></label>
+      <p class="hint">„Nichts läuft“ heißt: kein KI-Job, kein Spiel, keine Szene, Grafikkarte unter 15 % und Prozessor unter 40 %. Läuft in der Zeit etwas, wird der PC nicht ausgeschaltet.</p>
+    </div>
+    <label class="switch"><input type="checkbox" id="sched_enabled"><span>Zeitplan eingeschaltet</span></label>
+    <p id="sched_msg" class="msg"></p>
+    <div class="row"><button id="sched_save" class="primary" type="button">Speichern</button><button id="sched_cancel" type="button">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="sc_sheet" class="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sc_title">
+    <h1 id="sc_title"></h1>
+    <div class="row"><label class="field grow"><span>Name</span><input id="sc_name" maxlength="40" placeholder="z. B. Zocken"></label>
+      <label class="field short"><span>Symbol</span><input id="sc_icon" maxlength="4"></label></div>
+    <label class="switch"><input type="checkbox" id="sc_wake"><span>PC bei Bedarf aufwecken</span></label>
+    <div id="sc_steps"></div>
+    <p id="sc_empty_steps" class="empty">Noch keine Schritte.</p>
+    <div class="row"><select id="sc_add" aria-label="Schritt-Typ"></select><button id="sc_add_btn" type="button">Schritt hinzufügen</button></div>
+    <p id="sc_msg" class="msg"></p>
+    <div class="row"><button id="sc_save" class="primary" type="button">Speichern</button><button id="sc_cancel" type="button">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="guard_sheet" class="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="guard_title">
+    <h1 id="guard_title"></h1>
+    <p class="hint">Die Grafikkarte ist gerade belegt. Das kann zu Rucklern oder Abstürzen führen.</p>
+    <div id="guard_list" class="rows"></div>
+    <p id="guard_msg" class="msg"></p>
+    <div class="row"><button id="guard_go" class="primary stctl" type="button">Trotzdem starten</button><button id="guard_cancel" type="button">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="ask_sheet" class="sheet" hidden>
+  <div class="sheetbox narrowbox" role="alertdialog" aria-modal="true" aria-labelledby="ask_title">
+    <h1 id="ask_title"></h1>
+    <p id="ask_text"></p>
+    <input id="ask_input" type="text" maxlength="300" hidden>
+    <div class="row"><button id="ask_ok" class="primary" type="button">OK</button><button id="ask_no" type="button">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="pin_sheet" class="sheet" hidden>
+  <div class="sheetbox narrowbox" role="dialog" aria-modal="true" aria-labelledby="pin_title">
+    <h1 id="pin_title">Sicherheits-PIN</h1>
+    <p id="pin_msg"></p>
+    <input id="pin_input" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
+    <div class="row"><button id="pin_ok" class="primary" type="button">Bestätigen</button><button id="pin_cancel" type="button">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="scene_run" class="floating" hidden>
+  <div class="row spread"><b id="scene_run_title"></b><span><button id="scene_run_cancel" type="button" hidden>Abbrechen</button><button id="scene_run_close" type="button" hidden>Schließen</button></span></div>
+  <div id="scene_run_steps"></div>
+  <div id="scene_run_err" class="msg"></div>
+</div>
+<div id="launchtoast" class="toast" role="status" hidden></div>
+
+<div id="viewer" hidden>
+  <div class="vbar"><span class="vtitle"><b id="viewer_title"></b><small id="viewer_info"></small></span>
+    <span class="vbtns"><span id="viewer_pos"></span>
+      <button id="viewer_zoomout" class="icon" type="button" aria-label="Verkleinern"><svg class="i"><use href="#i-minus"/></svg></button><button id="viewer_zoomin" class="icon" type="button" aria-label="Vergrößern"><svg class="i"><use href="#i-plus"/></svg></button><button id="viewer_full" class="icon" type="button" aria-label="Vollbild"><svg class="i"><use href="#i-full"/></svg></button>
+      <!-- include viewer-actions -->
+      <button id="viewer_save" class="icon" type="button" aria-label="Speichern" title="Speichern"><svg class="i"><use href="#i-save"/></svg></button><button id="viewer_close" class="icon" type="button" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></span></div>
+  <div class="vstage">
+    <button id="viewer_prev" class="vnav" type="button" aria-label="Voriges Bild" hidden><svg class="i"><use href="#i-left"/></svg></button>
+    <img id="viewer_img" alt="">
+    <video id="viewer_video" controls playsinline loop hidden></video>
+    <button id="viewer_next" class="vnav" type="button" aria-label="Nächstes Bild" hidden><svg class="i"><use href="#i-right"/></svg></button>
+  </div>
+  <details id="viewer_meta" class="vmeta" hidden><summary>Prompt und Einstellungen</summary><div id="viewer_meta_body"></div></details>
+</div>

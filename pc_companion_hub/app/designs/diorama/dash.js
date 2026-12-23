@@ -4,10 +4,10 @@
 (function () {
   const TITLE = { gpu: "Grafikkarte", cpu: "Prozessor", ram: "Arbeitsspeicher", disk: "Laufwerke", net: "Netzwerk", energy: "Strom", health: "Zustand", power: "Ein und aus", screen: "Bildschirm", audio: "Ton", input: "Eingabe" };
   const FRONTS = ["gpu", "cpu", "ram", "disk", "net", "energy", "health"], KEYS = ["power", "screen", "audio", "input"], ORDER = [...FRONTS, ...KEYS];
-  const LIVE_S = 120, RANGES = [[0, "Live"], [1, "1 Std."], [6, "6 Std."], [24, "24 Std."], [168, "7 Tage"]];
+  const { live, LIVE_S } = PccData, RANGES = [[0, "Live"], [1, "1 Std."], [6, "6 Std."], [24, "24 Std."], [168, "7 Tage"]];
   const dash = document.querySelector('[data-view="dash"]'), panes = $("panes"), fronts = $("fronts"), keys = $("keys");
   const strip = mk("nav", null, "strip"); strip.id = "strip"; strip.hidden = true; strip.setAttribute("aria-label", "Teile des PCs"); panes.before(strip);
-  let part = "", snap = null, live = [], range = Number(store.get("pcc_range")) || 0, energy = null, issues = null, past = null;
+  let part = "", snap = null, range = Number(store.get("pcc_range")) || 0, energy = null, issues = null, past = null;
   if (!RANGES.some(r => r[0] === range)) range = 0;
 
   const has = id => role === "full" || FRONTS.includes(id) || id === "screen";
@@ -85,7 +85,6 @@
     put("cpu", ...v(p.cpu, "%"), "", "ok"); put("ram", ...v(p.ram, "%"), on ? "belegt" : "", "ok"); F.ram.bar.style.width = (on ? p.ram || 0 : 0) + "%";
     put("disk", "–", "", ""); put("net", "–", "", ""); put("energy", ...v(p.power, "W"), on ? "Grafikkarte" : ""); put("health", "–", "", "");
   }
-  const kwh = v => (v == null ? "–" : v < 0.1 ? Math.round(v * 1000) + " Wh" : de(v, v >= 10 ? 1 : 2) + " kWh");
 
   // One line for the label next to the pointer in the room
   function brief(id) {
@@ -179,7 +178,7 @@
   }
 
   /* ---------------- Charts: live or history of the hub ---------------- */
-  let hist = null, histAt = 0, histKey = "", busy = false;
+  let hist = null, histKey = "", busy = false;
   function paintRange() {
     const p = P[part]; if (!p || !p.range) return;
     p.range.textContent = "";
@@ -195,14 +194,13 @@
   async function loadHistory() {
     if (range === 0 || !PAGE[part] || PAGE[part].liveOnly || !PAGE[part].charts.length) return;
     const key = current + "|" + range;
-    if (histKey === key && Date.now() - histAt < 55000) return;
     busy = true;
-    try { const r = await fetch(pcq("api/history?hours=" + range), { headers: authHeaders() }); if (r.ok) { hist = await r.json(); histKey = key; histAt = Date.now(); } } catch (e) { /* next round */ }
+    try { const d = await PccData.history(range); if (key === current + "|" + range) { hist = d; histKey = key; } } catch (e) { /* next round */ }
     busy = false; drawCharts();
   }
 
   /* ---------------- Who uses it (agent measures for 2 to 4 s) ---------------- */
-  let top = null, topPc = "", topBusy = false;
+  let top = null, topPc = "";
   function paintTop() {
     const p = P[part]; if (!p) return;
     const kind = PAGE[part].top, T = TOP[kind], box = p.list, h = p.list.previousElementSibling;
@@ -219,12 +217,9 @@
     }
   }
   async function loadTop() {
-    if (topBusy || !features.includes("top5") || !PAGE[part]) return;
-    topBusy = true;
+    if (!features.includes("top5") || !PAGE[part]) return;
     const pc = current;
-    try { const r = await fetch(pcq("api/top?n=5"), { headers: authHeaders() }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || "Fehler " + r.status); top = d; topPc = pc; paintTop(); }
-    catch (e) { if (P[part]) P[part].say.textContent = e.message; }
-    topBusy = false;
+    try { const d = await PccData.top(); if (pc === current) { top = d; topPc = pc; paintTop(); } } catch (e) { if (P[part]) P[part].say.textContent = e.message; }
   }
 
   /* ---------------- Open and close ---------------- */
@@ -251,8 +246,10 @@
     if (keep) { const f = id ? strip.querySelector(".on") : dash.querySelector('#fronts [data-part="' + before + '"], #keys [data-part="' + before + '"]'); if (f) f.focus({ preventScroll: true }); }      // keyboard: stay at the same thing
     if (id && before && P[id]) loadTop();
   }
-  window.openPart = id => { if (!TITLE[id] || !has(id)) return; if (tab !== "dash") showTab("dash"); setPart(id); };
-  window.closePart = () => setPart("");
+  // openPart() and closePart() of the core come here, so links, commands and the back button fly the camera, too
+  PccDesign.openPart = id => { if (!TITLE[id] || !has(id)) return; if (tab !== "dash") showTab("dash"); setPart(id); };
+  PccDesign.closePart = () => setPart("");
+  Object.defineProperty(PccDesign, "part", { get: () => part });
   const step = d => { const l = ORDER.filter(has), i = l.indexOf(part); openPart(l[(i + d + l.length) % l.length]); };
   document.addEventListener("keydown", e => {
     if (!part || tab !== "dash" || view !== "live" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".sheet:not([hidden]), #viewer:not([hidden])") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest("[role=slider], .barrow")) return;
@@ -261,31 +258,19 @@
 
   /* ---------------- Events ---------------- */
   for (const id of Object.keys(PAGE)) { watch(P[id].root, () => { loadTop(); loadHistory(); }, 8000); }
-  // The hub keeps a value every 30 s: with them the live line does not start from nothing
-  let primed = "";
-  async function prime() {
-    primed = current;
-    try {
-      const r = await fetch(pcq("api/history?hours=1"), { headers: authHeaders() }), first = live.length ? live[0].t : Date.now() / 1000;
-      if (r.ok && primed === current) live = ((await r.json()).points || []).filter(p => p.t > Date.now() / 1000 - LIVE_S - 30 && p.t < first).concat(live);
-    } catch (e) { /* the line grows from now on */ }
-  }
   window.addEventListener("pcc:snap", e => {
-    if (primed !== current) prime();
-    const s = snap = e.detail, g = s.gpu || {}, r = s.ram || {}, net = s.net || {};
-    live.push({ t: Date.now() / 1000, gpu: g.util_pct, temp: g.temp_c, power: g.power_w, vram: g.vram_total_mb ? 100 * g.vram_used_mb / g.vram_total_mb : null, cpu: (s.cpu || {}).util_pct, ram: r.total_mb ? 100 * r.used_mb / r.total_mb : null, down: net.down_kbps, up: net.up_kbps });
-    while (live.length && live[0].t < Date.now() / 1000 - LIVE_S - 32) live.shift();
+    snap = e.detail;
     if (tab !== "dash") return;
     if (part) paintPage(); else { paintFronts(); if (keyOf() !== noteKey) paintNotes(); }
     queueMicrotask(() => { $("screen_idle").hidden = !($("job").hidden && $("fpsbox").hidden); });
   });
-  window.addEventListener("pcc:pc", () => { live = []; primed = ""; snap = null; hist = null; histKey = ""; top = null; energy = issues = null; closePart(); });
-  window.addEventListener("pcc:status", e => { if (e.detail !== "online") { live = []; primed = ""; if (part) closePart(); } });
+  window.addEventListener("pcc:pc", () => { snap = null; hist = null; histKey = ""; top = null; energy = issues = null; closePart(); });
+  window.addEventListener("pcc:status", e => { if (e.detail !== "online" && part) closePart(); });
   window.addEventListener("pcc:layout", () => { if (tab === "dash" && view === "live") { if (part) { paintStrip(); requestAnimationFrame(drawCharts); } else paintFronts(); } });
   window.addEventListener("pcc:energy", e => { energy = e.detail; if (!part) paintFronts(); });
   window.addEventListener("pcc:issues", e => { issues = e.detail; if (!part) { paintFronts(); paintNotes(); } });
   window.addEventListener("pcc:featureschange", () => { keys.querySelectorAll("button").forEach(b => { b.hidden = !has(b.dataset.part); }); if (part) paintStrip(); paintNotes(); });
 
-  window.PccDash = { has, brief, kwh, open: id => openPart(id), close: () => closePart(), next: step, get part() { return part; }, get energy() { return energy; },
+  window.PccDash = { has, brief, open: id => openPart(id), close: () => closePart(), next: step, get part() { return part; }, get energy() { return energy; },
     travel(p) { past = p; dash.classList.toggle("past", !!p); paintFronts(); } };
 })();

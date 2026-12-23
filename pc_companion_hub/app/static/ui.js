@@ -5,8 +5,12 @@ const $ = id => document.getElementById(id);
 const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
+const store = {                                                              // what this device remembers
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+};
 
-// Icon from the sprite in index.html
+// Icon from the sprite in blocks/icons.html
 function icon(name) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use");
   s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + name); s.append(u);
@@ -15,17 +19,19 @@ function icon(name) {
 
 /* ---------------- Views and panels: run something only while it can be seen ---------------- */
 // Everybody who shows or hides a view, a panel or a feature calls layout(); watch() then starts and stops the work of the panels.
+// el is an element or a selector for several: one of them in sight is enough. What a design does not show costs nothing.
 const layout = () => window.dispatchEvent(new CustomEvent("pcc:layout"));
 const seen = el => !!el && !el.closest("[hidden]");
 function watch(el, fn, everyMs) {
+  const all = typeof el === "string" ? [...document.querySelectorAll(el)] : [el], sight = () => all.some(seen);
   let on = false, timer = 0;
   const check = () => {
-    const now = seen(el);
+    const now = sight();
     if (now === on) return;
     on = now; clearInterval(timer); timer = 0;
     if (!on) return;
     fn();
-    if (everyMs) timer = setInterval(() => { if (!document.hidden && seen(el)) fn(); }, everyMs);
+    if (everyMs) timer = setInterval(() => { if (!document.hidden && sight()) fn(); }, everyMs);
   };
   window.addEventListener("pcc:layout", check);
   check();

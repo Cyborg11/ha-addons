@@ -26,10 +26,8 @@
   }
 
   function go(link) {
-    showTab(link.tab);
-    if (link.part) openPart(link.part);
-    const el = link.el && $(link.el);
-    if (el && !el.hidden) { if (el.tagName === "DETAILS") el.open = true; setTimeout(() => el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }), 350); }
+    if (link.el && reveal($(link.el))) return;
+    if (link.part) openPart(link.part); else showTab(link.tab);
   }
 
   async function mark(t, state, note, msg) {

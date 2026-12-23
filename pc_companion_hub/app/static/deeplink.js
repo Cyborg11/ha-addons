@@ -7,7 +7,6 @@
   history.replaceState(null, "", location.pathname + location.search);          // der Befehl darf nicht bei jedem Neuladen wieder laufen
   let cmd = "", pcId = "";
   try { cmd = decodeURIComponent(m[1]); pcId = decodeURIComponent(m[2] || ""); } catch (e) { return; }
-  const TABS = ["dash", "tools", "ctrl", "gallery", "steam", "claude", "files", "auto", "system"];           // „ctrl“: Links aus der Zeit vor dem Zimmer
   const ID = /^[A-Za-z0-9._:-]{1,80}$/;
   let done = false;
 
@@ -21,8 +20,9 @@
 
   async function execute(st) {
     const [name, arg] = [cmd.split(":")[0], cmd.includes(":") ? cmd.slice(cmd.indexOf(":") + 1) : ""];
-    if (name === "tab") { if (TABS.includes(arg)) showTab(arg); return; }
-    if (name === "part") { if (/^[a-z]{2,8}$/.test(arg)) openPart(arg); return; }                                   // „GPU sehr heiß“ → Grafikkarte im Zimmer
+    if (name === "tab") { if (/^[a-z]{2,10}$/.test(arg)) showTab(arg); return; }                                    // wo der Bereich steht, weiß das Design
+    if (name === "part") { if (/^[a-z]{2,8}$/.test(arg)) openPart(arg); return; }                                   // „GPU sehr heiß“ → Grafikkarte
+    if (name === "show") { if (/^\w{2,20}$/.test(arg)) reveal($(arg)); return; }                                    // ein bestimmter Baustein, z. B. die Prompt-Inbox
     if (name === "cleanup") { showTab("steam"); if (window.pccOpenCleanup) window.pccOpenCleanup(); return; }      // „Laufwerk wird voll“
     if (role !== "full") { toast("Dieses Gerät darf nur ansehen.", false); return; }
     if (name === "wake") {

@@ -40,14 +40,14 @@ TESTS: tuple[dict, ...] = (
             "Ob beide liefen, steht danach im Protokoll.",
      "needs": None, "link": {"tab": "auto", "el": "sched_list"}, "button": None},
     {"id": "display", "title": "Anzeigeprofile",
-     "how": "Den Monitor im Zimmer antippen und unter Anzeige nacheinander Erweitern, Duplizieren, nur PC-Bildschirm und nur zweiten Bildschirm wählen, am Ende wieder "
-            "deine übliche Einstellung.",
+     "how": "Unter „Anzeige“ nacheinander Erweitern, Duplizieren, nur PC-Bildschirm und nur Zweitbildschirm wählen, am Ende wieder deine übliche "
+            "Einstellung.",
      "needs": "display", "link": {"tab": "dash", "part": "screen", "el": "displaypanel"}, "button": None},
     {"id": "audio", "title": "Audio umschalten",
-     "how": "Den Kopfhörer im Zimmer antippen, unter Ausgabe ein anderes Gerät wählen, kurz etwas abspielen und wieder zurückschalten.",
+     "how": "Unter „Ausgabe“ ein anderes Gerät wählen, kurz etwas abspielen und wieder zurückschalten.",
      "needs": "audio_output", "link": {"tab": "dash", "part": "audio", "el": "audiopanel"}, "button": None},
     {"id": "remote", "title": "Fernbedienung light",
-     "how": "Die Tastatur im Zimmer antippen, eine Sitzung mit PIN öffnen, Text tippen und Tasten senden. Nach Ablauf endet die Sitzung von selbst.",
+     "how": "Unter „Fernbedienung“ eine Sitzung mit PIN öffnen, Text tippen und Tasten senden. Nach Ablauf endet die Sitzung von selbst.",
      "needs": "remote_input", "link": {"tab": "dash", "part": "input", "el": "remotepanel"}, "button": None},
     {"id": "pin", "title": "Sicherheits-PIN",
      "how": "Der Knopf fragt die PIN ab, ohne am PC etwas auszulösen. Genauso fragen Herunterfahren, Neustart, Energiesparmodus und "
@@ -60,11 +60,11 @@ TESTS: tuple[dict, ...] = (
      "how": "Unter Spiele bei einem Spiel „Deinstallieren“ wählen. Am PC erscheint der Steam-Dialog; ohne Bestätigung dort bleibt alles, wie es ist.",
      "needs": "steam_uninstall", "link": {"tab": "steam"}, "button": None},
     {"id": "game_priority", "title": "„Spiel hat Vorrang“",
-     "how": "Ein Spiel starten. Unter Bildschirm steht dann, dass das Spiel Vorrang hat, und ein neuer KI-Job wartet, bis das Spiel beendet ist.",
+     "how": "Ein Spiel starten. Beim PC steht dann, dass das Spiel Vorrang hat, und ein neuer KI-Job wartet, bis das Spiel beendet ist.",
      "needs": "gpu_lock", "link": {"tab": "dash", "part": "screen"}, "button": None},
     {"id": "fps", "title": "FPS im Spiel",
-     "how": "Ein Spiel starten und im Steam-Overlay den FPS-Zähler einschalten (Steam › Einstellungen › Im Spiel). Der Monitor "
-            "im Zimmer sollte ungefähr denselben Wert zeigen; unter Bildschirm steht auch, wie viel CPU PresentMon braucht. Ein Spiel mit "
+     "how": "Ein Spiel starten und im Steam-Overlay den FPS-Zähler einschalten (Steam › Einstellungen › Im Spiel). Die FPS hier sollten "
+            "ungefähr dazu passen; daneben steht, wie viel CPU PresentMon braucht. Ein Spiel mit "
             "Anti-Cheat (Easy Anti-Cheat, BattlEye) kurz mit ausprobieren.",
      "needs": "fps", "link": {"tab": "dash", "part": "screen", "el": "fpsbox"}, "button": None},
     {"id": "always_on", "title": "Dauer-Display einen Tag",
@@ -74,11 +74,11 @@ TESTS: tuple[dict, ...] = (
      "needs": None, "link": {"tab": "system", "el": "devices"}, "button": None},
     {"id": "sig_inbox", "title": "Prompt-Inbox über Nacht",
      "how": "Bei ausgeschaltetem PC auf der Seite „PC ist aus“ einen Prompt für den Smart Image Generator ablegen. Nach dem Aufwecken "
-            "gibt der Hub ihn ab, sobald das Studio läuft; der Monitor im Zimmer zeigt den Job, das Bild hängt danach unter Bilder. Fragt das Studio nach, "
+            "gibt der Hub ihn ab, sobald das Studio läuft; der Job erscheint beim PC, das Bild danach in der Galerie. Fragt das Studio nach, "
             "kommt eine Meldung mit Link ins Studio.",
      "needs": "sig_send", "link": {"tab": "gallery", "el": "inbox"}, "button": None},
     {"id": "energy", "title": "Strom und Kosten plausibel",
-     "how": "Auf der PC-Seite „Strom“ öffnen: Leistung und Verbrauch passen ungefähr zur Last. Dafür muss LHM laufen.",
+     "how": "Unter „Strom“ nachsehen: Leistung und Verbrauch passen ungefähr zur Last. Dafür muss LHM laufen.",
      "needs": None, "link": {"tab": "dash", "part": "energy"}, "button": None},
     {"id": "claude", "title": "Claude-Meldungen",
      "how": "Mit notify_claude im Add-on meldet der Hub, wenn eine Claude-Code-Sitzung auf dich wartet. Der Knopf „Claude“ in der Meldung "

@@ -1,0 +1,203 @@
+<!-- Schlicht: rings, cards and charts on a dark ground, the dashboard as it was before the Diorama. Pure HTML and CSS, not a line of
+     script: the live values come through data-value, data-fill, data-line … (static/values.js), the functions are blocks of the hub.
+     A good place to start for an own design, see DESIGNS.md. -->
+<div id="page">
+  <header id="top">
+    <svg class="i logo" aria-hidden="true"><use href="#i-screen"/></svg>
+    <div id="who">
+      <b id="host">PC-Companion</b>
+      <span class="uptime">läuft seit <span data-text="pc.uptime"></span></span>
+    </div>
+    <div class="tools">
+      <span id="badge" role="status">…</span>
+      <button class="icon more" data-do="display" type="button" title="Dauer-Display" aria-label="Dauer-Display"><svg class="i"><use href="#i-clock"/></svg></button>
+      <button class="icon more" data-do="fullscreen" type="button" title="Vollbild" aria-label="Vollbild"><svg class="i"><use href="#i-full"/></svg></button>
+      <button class="icon more" data-do="awake" type="button" title="Display anlassen" aria-label="Display anlassen"><svg class="i"><use href="#i-sun"/></svg></button>
+      <button class="icon" data-do="search" type="button" title="Suchen oder befehlen (Strg K)" aria-label="Suchen oder befehlen" hidden><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="icon" data-do="view" type="button" title="Ansicht und Design" aria-label="Ansicht und Design" aria-haspopup="dialog"><svg class="i"><use href="#i-eye"/></svg></button>
+    </div>
+  </header>
+  <nav id="pcbar" hidden aria-label="PC wählen"></nav>
+  <div id="warn" class="note warn" hidden>Die Versionen von Agent und Hub passen nicht zusammen. Bitte beide aktualisieren.</div>
+
+  <!-- include login -->
+  <!-- include overview -->
+  <!-- include offline -->
+  <!-- include waking -->
+
+  <main id="live" hidden>
+
+    <div class="view" data-view="dash">
+      <!-- include scene-buttons -->
+      <!-- include gpulock -->
+      <!-- include fps -->
+      <!-- include job -->
+
+      <!-- data-level: own limits in percent or degrees, from when on a ring turns orange and red -->
+      <div class="rings">
+        <div class="ring" data-level="gpu.temp 70 82">
+          <div class="dial" data-fill="gpu.temp"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="gpu.temp">–</b><small>°C</small></div>
+          <h3>GPU Temp.</h3><p data-if="gpu.fan">Lüfter <span data-text="gpu.fan"></span></p>
+        </div>
+        <div class="ring" data-level="gpu.load 90 101">
+          <div class="dial" data-fill="gpu.load"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="gpu.load">–</b><small>%</small></div>
+          <h3>GPU Last</h3><p data-text="gpu.clock"></p>
+        </div>
+        <div class="ring" data-level="gpu.vram_load 85 95">
+          <div class="dial" data-fill="gpu.vram_load"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="gpu.vram_load">–</b><small>%</small></div>
+          <h3>VRAM</h3><p><span data-value="gpu.vram"></span> / <span data-text="gpu.vram_total"></span></p>
+        </div>
+        <div class="ring" data-level="cpu.load 85 95">
+          <div class="dial" data-fill="cpu.load"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="cpu.load">–</b><small>%</small></div>
+          <h3>CPU Last</h3><p data-text="cpu.clock"></p>
+        </div>
+        <div class="ring" data-level="ram.load 85 95">
+          <div class="dial" data-fill="ram.load"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="ram.load">–</b><small>%</small></div>
+          <h3>RAM</h3><p><span data-value="ram.used"></span> / <span data-text="ram.total"></span></p>
+        </div>
+        <div class="ring" data-level="cpu.temp 75 90">
+          <div class="dial" data-fill="cpu.temp"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44"/></svg><b data-value="cpu.temp">–</b><small>°C</small></div>
+          <h3>CPU Temp.</h3><p data-if="cpu.power" data-text="cpu.power"></p>
+        </div>
+      </div>
+
+      <div class="cards">
+        <section class="block card gpu" data-part="gpu">
+          <h2><i class="mark"></i>GPU <span data-value="gpu.name"></span></h2>
+          <canvas data-line="gpu.load gpu.temp"></canvas>
+          <p class="legend"><span class="k1">Last</span><span class="k2">Temperatur</span></p>
+          <div class="meter" data-level="gpu.power 85 98">
+            <p><span>Leistung</span><b><span data-value="gpu.power"></span> / <span data-text="gpu.power_limit"></span></b></p>
+            <div class="bar"><i data-fill="gpu.power"></i></div>
+          </div>
+          <dl class="kv">
+            <div><dt>Takt</dt><dd data-text="gpu.clock"></dd></div>
+            <div><dt>Lüfter</dt><dd><span data-text="gpu.fan"></span><small data-if="gpu.fan_rpm" data-text="gpu.fan_rpm"></small></dd></div>
+            <div data-if="gpu.mem_temp"><dt>Speicher</dt><dd data-text="gpu.mem_temp"></dd></div>
+          </dl>
+        </section>
+
+        <section class="block card cpu" data-part="cpu">
+          <h2><i class="mark"></i>CPU</h2>
+          <p class="big"><b data-value="cpu.load"></b> %</p>
+          <canvas data-line="cpu.load"></canvas>
+          <dl class="kv">
+            <div><dt>Takt</dt><dd data-text="cpu.clock"></dd></div>
+            <div><dt>Temperatur</dt><dd data-text="cpu.temp"></dd></div>
+            <div data-if="cpu.power"><dt>Leistung</dt><dd data-text="cpu.power"></dd></div>
+          </dl>
+          <div class="cores" data-each="cores" aria-hidden="true"><template><i data-fill=".load"></i></template></div>
+        </section>
+
+        <section class="block card ram" data-part="ram">
+          <h2><i class="mark"></i>Arbeitsspeicher</h2>
+          <p class="big"><b data-value="ram.used"></b> / <span data-text="ram.total"></span></p>
+          <canvas data-line="ram.load"></canvas>
+          <div class="bar" data-level="ram.load 85 95"><i data-fill="ram.load"></i></div>
+          <dl class="kv" data-if="ram.temp"><div><dt>Temperatur (Module)</dt><dd data-text="ram.temp"></dd></div></dl>
+        </section>
+
+        <section class="block card net" data-part="net">
+          <h2><i class="mark"></i>Netzwerk</h2>
+          <dl class="kv two"><div><dt>Download</dt><dd data-text="net.down"></dd></div><div><dt>Upload</dt><dd data-text="net.up"></dd></div></dl>
+          <canvas data-line="net.down net.up"></canvas>
+        </section>
+
+        <section class="block card disk wide" data-part="disk">
+          <h2><i class="mark"></i>Laufwerke</h2>
+          <div data-each="disks">
+            <template>
+              <div class="meter" data-level=".load 85 95">
+                <p><span data-value=".name"></span><b data-text=".load"></b></p>
+                <div class="bar"><i data-fill=".load"></i></div>
+                <small><span data-text=".free"></span> frei von <span data-text=".total"></span></small>
+              </div>
+            </template>
+          </div>
+          <div class="temps" data-each="drives" data-optional>
+            <h3>Temperatur</h3>
+            <template><p data-level=".temp 50 60"><span data-value=".name"></span><b data-text=".temp"></b></p></template>
+          </div>
+        </section>
+      </div>
+
+      <!-- include top -->
+      <!-- include energy -->
+      <!-- include health -->
+      <!-- include history -->
+    </div>
+
+    <div class="view" data-view="tools" hidden>
+      <!-- include tiles -->
+      <!-- include prompt -->
+      <!-- include programs -->
+      <!-- include job-history -->
+    </div>
+
+    <!-- "Steuerung" holds what other designs show as Automatik and System: data-area tells links and commands where to go -->
+    <div class="view full" data-view="ctrl" hidden>
+      <div class="seg subnav" role="tablist" aria-label="Steuerung">
+        <button class="segbtn" data-go="control" type="button" role="tab">Steuern</button>
+        <button class="segbtn" data-go="scenes" type="button" role="tab">Automatik</button>
+        <button class="segbtn" data-go="tools" data-feature="processes clipboard" type="button" role="tab" hidden>Werkzeuge</button>
+        <button class="segbtn" data-go="devices" type="button" role="tab">Geräte und Protokoll</button>
+      </div>
+      <div data-sub="control">
+        <!-- include power -->
+        <!-- include media -->
+        <!-- include audio-output -->
+        <!-- include screen -->
+        <!-- include displaymode -->
+        <!-- include remote -->
+        <!-- include powerplan -->
+        <!-- include link -->
+      </div>
+      <div data-sub="scenes" data-area="auto" hidden>
+        <!-- include scenes -->
+        <!-- include schedules -->
+      </div>
+      <div data-sub="tools" hidden>
+        <!-- include processes -->
+        <!-- include clipboard -->
+      </div>
+      <div data-sub="devices" data-area="system" hidden>
+        <!-- include selftest -->
+        <!-- include practice -->
+        <!-- include notify -->
+        <!-- include devices -->
+        <!-- include companion -->
+        <!-- include audit -->
+      </div>
+    </div>
+
+    <div class="view" data-view="gallery" hidden>
+      <!-- include gallery -->
+    </div>
+
+    <div class="view" data-view="steam" hidden>
+      <!-- include playing -->
+      <!-- include games -->
+      <!-- include downloads -->
+      <!-- include cleanup -->
+    </div>
+
+    <div class="view full" data-view="claude" hidden>
+      <!-- include claude -->
+    </div>
+
+    <div class="view full" data-view="files" hidden>
+      <!-- include upload -->
+      <!-- include browse -->
+    </div>
+  </main>
+</div>
+
+<nav id="tabs" hidden aria-label="Bereiche">
+  <button data-tab="dash" type="button"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Dashboard</span></button>
+  <button data-tab="tools" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.800 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800zM18 15l.8 2.200L21 18l-2.200.8L18 21l-.8-2.200L15 18l2.200-.8z"/></svg><span>Tools</span></button>
+  <button data-tab="ctrl" class="full" type="button"><svg class="i"><use href="#i-system"/></svg><span>Steuerung</span></button>
+  <button data-tab="gallery" data-feature="gallery" type="button" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="M21 16l-5-5-8 8"/></svg><span>Galerie</span></button>
+  <button data-tab="steam" data-feature="steam" type="button" hidden><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="11" rx="5.500"/><path d="M7.500 10v5M5 12.500h5"/><circle cx="15.500" cy="11.500" r="1"/><circle cx="18" cy="14" r="1"/></svg><span>Spiele</span></button>
+  <button data-tab="claude" data-feature="claude_code" class="full" type="button" hidden><svg class="i"><use href="#i-claude"/></svg><span>Claude</span></button>
+  <button data-tab="files" class="full" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>Dateien</span></button>
+</nav>

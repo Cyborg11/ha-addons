@@ -1,0 +1,197 @@
+<!-- The page is a desk: on top the room with the PC (stage), its front edge is a ruler with the last 24 hours, below are drawer fronts
+     and the page of the part that is open. The scripts of this folder bring it to life; the rest are blocks of the hub. -->
+<header id="top">
+  <div id="who">
+    <b id="host">PC-Companion</b>
+    <span id="badge" data-online="uptime" role="status">…</span>
+  </div>
+  <div id="mini" hidden></div>
+  <nav id="tabs" hidden aria-label="Bereiche">
+    <button data-tab="dash" type="button"><svg class="i"><use href="#i-pc"/></svg><span>PC</span></button>
+    <button data-tab="steam" data-feature="steam" type="button" hidden><svg class="i"><use href="#i-games"/></svg><span>Spiele</span></button>
+    <button data-tab="gallery" data-feature="gallery sig_send" type="button" hidden><svg class="i"><use href="#i-gallery"/></svg><span>Bilder</span></button>
+    <button data-tab="tools" type="button"><svg class="i"><use href="#i-tools"/></svg><span>Tools</span></button>
+    <button data-tab="files" class="second full" data-hint="Senden, ansehen, laden" type="button"><svg class="i"><use href="#i-files"/></svg><span>Dateien</span></button>
+    <button data-tab="auto" class="second full" data-hint="Szenen und Zeitpläne" type="button"><svg class="i"><use href="#i-auto"/></svg><span>Automatik</span></button>
+    <button data-tab="claude" class="second full" data-hint="Sitzungen am PC" data-feature="claude_code" type="button" hidden><svg class="i"><use href="#i-claude"/></svg><span>Claude</span></button>
+    <button data-tab="system" class="second full" data-hint="Selbsttest, Geräte, Protokoll" type="button"><svg class="i"><use href="#i-system"/></svg><span>System</span></button>
+    <button id="more_open" class="full" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-more"/></svg><span>Mehr</span></button>
+  </nav>
+  <div class="tools">
+    <button id="cmd_open" data-do="search" type="button" hidden aria-label="Suchen oder befehlen" title="Suchen oder befehlen"><svg class="i"><use href="#i-search"/></svg><span>Suchen oder befehlen</span><kbd>Strg K</kbd></button>
+    <button id="view_open" class="icon" data-do="view" type="button" aria-label="Ansicht" title="Ansicht" aria-haspopup="dialog"><svg class="i"><use href="#i-eye"/></svg></button>
+  </div>
+</header>
+<nav id="pcbar" hidden aria-label="PC wählen"></nav>
+
+<section id="stage" hidden aria-label="Dein PC als Modell">
+  <canvas id="room" aria-hidden="true"></canvas>
+  <div id="monitor" data-kind="idle">
+    <div class="mtop"><span id="m_kind"></span><span id="m_clock"></span></div>
+    <div class="mmain">
+      <div id="m_title"></div>
+      <div id="m_sub"></div>
+    </div>
+    <div id="m_big" hidden><b></b><i></i></div>
+    <div id="m_bar" class="bar" hidden><i></i></div>
+    <div id="m_tray" hidden></div>
+  </div>
+  <div id="tag" hidden><b></b><span></span></div>
+  <p id="stagehint" hidden>Tipp auf ein Teil, um es zu öffnen</p>
+</section>
+
+<section id="ruler" data-needs="energy" hidden aria-label="Die letzten 24 Stunden">
+  <button id="r_play" type="button" aria-label="Die letzten 24 Stunden abspielen" title="Die letzten 24 Stunden abspielen"></button>
+  <div id="r_track" role="slider" tabindex="0" aria-label="Zeitpunkt in den letzten 24 Stunden" aria-valuemin="-1440" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Jetzt">
+    <canvas id="r_scale" aria-hidden="true"></canvas>
+    <div id="r_cursor"><output id="r_time" hidden></output></div>
+  </div>
+  <button id="r_now" type="button" hidden>Zurück zu jetzt</button>
+</section>
+
+<div id="desk">
+  <div id="warn" class="note warn" hidden>Die Versionen von Agent und Hub passen nicht zusammen. Bitte beide aktualisieren.</div>
+
+  <!-- include login -->
+  <!-- include overview -->
+  <!-- include offline -->
+  <!-- include waking -->
+
+  <main id="live" hidden>
+    <!-- data-area: links from the time before the room lead to "ctrl" -->
+    <div class="view" data-view="dash" data-area="ctrl" data-needs="health">
+      <div id="notes"></div>
+      <div id="fronts" aria-label="Teile des PCs"></div>
+      <div id="keys" class="full" aria-label="Steuern"></div>
+      <!-- include scene-buttons -->
+
+      <div id="panes" hidden>
+        <!-- hardware: dash.js fills these -->
+        <section class="pane" data-part="gpu" hidden></section>
+        <section class="pane" data-part="cpu" hidden>
+          <!-- include processes -->
+        </section>
+        <section class="pane" data-part="ram" hidden></section>
+        <section class="pane" data-part="disk" hidden></section>
+        <section class="pane" data-part="net" hidden></section>
+
+        <section class="pane bare" data-part="energy" hidden>
+          <h1>Strom</h1>
+          <!-- include energy -->
+        </section>
+
+        <section class="pane bare" data-part="health" hidden>
+          <h1>Zustand</h1>
+          <!-- include health -->
+        </section>
+
+        <section class="pane" data-part="screen" hidden>
+          <h1>Bildschirm</h1>
+          <div class="pgrid">
+            <div class="pmain">
+              <!-- include job -->
+              <!-- include fps -->
+              <!-- include gpulock -->
+              <p id="screen_idle" class="hint" hidden>Gerade läuft weder ein Spiel noch ein KI-Job.</p>
+            </div>
+            <div class="pside full">
+              <div class="bare">
+                <!-- include screen -->
+              </div>
+              <!-- include displaymode -->
+            </div>
+          </div>
+        </section>
+
+        <section class="pane full" data-part="audio" hidden>
+          <h1>Ton</h1>
+          <div class="pgrid">
+            <div class="pmain bare">
+              <!-- include media -->
+            </div>
+            <div class="pside">
+              <!-- include audio-output -->
+            </div>
+          </div>
+        </section>
+
+        <section class="pane full" data-part="input" hidden>
+          <h1>Eingabe</h1>
+          <div class="pgrid">
+            <div class="pmain">
+              <!-- include remote -->
+            </div>
+            <div class="pside">
+              <!-- include link -->
+              <!-- include clipboard -->
+            </div>
+          </div>
+        </section>
+
+        <section class="pane full" data-part="power" hidden>
+          <h1>Ein und aus</h1>
+          <div class="pgrid">
+            <div class="pmain bare">
+              <!-- include power -->
+            </div>
+            <div class="pside">
+              <!-- include powerplan -->
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="view" data-view="steam" hidden>
+      <!-- include playing -->
+      <!-- include games -->
+      <!-- include downloads -->
+      <!-- include cleanup -->
+    </div>
+
+    <div class="view" data-view="gallery" hidden>
+      <!-- include prompt -->
+      <!-- include gallery -->
+    </div>
+
+    <div class="view" data-view="tools" hidden>
+      <!-- include tiles -->
+      <div class="columns">
+        <!-- include programs -->
+        <!-- include job-history -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="files" hidden>
+      <div class="vhead"><h1>Dateien</h1></div>
+      <div class="columns">
+        <!-- include upload -->
+        <!-- include browse -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="auto" hidden>
+      <div class="vhead"><h1>Automatik</h1></div>
+      <div class="columns">
+        <!-- include scenes -->
+        <!-- include schedules -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="claude" hidden>
+      <!-- include claude -->
+    </div>
+
+    <div class="view full" data-view="system" hidden>
+      <div class="vhead"><h1>System</h1></div>
+      <div class="columns">
+        <!-- include selftest -->
+        <!-- include devices -->
+        <!-- include companion -->
+        <!-- include notify -->
+        <!-- include practice -->
+        <!-- include audit -->
+      </div>
+    </div>
+  </main>
+</div>

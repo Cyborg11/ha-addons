@@ -1,9 +1,10 @@
 "use strict";
 // Line charts of the component pages: one measure per chart, all charts of a page share the time axis and the crosshair.
-// Data are plain points {t: unix seconds, key: value}; gaps (PC was off) stay gaps. Colours belong to the measure, not to the component:
-// ochre = load, red = temperature, blue = the second direction (upload). Checked with the palette validator on both desk colours.
+// Data are plain points {t: unix seconds, key: value}; gaps (PC was off) stay gaps. Colours belong to the measure and come from the design:
+// --chart-load, --chart-temp and --chart-alt (the second direction, upload); a series may name another one, --chart-load stands in for it.
 (function () {
-  const COLOR = { load: "#c98f2b", temp: "#e8684a", alt: "#4aa3d8" };
+  const tone = (css, name) => css.getPropertyValue("--chart-" + name).trim() || css.getPropertyValue("--chart-load").trim() || "#c98f2b";
+  const swatch = name => "var(--chart-" + name + ",var(--chart-load,#c98f2b))";
   const PAD = { l: 34, r: 10, t: 10, b: 22 };
 
   const clock = (t, withDay) => new Date(t * 1000).toLocaleString("de-DE", withDay ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
@@ -50,7 +51,7 @@
       const vals = this.points.flatMap(p => S.map(s => p[s.key])).filter(v => v != null);
       const raw = Math.max(0, ...vals), step = this.o.max ? this.o.max / 2 : nice(raw * 1.12 / 2 || 1), top = this.o.max || step * 2;
       const X = t => PAD.l + cw * (t - this.t0) / Math.max(1, this.t1 - this.t0), Y = v => PAD.t + ch * (1 - Math.min(1, Math.max(0, v / top)));
-      c.font = '12px "Sofia Sans",system-ui,sans-serif'; c.fillStyle = ink; c.strokeStyle = line; c.lineWidth = 1;
+      c.font = "12px " + (css.getPropertyValue("--text").trim() || "system-ui,sans-serif"); c.fillStyle = ink; c.strokeStyle = line; c.lineWidth = 1;
       c.textAlign = "right"; c.textBaseline = "middle";
       for (let i = 0; i <= 2; i++) { const y = Math.round(Y(step * i)) + .5; c.beginPath(); c.moveTo(PAD.l, y); c.lineTo(w - PAD.r, y); c.stroke(); c.fillText(this.o.axis ? this.o.axis(step * i) : de(step * i), PAD.l - 6, y); }
       // time labels: live = "vor 2 Min." and "jetzt", otherwise round times
@@ -74,7 +75,7 @@
           if (!run || p.t - prev > this.gap) runs.push(run = []);
           run.push([X(p.t), Y(p[s.key])]); prev = p.t;
         }
-        const col = COLOR[s.color] || s.color;
+        const col = tone(css, s.color);
         for (const r of runs) {
           c.beginPath(); r.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
           if (r.length === 1) c.lineTo(r[0][0] + 1.5, r[0][1]);
@@ -86,7 +87,7 @@
       if (this.at != null) {
         const x = Math.round(X(p ? p.t : this.at)) + .5;
         c.strokeStyle = ink; c.lineWidth = 1; c.beginPath(); c.moveTo(x, PAD.t); c.lineTo(x, PAD.t + ch); c.stroke();
-        if (p) for (const s of S) if (p[s.key] != null) { c.beginPath(); c.arc(x, Y(p[s.key]), 4.5, 0, 7); c.fillStyle = COLOR[s.color] || s.color; c.fill(); c.lineWidth = 2; c.strokeStyle = surface; c.stroke(); }
+        if (p) for (const s of S) if (p[s.key] != null) { c.beginPath(); c.arc(x, Y(p[s.key]), 4.5, 0, 7); c.fillStyle = tone(css, s.color); c.fill(); c.lineWidth = 2; c.strokeStyle = surface; c.stroke(); }
       }
       this.say(p);
     }
@@ -95,7 +96,7 @@
     say(p) {
       const S = this.o.series, box = this.read, live = (this.t1 - this.t0) < 360;
       box.textContent = "";
-      const add = (name, value, color) => { const s = mk("span"); if (color) { const k = mk("i", null, "ckey"); k.style.background = COLOR[color] || color; s.append(k); } s.append(mk("b", value)); if (name) s.append(" " + name); box.append(s); };
+      const add = (name, value, color) => { const s = mk("span"); if (color) { const k = mk("i", null, "ckey"); k.style.background = swatch(color); s.append(k); } s.append(mk("b", value)); if (name) s.append(" " + name); box.append(s); };
       if (this.at != null) {
         for (const s of S) add(S.length > 1 ? s.label : "", this.format(p ? p[s.key] : null), S.length > 1 ? s.color : "");
         box.append(mk("span", live ? "vor " + Math.max(0, Math.round(this.t1 - (p ? p.t : this.at))) + " s" : clock(p ? p.t : this.at, (this.t1 - this.t0) > 90000)));
@@ -143,5 +144,5 @@
     box.append(row, say);
   }
 
-  window.PccChart = { Group, bars, COLOR };
+  window.PccChart = { Group, bars };
 })();

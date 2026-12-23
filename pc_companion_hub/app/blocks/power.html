@@ -1,0 +1,12 @@
+<!-- power: Sperren, Energiesparmodus, Ruhezustand, neu starten, herunterfahren -->
+<section class="block full" id="actions" data-part="power">
+  <h2>Energie</h2>
+  <div class="btns">
+    <button data-act="lock" type="button"><svg class="i"><use href="#i-lock"/></svg>Sperren</button>
+    <button data-act="standby" type="button" data-feature="standby" hidden data-hold data-confirm="In den Energiesparmodus? Mit „PC aufwecken“ geht er in Sekunden wieder an, alles läuft weiter." data-ok="Schlafen legen"><svg class="i"><use href="#i-standby"/></svg>Energiespar&shy;modus</button>
+    <button data-act="sleep" type="button" data-hold data-confirm="Ruhezustand jetzt starten?" data-ok="Ruhezustand"><svg class="i"><use href="#i-sleep"/></svg>Ruhezustand</button>
+    <button data-act="restart" type="button" data-hold data-confirm="PC jetzt neu starten? Nicht gespeicherte Arbeit geht verloren." data-ok="Neu starten" class="danger"><svg class="i"><use href="#i-restart"/></svg>Neu starten</button>
+    <button data-act="shutdown" type="button" data-hold data-confirm="PC jetzt herunterfahren? Nicht gespeicherte Arbeit geht verloren." data-ok="Herunterfahren" class="danger"><svg class="i"><use href="#i-power"/></svg>Herunterfahren</button>
+  </div>
+  <p class="hint">Gedrückt halten führt sofort aus, kurz tippen fragt nach.<span data-feature="standby" hidden> Aus dem Energiesparmodus ist der PC in Sekunden wieder da, aus Ruhezustand oder Herunterfahren dauert es länger.</span></p>
+</section>

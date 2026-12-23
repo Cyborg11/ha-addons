@@ -1,0 +1,24 @@
+<!-- offline: as in the hub, but everything in one narrow panel in the middle -->
+<section id="offline" class="center" hidden>
+  <div class="block narrow">
+    <svg class="i bigicon"><use href="#i-power"/></svg>
+    <h1 id="offtitle">PC ist aus</h1>
+    <p id="offseen"></p>
+    <p id="offstats" hidden></p>
+    <button id="wake" class="primary big" type="button">PC aufwecken</button>
+    <div id="wakemsg" class="msg" role="status"></div>
+    <div id="offpractice" class="note ptrun" hidden></div>
+    <div id="offpending" class="note" hidden><span id="offpending_txt"></span><button id="offpending_cancel" class="linkbtn" type="button">Abbrechen</button></div>
+    <div id="offgames" hidden>
+      <h2>Aufwecken und starten</h2>
+      <div id="offgames_grid" class="shelf small"></div>
+    </div>
+    <div id="offinbox" hidden></div>
+    <div id="offtools" hidden>
+      <h2>Läuft auch ohne den PC</h2>
+      <div id="offtiles"></div>
+    </div>
+    <p class="hint" id="offhint">Läuft der PC, aber der Agent nicht (Absturz, Neustart ohne Anmeldung), hilft Aufwecken nicht. Dann am PC anmelden oder den Agenten starten.</p>
+  </div>
+  <div id="offhist" hidden></div>
+</section>

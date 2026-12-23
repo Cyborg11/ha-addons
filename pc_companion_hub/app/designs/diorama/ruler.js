@@ -4,17 +4,13 @@
 // Values come from the hub history (api/history), names of games and jobs from its energy statistics.
 (function () {
   const box = $("ruler"), track = $("r_track"), cv = $("r_scale"), cur = $("r_cursor"), out = $("r_time"), DAY = 86400, PLAY_MS = 15000, IDLE_MS = 45000;
-  let pts = [], bucket = 60, loadedAt = 0, loadedPc = "", at = null, playing = 0, raf = 0, drag = false, idle = 0, lastHour = -1;
+  let pts = [], bucket = 60, loadedPc = "", at = null, playing = 0, raf = 0, drag = false, idle = 0, lastHour = -1;
   const now = () => Date.now() / 1000;
 
   async function load() {
-    if (loadedPc === current && Date.now() - loadedAt < 240000) { draw(); return; }
     const pc = current;
     if (loadedPc !== pc) pts = [];
-    try {
-      const r = await fetch(pcq("api/history?hours=24"), { headers: authHeaders() });
-      if (r.ok) { const d = await r.json(); pts = d.points || []; bucket = d.bucket_s || 60; loadedAt = Date.now(); loadedPc = pc; }
-    } catch (e) { /* the ruler stays as it is */ }
+    try { const d = await PccData.history(24); if (pc === current) { pts = d.points; bucket = d.bucket_s; loadedPc = pc; } } catch (e) { /* the ruler stays as it is */ }
     draw();
   }
 
@@ -119,10 +115,11 @@
   });
   $("r_play").onclick = play; $("r_now").onclick = live;
 
-  watch(box, () => { if (current !== ALL) load(); else draw(); }, 60000);
+  watch(box, () => { if (current !== ALL) load(); else draw(); }, 240000);
   new ResizeObserver(draw).observe(cv);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
   window.addEventListener("pcc:pc", () => { live(); loadedPc = ""; if (seen(box)) load(); });
   window.addEventListener("pcc:layout", () => { if (view !== "live" && view !== "offline") live(); });
+  pccCommand.add([{ t: "Den Tag abspielen", w: "zeitraffer 24 stunden verlauf zeitreise", i: "clock", any: true, start: true, run: () => { if (view === "live") showTab("dash"); play(); } }]);
   window.PccRuler = { live, play, go, get at() { return at; } };
 })();

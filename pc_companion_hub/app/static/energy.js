@@ -1,8 +1,8 @@
 "use strict";
-// Strom und Kosten (Phase 10.6): Front „Strom“ und ihre Seite. Die Werte rechnet der Hub (nur gemessene GPU-/CPU-Leistung = Untergrenze).
-// Spiele und Jobs mit ihren Zeiten nutzt auch die Zeitleiste (ruler.js): So weiß sie, was damals lief.
+// Strom und Kosten (Phase 10.6), Baustein energy. Die Werte rechnet der Hub (nur gemessene GPU-/CPU-Leistung = Untergrenze).
+// Sie gehen als pcc:energy auch an das Design; was sie außerhalb des Bausteins braucht, trägt data-needs="energy".
 (function () {
-  const kwh = PccDash.kwh, eur = v => (v == null ? "" : de(v, 2) + " €");
+  const eur = v => (v == null ? "" : de(v, 2) + " €");
   const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short" }).slice(0, 2);
   const dayFull = iso => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 
@@ -41,7 +41,6 @@
     $("en_note").textContent = "Gemessen: " + d.coverage + ". Mainboard, Lüfter, Netzteil-Verluste und Zubehör fehlen, die Zahlen sind eine Untergrenze." +
       (d.price_ct_kwh == null ? " Für Kosten den Strompreis in den Add-on-Optionen setzen (strompreis_ct_kwh)." : " Preis: " + de(d.price_ct_kwh, d.price_ct_kwh % 1 ? 1 : 0) + " ct/kWh.");
   }
-  // Die Front steht auf der PC-Seite, die Zeitleiste auch bei ausgeschaltetem PC
-  const area = watch($("ruler"), load, 60000);
+  const area = watch('#energybox, [data-needs~="energy"]', load, 60000);
   window.addEventListener("pcc:pc", () => { data = null; area.again(); });
 })();

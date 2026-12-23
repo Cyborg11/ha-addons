@@ -247,11 +247,11 @@ class Notifier:
 
     def sig_question(self, pc: str, name: str, studio: str | None) -> None:
         """Prompt-Inbox (Phase 12.7): Das Studio fragt zu einem übergebenen Prompt nach. Ohne den Prompt (E11); ein Tippen öffnet
-        das Studio, wenn seine Adresse vom Handy aus erreichbar ist, sonst den Bereich Bilder der PWA."""
+        das Studio, wenn seine Adresse vom Handy aus erreichbar ist, sonst die Prompt-Inbox der PWA."""
         if not self.jobs:
             return
         actions = [{"action": "URI", "title": "Studio öffnen", "uri": studio}] if studio else []
-        actions += self._actions(pc, [("Inbox", "tab:gallery")]) or []
+        actions += self._actions(pc, [("Inbox", "show:inboxpanel")]) or []
         self._fire("SIG hat eine Rückfrage", f"{name}: Zu einem Prompt aus der Inbox fragt der Smart Image Generator nach. "
                    "Bitte im Studio beantworten, bis dahin wartet seine Warteschlange.", f"pcc-{pc}-sig-question", actions or None)
 

@@ -1,0 +1,13 @@
+<!-- prompt: Prompt für den Smart Image Generator, auch wenn der PC aus ist -->
+<section class="block full" id="inboxpanel" hidden>
+  <div id="inbox" class="inbox">
+    <label for="ib_text">Was soll gemalt werden?</label>
+    <textarea id="ib_text" rows="2" maxlength="2000" placeholder="Auf Deutsch beschreiben, wie im Studio"></textarea>
+    <div class="row"><select id="ib_count" aria-label="Anzahl Bilder"></select><button id="ib_send" class="primary" type="button">An SIG senden</button></div>
+    <p id="ib_msg" class="msg" role="status"></p>
+    <p class="hint" id="ib_hint"></p>
+    <p id="ib_wait" class="msg" hidden></p>
+    <div id="ib_items" class="rows"></div>
+    <div id="ib_sent" class="rows"></div>
+  </div>
+</section>

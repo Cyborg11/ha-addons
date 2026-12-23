@@ -1,0 +1,6 @@
+{
+  "name": "Reißbrett",
+  "description": "Beispiel: Schlicht als technische Zeichnung, nur mit anderen Werten.",
+  "extends": "schlicht",
+  "theme_color": "#e9eff6"
+}

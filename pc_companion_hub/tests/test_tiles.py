@@ -10,7 +10,7 @@ os.environ["HUB_NO_AUTOCREATE"] = "1"
 import httpx
 from fastapi.testclient import TestClient
 
-from app import tiles
+from app import tiles, webui
 from app.main import create_app
 
 OPTS = {"agent_host": "", "agent_token": "a", "ui_token": "ui", "pc_mac": "AA:BB:CC:DD:EE:FF", "broadcast_ip": "127.0.0.1"}
@@ -186,9 +186,9 @@ def test_frontend_uses_only_fixed_icons_and_text_nodes():
 
 
 def test_offline_page_shows_tiles_not_on_pc():
-    static = Path(__file__).resolve().parents[1] / "app/static"
-    html = (static / "index.html").read_text(encoding="utf-8")
-    off = html[html.index('<section id="offline"'):html.index('<section id="waking"')]
-    assert 'id="offtools"' in off and 'id="offtiles"' in off                     # Kacheln auch bei ausgeschaltetem PC
-    js = (static / "app.js").read_text(encoding="utf-8")
+    for design in ("diorama", "schlicht"):
+        html = webui.Designs().page(design)[0]
+        off = html[html.index('<section id="offline"'):html.index('<section id="waking"')]
+        assert 'id="offtools"' in off and 'id="offtiles"' in off                 # Kacheln auch bei ausgeschaltetem PC
+    js = (webui.STATIC / "app.js").read_text(encoding="utf-8")
     assert "list.filter(t => !t.on_pc)" in js                                     # dort nur Kacheln, die nicht am PC hängen

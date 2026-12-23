@@ -1,0 +1,16 @@
+<!-- media: Lautstärke und Medientasten -->
+<section class="block full" data-part="audio">
+  <h2>Medien</h2>
+  <div class="fader">
+    <button data-vol="-5" type="button" class="icon" aria-label="Leiser"><svg class="i"><use href="#i-minus"/></svg></button>
+    <label><span class="sr">Lautstärke</span><input id="vol" type="range" min="0" max="100" value="20"></label>
+    <button data-vol="5" type="button" class="icon" aria-label="Lauter"><svg class="i"><use href="#i-plus"/></svg></button>
+    <output id="volval">20</output>
+  </div>
+  <div class="btns four">
+    <button data-act="media_prev" type="button"><svg class="i"><use href="#i-prev"/></svg>Zurück</button>
+    <button data-act="media_play_pause" type="button"><svg class="i"><use href="#i-play"/></svg>Play/Pause</button>
+    <button data-act="media_next" type="button"><svg class="i"><use href="#i-next"/></svg>Weiter</button>
+    <button data-act="mute" type="button"><svg class="i"><use href="#i-mute"/></svg>Stumm</button>
+  </div>
+</section>

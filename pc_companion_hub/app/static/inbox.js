@@ -1,7 +1,7 @@
 "use strict";
 // Prompt inbox for SIG (PC-Companion phase 12.7): leave prompts for the Smart Image Generator, also while the PC is off.
-// The hub keeps them until the PC and the studio run, then hands them over and deletes them. The panel lives in "Bilder"; while the
-// PC is off it moves onto the "PC ist aus" page. Only full-access devices see it, and only for PCs whose agent has SIG's token.
+// The hub keeps them until the PC and the studio run, then hands them over and deletes them. While the PC is off the panel moves
+// onto the "PC ist aus" page. Only full-access devices see it, and only for PCs whose agent has SIG's token.
 (function () {
   const $ = id => document.getElementById(id);
   const box = $("inbox"), home = $("inboxpanel"), offSlot = $("offinbox");
@@ -50,7 +50,7 @@
     $("ib_send").textContent = online ? "An SIG senden" : "Für später merken";
     $("ib_send").disabled = busy || !!full;
     $("ib_hint").textContent = full ? "Die Inbox ist voll (" + data.max + " Prompts). Erst einen löschen."
-      : online ? "Der Prompt geht gleich an das Studio. Den Fortschritt zeigt der Monitor im Zimmer, das Bild erscheint hier."
+      : online ? "Der Prompt geht gleich an das Studio. Der Job erscheint beim PC, das fertige Bild in der Galerie."
       : "Der PC ist aus. Der Hub merkt sich den Prompt und gibt ihn ab, sobald PC und Studio laufen. Danach löscht er ihn.";
   }
 

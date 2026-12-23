@@ -39,7 +39,7 @@ jobs:
       - name: pytest
         run: python -m pytest -q -p no:cacheprovider
       - name: JavaScript-Syntax
-        run: for f in app/static/*.js; do node --check "$f" || exit 1; done
+        run: for f in app/static/*.js app/designs/*/*.js; do node --check "$f" || exit 1; done
 
   # Trinkprotokoll: Node ohne Abhängigkeiten, Tests mit dem eingebauten Testrunner.
   trinkprotokoll:

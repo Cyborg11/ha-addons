@@ -1,6 +1,7 @@
 // Minimaler Service Worker: App-Shell cachen (nur HTTPS/localhost aktiv). API und WS nie cachen.
-const CACHE = "pcc-shell-v68";
-const SHELL = ["./", "index.html", "style.css", "ui.js", "light.js", "app.js", "pin.js", "chart.js", "room-mesh.js", "room.js", "stage.js", "dash.js", "ruler.js", "guard.js", "scenes.js", "schedules.js", "energy.js", "deeplink.js", "actions.js", "upload.js", "browse.js", "monitor.js", "remote.js", "devices.js", "agentfx.js", "gallery.js", "claude.js", "agentinfo.js", "hubinfo.js", "selftest.js", "practice.js", "fps.js", "display.js", "inbox.js", "steam.js", "command.js", "back.js", "room-tall.bin", "room-wide.bin", "fonts/sofia-sans.woff2", "fonts/sofia-sans-extra-condensed.woff2", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png"];
+// Den Namen des Caches und die Dateiliste (Kern und gewähltes Design) setzt der Hub beim Ausliefern in die nächste Zeile ein (webui.py):
+// Beides ändert sich mit jeder Datei von selbst, niemand muss eine Nummer hochzählen.
+const CACHE = "pcc-shell-dev", SHELL = ["./"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,6 +24,13 @@ async function handleShare(request) {
   return Response.redirect(scope + "?share=" + files.length, 303);
 }
 
+// Nur der eigene Cache zählt. Nach einem Update läuft der alte Service Worker noch kurz weiter: Er darf seinen gelöschten Cache nicht neu anlegen.
+const mine = key => caches.open(CACHE).then(c => c.match(key));
+function keep(r, key) {
+  if (r.ok && r.type === "basic") { const copy = r.clone(); caches.has(CACHE).then(yes => yes && caches.open(CACHE).then(c => c.put(key, copy))); }
+  return r;
+}
+
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method === "POST" && url.pathname === new URL("share", self.registration.scope).pathname) {
@@ -30,9 +38,11 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (e.request.method !== "GET" || url.pathname.includes("/api/") || url.pathname.endsWith("/ws")) return;
-  e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone();
-    caches.open(CACHE).then(c => c.put(e.request, copy));
-    return r;
-  }).catch(() => caches.match(e.request)));
+  if (url.searchParams.has("v")) {                         // Adresse mit Version: Der Inhalt dahinter ändert sich nie
+    e.respondWith(mine(e.request).then(hit => hit || fetch(e.request).then(r => keep(r, e.request))));
+    return;
+  }
+  // Die Seite steht nur einmal im Cache, egal mit welcher Adresse sie kam (?design=, ?share=): ohne Verbindung ist es die zuletzt gezeigte
+  const key = e.request.mode === "navigate" ? self.registration.scope : e.request;
+  e.respondWith(fetch(e.request).then(r => keep(r, key)).catch(() => mine(key)));
 });

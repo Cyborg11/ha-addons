@@ -1,0 +1,10 @@
+{
+  "name": "Diorama",
+  "description": "Dein PC als 3D-Modell in einem Zimmer, im Licht der Tageszeit.",
+  "order": 1,
+  "theme_color": "#14202a",
+  "preload": ["fonts/sofia-sans.woff2", "fonts/sofia-sans-extra-condensed.woff2"],
+  "styles": ["style.css"],
+  "scripts": ["light.js", "room-mesh.js", "room.js", "stage.js", "dash.js", "ruler.js"],
+  "preview": "preview.webp"
+}
