@@ -3,6 +3,7 @@
 Startet den Hub mit uvicorn wie run.sh und holt über eine echte WebSocket-Verbindung (/ws) die erste Nachricht.
 Die pytest-Tests nutzen nur den TestClient; ob uvicorn und das Paket websockets im Image zusammen eine
 WebSocket-Verbindung annehmen, zeigt erst dieser Test. Wichtig bei Updates von uvicorn oder websockets.
+Danach holt er die Seite in beiden Designs samt allen Dateien, die sie lädt: Fehlt im Image eine, fällt es hier auf.
 
 Aufruf im Image: python3 /ci/hub_ws_smoke.py   (Arbeitsordner /app)
 """
@@ -11,10 +12,12 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 import websockets
@@ -47,6 +50,28 @@ async def probe() -> int:
     return 1
 
 
+def page() -> int:
+    base = f"http://127.0.0.1:{PORT}/"
+
+    def get(path: str) -> str:
+        with urllib.request.urlopen(base + path, timeout=10) as r:       # HTTP-Fehler werfen eine Ausnahme
+            return r.read().decode("utf-8", "replace")
+    try:
+        for design in ("diorama", "schlicht"):
+            html = get("?design=" + design)
+            files = re.findall(r'(?:src|href)="([^"#]+)"', html)
+            for f in files:
+                get(f)
+            if f'data-design="{design}"' not in html or "SHELL = [" not in get("sw.js"):
+                print(f"Seite im Design {design} ist unvollständig")
+                return 1
+            print(f"Seite ok: {design}, {len(files)} Dateien")
+    except OSError as exc:
+        print(f"Seite nicht abrufbar: {exc!r}")
+        return 1
+    return 0
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="hub-smoke-"))
     options = {"ui_token": TOKEN, "pcs": [{"name": "CI", "host": "127.0.0.1", "agent_token": "ci"}], "tools_check": False}
@@ -56,7 +81,7 @@ def main() -> int:
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(PORT)],
         cwd=os.environ.get("HUB_APP_DIR", "/app"), env=env)
     try:
-        return asyncio.run(probe())
+        return asyncio.run(probe()) or page()
     finally:
         server.terminate()
         try:

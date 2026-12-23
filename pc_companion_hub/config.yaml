@@ -16,8 +16,11 @@ homeassistant_api: true
 ingress_port: 8099
 panel_icon: mdi:monitor-dashboard
 panel_title: PC-Companion
+# Eigene Designs: /config/designs (DESIGNS.md). Beide Namen: Der Supervisor kennt app_config ab 2026.07 und übergeht dann addon_config;
+# ein älterer würde das Add-on ablehnen, wenn nur app_config dastünde.
 map:
-  - app_config:rw          # eigene Designs: /config/designs (DESIGNS.md)
+  - app_config:rw
+  - addon_config:rw
 ports:
   8099/tcp: 8099
 ports_description:

@@ -267,6 +267,13 @@ def test_service_worker_knows_the_files_of_the_chosen_design(client):
         assert shell()[0] != other, "a changed file gives a new cache, nobody has to raise a number"
 
 
+def test_home_assistant_maps_the_folder_in_old_and_new_versions():
+    """Supervisors before 2026.07 reject an add-on whose only mapping they do not know, newer ones prefer the first name."""
+    lines = (ADDON / "config.yaml").read_text(encoding="utf-8").splitlines()
+    at = lines.index("map:")
+    assert lines[at + 1:at + 3] == ["  - app_config:rw", "  - addon_config:rw"]
+
+
 def test_folder_for_own_designs_is_prepared(tmp_path):
     own = tmp_path / "config" / "designs"
     webui.prepare(own)
