@@ -14,7 +14,7 @@ Zeigt die Live-Werte deines Gaming-PCs (vom [PC-Companion-Agenten](https://githu
 | `pin` | Kurze PIN für die Anmeldung am Handy, z. B. 6–8 Ziffern. Empfohlen. Nach 5 Fehlversuchen wird die Anmeldung gesperrt. |
 | `ui_token` | Langes Token als Notzugang (Anmeldefeld „Stattdessen Token eingeben“, ältere Geräte). Mindestens eines von `pin` und `ui_token` muss gesetzt sein, sonst lehnt der Hub alles ab. |
 | `public_url` | Optional: Adresse, unter der das Handy den Hub erreicht, z. B. `https://pi.<tailnet>.ts.net`. Wird für die QR-Kopplung vorgeschlagen, wenn du die Oberfläche über Home Assistant öffnest. |
-| `design` | Design für Geräte, die noch keins gewählt haben: `diorama` (Standard), `schlicht` oder der Ordnername eines eigenen Designs. Umschalten lässt es sich an jedem Gerät, siehe „Design wählen“. |
+| `design` | Design für Geräte, die noch keins gewählt haben: `diorama` (Standard), `schlicht`, `teich` oder der Ordnername eines eigenen Designs. Umschalten lässt es sich an jedem Gerät, siehe „Design wählen“. |
 
 ## Zusatzfunktionen des Agenten
 
@@ -111,7 +111,7 @@ Der Hub sammelt die Kennzahlen selbst (alle 30 s je PC, 14 Tage lang, `/data/his
 
 - **Diorama:** Die Seite eines Bauteils (z. B. Grafikkarte) schaltet mit „Live · 1 Std. · 6 Std. · 24 Std. · 7 Tage“ den Zeitraum um. Die Tischkante ist ein Lineal mit den letzten 24 Stunden, siehe „Benutzung“.
 - **Schlicht:** Die Karte „Verlauf“ unten auf dem Dashboard, Zeitraum und Messwert zur Wahl.
-- **PC ist aus:** Der Verlauf steht auf dieser Seite, in beiden Designs.
+- **PC ist aus:** Der Verlauf steht auf dieser Seite, in allen Designs.
 
 Finger oder Maus auf einem Diagramm zeigen den Wert zu diesem Zeitpunkt.
 
@@ -152,18 +152,19 @@ Das Auge oben rechts öffnet „Ansicht“, dort steht unter „Design“ die Au
 
 - **Diorama:** dein PC als 3D-Modell in einem Zimmer, im Licht der Tageszeit.
 - **Schlicht:** Ringe, Karten und Diagramme auf dunklem Grund. Zeigt mehr Zahlen auf einmal und kommt ohne 3D aus, gut für ältere Geräte.
+- **Teich:** dein PC als Koi-Teich. Programme sind Kois, Bauteile Seerosenblätter, das Schilf zeigt die letzten 24 Stunden. Was wofür steht, erklärt „So liest du den Teich“ unten auf der PC-Seite.
 
-Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes Design haben als der PC. Womit neue Geräte beginnen, legt die Option `design` fest. Umschalten geht auch über das Suchfeld („Design: Schlicht“) oder die Adresse mit `?design=schlicht` am Ende. Beide Designs können dasselbe, nur stehen manche Dinge woanders:
+Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes Design haben als der PC. Womit neue Geräte beginnen, legt die Option `design` fest. Umschalten geht auch über das Suchfeld („Design: Schlicht“) oder die Adresse mit `?design=schlicht` am Ende. Alle Designs können dasselbe, nur stehen manche Dinge woanders:
 
-| | Diorama | Schlicht |
-|---|---|---|
-| Werte des PCs | PC: antippen, Fronten unter dem Zimmer | Dashboard |
-| Ein und aus, Ton, Anzeige, Fernbedienung, Link | PC: Einschaltknopf, Kopfhörer, Monitor, Tastatur | Steuerung › Steuern |
-| Prozesse, Zwischenablage | PC: Prozessor, Tastatur | Steuerung › Werkzeuge |
-| Szenen und Zeitpläne | Automatik | Steuerung › Automatik |
-| Selbsttest, Geräte, PC-Companion, Protokoll | System | Steuerung › Geräte und Protokoll |
-| Prompt für SIG | Bilder | Tools |
-| Galerie | Bilder | Galerie |
+| | Diorama | Schlicht | Teich |
+|---|---|---|---|
+| Werte des PCs | PC: antippen, Fronten unter dem Zimmer | Dashboard | PC: Seerosenblatt antippen |
+| Ein und aus, Ton, Anzeige, Fernbedienung, Link | PC: Einschaltknopf, Kopfhörer, Monitor, Tastatur | Steuerung › Steuern | PC: Tasten unter „Steuern“ |
+| Prozesse, Zwischenablage | PC: Prozessor, Tastatur | Steuerung › Werkzeuge | PC: Prozessor, Eingabe |
+| Szenen und Zeitpläne | Automatik | Steuerung › Automatik | Automatik |
+| Selbsttest, Geräte, PC-Companion, Protokoll | System | Steuerung › Geräte und Protokoll | System |
+| Prompt für SIG | Bilder | Tools | Bilder |
+| Galerie | Bilder | Galerie | Bilder |
 
 Wo diese Anleitung „System“ oder „Automatik“ schreibt, gilt in Schlicht die rechte Spalte. Links aus Benachrichtigungen führen in jedem Design an die richtige Stelle.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.57.0
+- **Neues Design: Teich.** Dein PC als lebendiger Teich im Kiesgarten, zu wählen unter „Ansicht“ (Auge oben rechts). Jeder Koi ist ein laufendes Programm: groß heißt viel Arbeitsspeicher, schnell heißt viel Last. Jedes Seerosenblatt ist ein Bauteil: Der Rand füllt sich mit der Auslastung, bei Hitze oder vollem Laufwerk färbt sich das Blatt wie im Herbst. Der Lotus ist offen, solange alles in Ordnung ist, Downloads fallen als Regen, und ein KI-Job treibt als Bild ans andere Ufer.
+- **Anfassen:** Ein Blatt antippen führt zum Bauteil, die Kamera fährt mit. Ein Koi nennt Programm und Werte. Lange aufs Wasser drücken füttert die Kois. Am Schilf entlangziehen zeigt den Teich, wie er in den letzten 24 Stunden war.
+- **PC aus:** Der Teich ist zugefroren. Finger aufs Eis halten, dann taut es und der PC startet. Den Knopf „PC aufwecken“ gibt es weiterhin.
+- **Licht wie draußen:** Tag, Abendrot, Nacht mit dem Mond in seiner heutigen Phase. Unter „Ansicht“ lassen sich Tag oder Nacht festlegen, die Bewegung abschalten und Geräusche einschalten.
+- Das Standard-Design für neue Geräte bleibt das Diorama. Wer mit dem Teich beginnen will, setzt die Option `design` auf `teich`.
+
 ## 0.56.1
 - **Anleitung für eigene Designs:** `DESIGN-GUIDE.md` führt Schritt für Schritt vom einfachen zum aufwendigen Design, für Menschen und für Agenten. Dazu kommen ein zweites Beispiel (`leitstand`, eine Schalttafel mit Zeigerinstrumenten) und `python dev/design.py look`: Es öffnet ein Design im Browser, macht Bilder von allen Seiten und meldet, was übersteht, schlecht lesbar oder kaputt ist.
 - **Fix:** In hellen Designs auf Basis von Schlicht waren „Läuft“, „Update“ und „Lädt“ auf den Spielebildern kaum zu lesen. Dasselbe galt in der Auswahl für den Anfangsbuchstaben eines Designs ohne Bild und ohne Farbe.

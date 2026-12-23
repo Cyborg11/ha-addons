@@ -30,9 +30,18 @@ Im Kern: **`ui.js`** Dialoge und gemeinsame Helfer (`watch()` startet Abfragen n
 
 Nur HTML und CSS. Die Werte kommen über `data-value`, `data-fill`, `data-line` und `data-each` aus `values.js`. Die Farben stehen in `:root` der `style.css`, damit andere Designs darauf aufbauen können.
 
+### Teich (`app/designs/teich`)
+
+Baut auf Schlicht auf, mit eigenem Layout und eigenen Skripten. WebGL 2 ohne Bibliothek; ohne WebGL bleibt eine flache Fassung (`tk-flat`).
+
+- **`water.js`** zeichnet: Wellen als Höhenfeld, Kiesgrund (entsteht beim Start), Kois, Blätter, Lotus, Eis, Licht. Es kennt keine Daten, `draw()` bekommt alles übergeben.
+- **`day.js`** rechnet aus dem Datum Sonnenstand, Farben und Mondphase, **`koi.js`** das Schwimmen.
+- **`pond.js`** verbindet Teich und Daten: Anordnung, Kamera, Berührung, Schilder über dem Wasser (echter HTML-Text), Bildrate. **`reeds.js`** ist das Schilf mit den letzten 24 Stunden, **`land.js`** das Ufer mit den Bauteilseiten.
+- Mit reduzierter Bewegung steht das Wasser still und wird nur bei neuen Werten gezeichnet.
+
 ## Regeln
 
 - Kein Text unter 4,5 : 1 Kontrast, zu keiner Tageszeit.
 - Fragen über `ask()`, nie `confirm()`. Symbole als Linien aus dem Sprite in `app/blocks/icons.html`, keine Emojis.
 - Eine Farbe je Messgröße, im Diorama Ocker für Last, Rot für Temperatur, Blau für die zweite Richtung (Upload).
-- Neues Kern-Skript: in `SCRIPTS` in `webui.py` eintragen. Neuer Baustein: Datei in `app/blocks`, erste Zeile sagt, wofür; dazu ein Platz in beiden Designs und eine Zeile in `DESIGNS.md`. Sonst ist nichts einzutragen: Liste und Name des Caches im Service Worker entstehen von selbst.
+- Neues Kern-Skript: in `SCRIPTS` in `webui.py` eintragen. Neuer Baustein: Datei in `app/blocks`, erste Zeile sagt, wofür; dazu ein Platz in allen Designs und eine Zeile in `DESIGNS.md`. Sonst ist nichts einzutragen: Liste und Name des Caches im Service Worker entstehen von selbst.
