@@ -1,0 +1,91 @@
+/* Leitstand: enamelled panel in reseda green, white dials, ink. Based on Schlicht, so the blocks of the hub already look right; this file
+   sets other values and draws what is new. Own classes start with lt-, they cannot collide with those of the hub. */
+:root {
+  color-scheme: light;
+  --bg: #a9b9ab;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --panel: #bccabd;
+  --front: #dde5dc;
+  --front2: #e9eee6;
+  --well: #f7f6ee;
+  --track: #93a596;
+  --line: #83968a;
+  --shadow: none;
+  --bar: #bccabd;
+  --ink: #131c17;
+  --ink2: #2f3e36;
+  --ink3: #3a4a41;
+  --accent: #0c4a40;
+  --accent-ink: #ffffff;
+  --primary: #0c4a40;
+  --ok: #0a5236;
+  --warn: #703c00;
+  --crit: #951409;
+  --gpu: #0c4a40;
+  --temp: #a81f12;
+  --cpu: #1d4f7c;
+  --ram: #5b3a86;
+  --net: #1d4f7c;
+  --disk: #8a5200;
+  --grid: rgba(19, 28, 23, .16);
+  --radius: 6px;
+  --radius-s: 4px;
+  --pill: 4px;
+  --text: "Bahnschrift", "DIN Alternate", "Roboto", system-ui, sans-serif;
+  --num: var(--text);
+}
+body { background: var(--bg); }
+.mark, #badge::before { box-shadow: none !important; }
+
+/* name plate and pilot lamp */
+#host { letter-spacing: .02em; text-transform: none; font-size: 20px; }
+#badge { background: var(--front2); }
+
+/* ---------- Instruments ---------- */
+.lt-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.lt-meter { flex-direction: column; gap: 2px; padding: 10px 10px 12px; background: var(--panel); border-color: var(--line); }
+.lt-meter b { font: 600 22px/1.2 var(--num); }
+.lt-meter > span:last-child { font-size: 13px; font-weight: 400; color: var(--ink2); }
+.lt-meter.lv-warn b { color: var(--warn); }
+.lt-meter.lv-crit b { color: var(--crit); }
+.lt-face { display: block; width: 100%; margin-bottom: 6px; background: var(--well); border: 1px solid var(--ink3); border-radius: 4px; overflow: hidden; }
+.lt-face svg { display: block; width: 100%; fill: none; }
+#lt-scale text { fill: var(--ink); font: 500 13px var(--text); text-anchor: middle; }      /* by the drawing itself: .lt-face text would not reach into <use> */
+.lt-tick { stroke: var(--ink); stroke-width: 6; stroke-dasharray: .5 1.5; stroke-dashoffset: .25; }
+.lt-tick.big { stroke-width: 14; stroke-dasharray: .9 9.1; stroke-dashoffset: .45; }
+.lt-red { stroke: var(--temp); stroke-width: 5; stroke-dasharray: calc(100 - var(--red)) 200; stroke-dashoffset: calc(var(--red) * -1); }
+/* --v runs from 0 to 1, the needle from -60 to 60 degrees; the curve lets it swing a little too far, like a real one */
+.lt-needle { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; transform-origin: 100px 108px; transform: rotate(calc(-60deg + var(--v, 0) * 120deg)); transition: transform .9s cubic-bezier(.3, 1.5, .5, 1); }
+
+.lt-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.lt-switches button { flex-direction: column; gap: 0; font-weight: 400; color: var(--ink2); }
+.lt-switches b { font-size: 16px; color: var(--ink); }
+
+/* ---------- Recorder ---------- */
+.lt-recorder { --line1: var(--accent); --line2: var(--temp); }
+.lt-recorder h2 { justify-content: space-between; }
+.lt-recorder .legend { margin: 0; }
+.lt-recorder canvas { width: 100%; height: 170px; margin: 0; background: var(--well); border: 1px solid var(--ink3); }
+[data-part=net] { --line1: var(--cpu); --line2: var(--disk); }
+
+/* ---------- Navigation: a dark strip below the panel ---------- */
+#tabs { background: #1f2b25; backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; }
+#tabs button { color: #c3cec6; }
+#tabs button.on { color: #ffffff; background: rgba(255, 255, 255, .14); }
+#tabs .second { display: none; }
+
+@media (min-width: 720px) {
+  .lt-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lt-switches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #tabs .second { display: inline-flex; }
+  #more_open { display: none; }
+}
+@media (min-width: 1000px) {
+  .lt-panel { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ---------- With script.js: a part in place of the desk ---------- */
+.lt-back { margin-bottom: 14px; }
+@media (max-width: 719px), (max-height: 560px) { .lt-open .lt-panel, .lt-open .lt-switches { display: none; } }      /* also a phone held sideways */
+.lt-meter[aria-pressed=true], .lt-switches [aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: -1px; }

@@ -1,12 +1,13 @@
 # Entwicklung der Oberfläche
 
-Dieser Ordner gehört nicht zum Add-on (das Dockerfile kopiert nur `app/`). Er enthält Werkzeuge für die Weboberfläche. Wie man ein Design baut, steht in [DESIGNS.md](../DESIGNS.md).
+Dieser Ordner gehört nicht zum Add-on (das Dockerfile kopiert nur `app/`). Er enthält Werkzeuge für die Weboberfläche. Wie man ein Design baut, steht Schritt für Schritt in [DESIGN-GUIDE.md](../DESIGN-GUIDE.md), alles zum Nachschlagen in [DESIGNS.md](../DESIGNS.md).
 
 | Datei | Zweck |
 |---|---|
-| `serve_demo.py`, `demo.js` | Oberfläche ohne Hub, Agent und Home Assistant mit erfundenen Daten: `python dev/serve_demo.py`, dann `http://127.0.0.1:8098/?demo=game&design=schlicht`. Mit `--watch` lädt die Seite bei jeder Änderung neu. Weitere Zustände stehen oben in `demo.js` (`job`, `idle`, `off`, `waking`, `down`, `login`, `empty`, `role=view`, `pcs=2`, `at=21.5` für die Uhrzeit) |
-| `design.py` | Designs anlegen und prüfen: `python dev/design.py new "Mein Design"`, `check`, `blocks` |
-| `example/reissbrett` | Beispiel für ein eigenes Design: Schlicht mit anderen Werten. Nur in der Demo zu sehen, nicht im Add-on |
+| `serve_demo.py`, `demo.js` | Oberfläche ohne Hub, Agent und Home Assistant mit erfundenen Daten: `python dev/serve_demo.py`, dann `http://127.0.0.1:8098/?demo=game&design=schlicht`. Mit `--watch` lädt die Seite bei jeder Änderung neu. Weitere Zustände stehen oben in `demo.js` (`job`, `idle`, `bare`, `off`, `waking`, `down`, `login`, `empty`, `role=view`, `pcs=2`, `at=21.5` für die Uhrzeit) |
+| `design.py` | Designs anlegen und prüfen: `python dev/design.py new "Mein Design"`, `check`, `look`, `blocks` |
+| `look.py` | hinter `design.py look`: öffnet ein Design in Chrome oder Edge, macht Bilder von allen Seiten und Zuständen und meldet, was übersteht, schlecht lesbar oder kaputt ist. Ohne Zusatzpakete |
+| `example/reissbrett`, `example/leitstand` | Beispiele zur Anleitung: Schlicht mit anderen Werten; eigene Anordnung mit eigenem Skript. Nur in der Demo zu sehen, nicht im Add-on. Auszüge aus dem Leitstand stehen in DESIGN-GUIDE.md, ein Test hält beide gleich |
 | `bake_room.mjs` | Diorama, Lichtberechnung für das Zimmer: `node dev/bake_room.mjs 900` schreibt `room-tall.bin` (Handy) und `room-wide.bin` (Desktop). Nach jeder Änderung an `room-mesh.js` nötig, ein Test prüft das |
 | `contrast.mjs` | Diorama, Kontrast aller Textfarben zu jeder Tageszeit im Jahr: `node dev/contrast.mjs`. Läuft auch in den Tests |
 

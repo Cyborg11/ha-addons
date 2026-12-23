@@ -40,7 +40,7 @@ const PccDesign = (function () {
     const on = d.id === D.current, b = mk("button", null, "design" + (on ? " on" : "")), pic = mk("span", null, "dpic");
     b.type = "button"; b.disabled = !!d.error; b.setAttribute("aria-pressed", on);
     if (d.theme) pic.style.background = d.theme;
-    if (d.preview) { const i = mk("img"); i.alt = ""; i.loading = "lazy"; i.src = d.preview; pic.append(i); } else { const i = mk("i", d.name.slice(0, 1)); i.style.color = d.theme && bright(d.theme) ? "rgba(0,0,0,.65)" : "rgba(255,255,255,.85)"; pic.append(i); }
+    if (d.preview) { const i = mk("img"); i.alt = ""; i.loading = "lazy"; i.src = d.preview; pic.append(i); } else { const i = mk("i", d.name.slice(0, 1)); i.style.color = !d.theme ? "var(--ink2)" : bright(d.theme) ? "rgba(0,0,0,.65)" : "rgba(255,255,255,.85)"; pic.append(i); }
     const name = mk("b", d.name);
     if (on) { b.dataset.focus = ""; name.append(icon("check")); }
     b.append(pic, name, mk("small", d.error || d.text, d.error ? "bad" : ""));
@@ -80,7 +80,7 @@ const PccDesign = (function () {
   return {
     id: D.current, list: D.list, use,
     place: null,             // (view, tab) after every change of area or state
-    openPart: null,          // (id) opens a part of the PC in its own way, instead of rolling to it
+    openPart: null,          // (id) opens a part of the PC in its own way, instead of rolling to it; false: not this one, take the usual way
     closePart: null,
     part: "",                // id of the open part, for the back button
   };

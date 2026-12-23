@@ -1,7 +1,7 @@
 "use strict";
 // Demo hub inside the browser: replaces fetch and WebSocket for the app's own API with invented data, so every state of the dashboard can be
 // seen without a PC, an agent or Home Assistant. Not part of the add-on image (the Dockerfile copies app/ only). dev/serve_demo.py loads it
-// before app.js. Address parameters: demo=game|job|idle|both|off|waking|down|login|empty, role=view, pcs=2, at=21.5 (clock of the demo).
+// before app.js. Address parameters: demo=game|job|idle|both|bare|off|waking|down|login|empty, role=view, pcs=2, at=21.5 (clock of the demo).
 // Everything here is made up: games, pictures, programs, addresses.
 (function () {
   const Q = new URLSearchParams(location.search), realFetch = window.fetch.bind(window);
@@ -88,7 +88,7 @@
       jobs.push({ ...job, state: job.cancel_requested ? "error" : "running", message: job.cancel_requested ? "Abgebrochen" : null }, { ...job, job_id: "demo-q1", state: "queued", progress: 0, title: JOBTITLES[3], has_preview: false, position: 1 }, { ...job, job_id: "demo-q2", tool: "3D-Werkstatt", state: "queued", progress: 0, title: "Holzkiste mit Beschlägen", has_preview: false, position: 2 });
     }
     const game = S.mode === "game" || S.mode === "both";
-    return { host: "WERKBANK", uptime_s: 3600 * 9.4 + (Date.now() - S.t0) / 1000, ts: t, cpu: { util_pct: Math.round(base * 10) / 10, per_core_pct: cores.map(c => Math.round(c * 10) / 10), temp_c: Math.round(41 + base * .5), freq_mhz: 3900 + Math.round(base * 14) },
+    const snap = { host: "WERKBANK", uptime_s: 3600 * 9.4 + (Date.now() - S.t0) / 1000, ts: t, cpu: { util_pct: Math.round(base * 10) / 10, per_core_pct: cores.map(c => Math.round(c * 10) / 10), temp_c: Math.round(41 + base * .5), freq_mhz: 3900 + Math.round(base * 14) },
       ram: { used_mb: Math.round(65536 * v.ram / 100), total_mb: 65536 }, net: { up_kbps: Math.round(120 + 900 * wob(t, 6)), down_kbps: Math.round(busy ? 2200 + 24000 * wob(t, 9) : 300 + 900 * wob(t, 9)) },
       disks: [{ mount: "C:", used_pct: 61, total_gb: 1862, free_gb: 726 }, { mount: "D:", used_pct: 78, total_gb: 3726, free_gb: 820 }, { mount: "E:", used_pct: 94, total_gb: 931, free_gb: 56 }],
       gpu: { name: "NVIDIA GeForce RTX 5080", temp_c: Math.round(v.temp), util_pct: Math.round(v.gpu), vram_used_mb: Math.round(16303 * v.vram / 100), vram_total_mb: 16303, power_w: Math.round(v.power), power_limit_w: 360, clock_mhz: Math.round(700 + v.gpu * 20), fan_pct: Math.round(Math.max(0, (v.temp - 36) * 1.7)) },
@@ -97,6 +97,8 @@
       steam: { running: game ? { appid: GAME.appid, name: GAME.name, since: gameSince } : null, downloading: { appid: 1009, name: NAMES[9], progress: .64 } },
       fps: game ? { state: "measuring", game: GAME.name, app: "game.exe", fps: 138 + 9 * wob(t, 3), frametime_ms: 7.1, low1_fps: 96 + 6 * wob(t, 8), error: null, tool_cpu_pct: .3, processes: 1 } : { state: "off" },
       power_plan: plan.timer ? { ...plan, timer: { ...plan.timer, left_s: Math.max(0, Math.round(plan.timer.end - t)) } } : plan, job: jobs[0] || null, jobs };
+    // bare: no sensors, no values of the graphics card, no drives: what the agent sends while a driver restarts
+    return S.mode === "bare" ? { ...snap, gpu: {}, sensors: {}, disks: [], cpu: { util_pct: snap.cpu.util_pct, per_core_pct: [], temp_c: null, freq_mhz: null } } : snap;
   }
   const TOOLS = [["Bildstudio", "KI", "ai", true], ["Videowerkstatt", "KI", "video", true], ["Sprachmodell", "KI", "bot", true], ["Home Assistant", "Zuhause", "home", false], ["Getränkeliste", "Zuhause", "drink", false], ["NAS", "Zuhause", "server", false], ["Musik", "", "music", false], ["Statistik", "", "chart", true]];
   const FEATURES = ["power_plan", "processes", "top5", "job_cancel", "job_history", "standby", "agent_status", "gallery", "screenshot", "clipboard", "clipboard_read", "monitor_off", "health", "claude_code", "display", "audio_output", "remote_input", "guard", "gpu_lock", "steam", "steam_update", "steam_uninstall", "steam_griddb", "sig_send", "programs", "browse", "fps"];

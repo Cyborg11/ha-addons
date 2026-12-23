@@ -75,10 +75,10 @@ function reveal(el) {
 }
 
 // Bauteile und Geräte des PCs: gpu, cpu, ram, disk, net, energy, health, screen, audio, input, power. data-part sagt, wo sie im Design stehen;
-// ein Design mit eigenen Skripten kann sie anders öffnen (im Diorama fährt die Kamera hin).
+// ein Design mit eigenen Skripten kann sie anders öffnen (im Diorama fährt die Kamera hin). Antwortet es mit false, gilt der normale Weg.
 const partEl = id => { const all = [...document.querySelectorAll('.view [data-part~="' + id + '"]')].filter(e => role === "full" || !e.closest(".full")); return all.find(e => !e.hidden) || all[0]; };
 function openPart(id) {
-  if (PccDesign.openPart) { PccDesign.openPart(id); return; }
+  if (PccDesign.openPart && PccDesign.openPart(id) !== false) return;
   const el = partEl(id);
   if (el && el.hidden) { showTab(el.closest(".view").dataset.view); window.scrollTo(0, 0); } else reveal(el);
 }
