@@ -46,15 +46,15 @@
   /* ---------------- Shape of the page ---------------- */
   function shoreOf(m) {
     const { w, vh, wide } = G;
-    if (wide) return Math.round({ home: w - clamp(w * .31, 330, 500), part: w - clamp(w * .43, 400, 780), area: G.nav + clamp(w * .11, 30, 210), ice: w - clamp(w * .36, 340, 560), door: w - clamp(w * .42, 340, 640) }[m]);
+    if (wide) return Math.round({ home: w - clamp(w * .31, G.low ? 330 : 372, 500), part: w - clamp(w * .43, 400, 780), area: G.nav + clamp(w * .11, 30, 210), ice: w - clamp(w * .36, 340, 560), door: w - clamp(w * .42, 340, 640) }[m]);
     return Math.round({ home: clamp(vh * .655, 420, Math.max(420, vh - 190)), part: clamp(vh * .36, 236, 330), area: G.top + 30, ice: clamp(vh * .50, 300, 470), door: clamp(vh * .32, 190, 300) }[m]);
   }
   function measure(jump) {
     const before = G.shore + G.slip, was = G.wide;
     G.w = root.clientWidth; G.vh = root.clientHeight; G.h = cv.clientHeight || G.vh; G.wide = G.w >= 900 || (G.w > G.vh && G.w >= 640);
-    root.classList.toggle("tk-wide", G.wide);
+    G.low = G.wide && G.vh <= 560; root.classList.toggle("tk-wide", G.wide); root.classList.toggle("tk-low", G.low);      // low: a phone held sideways
     G.top = head.offsetHeight; G.nav = G.wide && !nav.hidden ? nav.offsetWidth + 26 : 0;
-    G.shore = shoreOf(mode); G.home = shoreOf("home"); G.reed = G.wide ? 96 : 74;
+    G.shore = shoreOf(mode); G.home = shoreOf("home"); G.reed = G.low ? 54 : G.wide ? 96 : 74;
     G.slip = jump || was !== G.wide || still() || !before ? 0 : before - G.shore;
     G.box = G.wide ? { x: G.nav + 14, y: G.top + 6, w: G.home - G.nav - 56, h: G.vh - G.top - G.reed - 26 } : { x: 8, y: G.top + 2, w: G.w - 16, h: G.home - G.top - G.reed - 4 };
     root.style.setProperty("--shore", G.shore + "px"); root.style.setProperty("--reed", G.reed + "px");
@@ -329,7 +329,7 @@
   window.addEventListener("pcc:state", e => {
     const m = e.detail; iceTo = m.status === "offline" ? 1 : m.status === "waking" ? clamp((m.waking_left ?? 60) / (m.waking_total || 120), .12, .92) : 0;
     if (!iced) { ice = iceTo; iced = true; } if (m.status !== "online") snap = null;
-    const text = canWake() ? [G.wide ? "Halt die Maustaste auf dem Eis" : "Halt den Finger aufs Eis", "Dann taut es, und der PC startet."] : ["", ""]; iceText.querySelector("b").textContent = text[0]; iceText.querySelector("span").textContent = text[1];
+    const text = canWake() ? [matchMedia("(any-pointer: coarse)").matches || !G.wide ? "Halt den Finger aufs Eis" : "Halt die Maustaste auf dem Eis", "Dann taut es, und der PC startet."] : ["", ""]; iceText.querySelector("b").textContent = text[0]; iceText.querySelector("span").textContent = text[1];
     if (still()) wake();
   });
   window.addEventListener("pcc:pc", () => { snap = null; issues = null; iced = false; past = null; pick(null); recall(); values(); });
