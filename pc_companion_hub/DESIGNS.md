@@ -1,20 +1,22 @@
-# Eigene Designs bauen
+# Eigene Designs: Nachschlagewerk
 
 Ein Design bestimmt, wie das Dashboard aussieht und wo etwas steht. Was es kann, bleibt in jedem Design gleich. Mitgeliefert sind **Diorama** (der PC als 3D-Modell) und **Schlicht** (Ringe, Karten, Diagramme). Ein eigenes Design ist ein Ordner, im kleinsten Fall mit zwei Dateien.
 
+**Zum ersten Mal hier?** [DESIGN-GUIDE.md](DESIGN-GUIDE.md) führt Schritt für Schritt vom einfachen zum aufwendigen Design und sagt, wie ein Agent dabei vorgeht. Diese Seite hier ist zum Nachschlagen.
+
 ## In fünf Minuten
 
-**Auf dem Hub, ohne Entwicklungsumgebung.** Der Hub hat in Home Assistant einen eigenen Ordner: `app_configs/<…>_pc_companion_hub/designs` (in älteren Versionen heißt der erste Teil `addon_configs`). Über Samba, SSH oder einen Datei-Editor dort einen Ordner anlegen, zum Beispiel `papier`, mit diesen beiden Dateien:
+**Auf dem Hub, ohne Entwicklungsumgebung.** Der Hub hat in Home Assistant einen eigenen Ordner: `app_configs/<…>_pc_companion_hub/designs` (in älteren Versionen heißt der erste Teil `addon_configs`). Über Samba, SSH oder einen Datei-Editor dort einen Ordner anlegen, zum Beispiel `abend`, mit diesen beiden Dateien:
 
 ```json
-{ "name": "Papier", "extends": "schlicht" }
+{ "name": "Abend", "extends": "schlicht" }
 ```
 
 ```css
-:root { color-scheme: light; --bg: #f2f0ea; --panel: #fff; --front: #fff; --ink: #1c2422; --ink2: #4a5653; --ink3: #5d6966; }
+:root { --bg: #0b1020; --front: #141b31; --bar: #0b1020; --accent: #9db4ff; --primary: #9db4ff; --ok: #9db4ff; }
 ```
 
-Die erste heißt `design.json`, die zweite `style.css`. Dashboard neu laden, Auge antippen: „Papier“ steht zur Wahl. Änderungen an den Dateien wirken beim nächsten Neuladen, ein Neustart ist nicht nötig. Hat das Design einen Fehler, steht in der Auswahl, welcher.
+Die erste heißt `design.json`, die zweite `style.css`. Dashboard neu laden, Auge antippen: „Abend“ steht zur Wahl. Änderungen an den Dateien wirken beim nächsten Neuladen, ein Neustart ist nicht nötig. Hat das Design einen Fehler, steht in der Auswahl, welcher. Ein helles Design braucht mehr Werte, eine vollständige Vorlage steht in der Anleitung.
 
 **Mit diesem Repository.** Im Ordner `pc_companion_hub`:
 
@@ -22,9 +24,10 @@ Die erste heißt `design.json`, die zweite `style.css`. Dashboard neu laden, Aug
 python dev/design.py new "Mein Design"        legt app/designs/mein-design an
 python dev/serve_demo.py --watch              zeigt es mit erfundenen Daten, ganz ohne PC, und lädt bei jeder Änderung neu
 python dev/design.py check app/designs/mein-design
+python dev/design.py look app/designs/mein-design      öffnet jede Seite im Browser, macht Bilder und meldet, was nicht passt
 ```
 
-`dev/example/reissbrett` ist ein fertiges Beispiel: Schlicht als technische Zeichnung, nur mit anderen Werten. Seine `design.json`:
+Fertige Beispiele: `dev/example/leitstand` hat eine eigene Anordnung und ein eigenes Skript, `dev/example/reissbrett` ist Schlicht als technische Zeichnung, nur mit anderen Werten. Seine `design.json`:
 
 ```json
 {
@@ -156,7 +159,7 @@ Passen am Handy nicht alle Bereiche in die Leiste: Knöpfe mit der Klasse `secon
 | Baustein | Inhalt |
 |---|---|
 | `login`, `overview`, `offline`, `waking` | Anmeldung, alle PCs, PC ist aus, PC startet |
-| `job`, `fps`, `gpulock` | laufender KI-Job, Bilder pro Sekunde, wer die Grafikkarte belegt |
+| `job`, `fps`, `gpulock` | laufender KI-Job (gilt zugleich als Bauteil `screen`), Bilder pro Sekunde, wer die Grafikkarte belegt |
 | `scene-buttons`, `scenes`, `schedules` | Szenen als Knöpfe, Szenen verwalten, Zeitpläne |
 | `energy`, `health`, `history`, `top` | Strom und Kosten, Zustand, Verlauf, Programme mit der größten Last |
 | `power`, `powerplan` | sperren bis herunterfahren, später ausschalten |
@@ -229,27 +232,40 @@ Die Skripte erzeugen Listen und Zeilen mit immer denselben Klassen. Ein Design a
 | `.lv-warn`, `.lv-crit`, `.ok`, `.warn`, `.bad` | Zustände |
 | `.tile`, `.shelf` mit `.sttile`, `.gtile`, `.cccard` | Kachel, Spiel, Bild, Claude-Sitzung |
 | `.fold` | aufklappbarer Baustein (`<details>`) |
+| `.sr` | nicht zu sehen, nur für Vorleseprogramme |
 | `.sheet` mit `.sheetbox`, `.toast`, `.floating` | Fenster, Meldung, Fortschritt einer Szene |
 
 An `body` stehen `data-view` (`wait`, `login`, `offline`, `waking`, `live`, `overview`), `data-tab` (offener Bereich) sowie die Klassen `readonly`, `many` (mehrere PCs) und `lost` (keine Verbindung zum Hub).
 
 ## Eigene Skripte
 
-Sie laufen nach denen des Hubs, im selben Fenster und mit denselben Rechten. Bibliotheken braucht es nicht; `$`, `mk`, `icon`, `ask`, `toast`, `watch` und die Formatierung (`de`, `gb`, `rate`, `span`, `kwh`) sind schon da (`app/static/ui.js`, `app.js`).
+Sie laufen nach denen des Hubs, im selben Fenster und mit denselben Rechten. Bibliotheken braucht es nicht; Vieles ist schon da (`app/static/ui.js`, `app.js`):
+
+| Helfer | Wofür |
+|---|---|
+| `$(id)`, `mk(tag, text, klasse)`, `icon(name)` | Element holen, Element bauen, Symbol |
+| `ask(frage)`, `tell(text)`, `toast(text, ok)` | Rückfrage, Hinweis, kurze Meldung |
+| `watch(element, laden, ms)`, `seen(element)`, `layout()` | nur arbeiten, solange etwas zu sehen ist; ist es zu sehen?; Bescheid geben, dass sich das geändert hat |
+| `calm()` | weniger Bewegung gewünscht |
+| `store.get(name)`, `store.set(name, wert)` | auf diesem Gerät merken |
+| `showTab(bereich)`, `openPart(bauteil)`, `closePart()` | dorthin wechseln |
+| `view`, `tab`, `role`, `features` | was gerade zu sehen ist, `full` oder `view`, Funktionen des Agenten. Nur lesen |
+| `de`, `gb`, `rate`, `span`, `kwh` | Zahlen, Größen und Zeiten auf Deutsch |
 
 **Ereignisse** an `window`:
 
 | Ereignis | `detail` |
 |---|---|
-| `pcc:snap` | Messwerte, etwa jede Sekunde |
+| `pcc:snap` | Messwerte, etwa jede Sekunde. Die Elemente mit `data-value` und den anderen Attributen sind dann schon gefüllt |
 | `pcc:state` | Zustand des PCs: `status`, `last_seen`, `snapshot`, … |
 | `pcc:layout` | etwas ist aufgegangen oder zu; prüfen, was zu sehen ist |
 | `pcc:pc`, `pcc:featureschange` | anderer PC gewählt, Funktionen haben sich geändert |
-| `pcc:energy`, `pcc:issues` | Strom und Kosten, Hinweise zum Zustand. Kommen, solange ein Element mit `data-needs="energy"` oder `data-needs="health"` zu sehen ist |
+| `pcc:energy` | Strom und Kosten: `today`, `week`, `month` mit je `kwh` und `eur` (`null` ohne Strompreis), dazu `days`, `games`, `jobs`. Kommt, solange ein Element mit `data-needs="energy"` zu sehen ist |
+| `pcc:issues` | Hinweise zum Zustand: Liste mit `level` (`warn` oder `bad`) und `text`, leer heißt alles in Ordnung, `null` heißt, die erste Prüfung läuft noch. Kommt, solange ein Element mit `data-needs="health"` zu sehen ist |
 | `pcc:viewer` | Bild im Betrachter: `{blob, video}` oder `null` |
 | `pcc:lost` | Verbindung zum Hub verloren |
 
-**Haken** an `PccDesign`, alle freiwillig: `place(view, tab)` nach jedem Wechsel, `openPart(id)` und `closePart()`, um Bauteile auf eigene Art zu öffnen, `part` für das offene Bauteil (Zurück-Taste).
+**Haken** an `PccDesign`, alle freiwillig: `place(view, tab)` nach jedem Wechsel, `openPart(id)` und `closePart()`, um Bauteile auf eigene Art zu öffnen, `part` für das offene Bauteil (Zurück-Taste). Antwortet `openPart` mit `false`, zeigt der Hub das Bauteil auf dem üblichen Weg (ab Hub 0.56.1).
 
 **Daten** von `PccData`: `live` (letzte zwei Minuten), `history(stunden)`, `top()`, `value("gpu.temp", snap)`. **Befehle** für das Suchfeld: `pccCommand.add([{ t: "Titel", w: "weitere Wörter", i: "clock", run: () => {} }])`.
 
@@ -258,7 +274,8 @@ Fehler in einem eigenen Skript meldet das Dashboard mit Datei und Zeile und biet
 ## Vor dem Weitergeben
 
 - `python dev/design.py check ORDNER` meldet Fehler und gibt Hinweise: unbekannte Werte, schwacher Kontrast, Adressen aus dem Internet, weggelassene Bausteine.
-- In der Demo ansehen: am Handy (390 und 360 Pixel breit) und am Desktop, mit `demo=job`, `game`, `idle`, `off`, `waking`, `login`, `empty` sowie `role=view` und `pcs=2`.
+- `python dev/design.py look ORDNER` öffnet alle Bereiche, Bauteile und Zustände in sieben Fenstergrößen, macht Bilder und meldet Skriptfehler, Überstehendes, schlecht lesbaren Text und zu kleine Knöpfe. Braucht Chrome, Chromium oder Edge.
+- Zum Schluss selbst in der Demo ansehen. Die Zustände stehen in der Adresse: `demo=job`, `game`, `idle`, `off`, `waking`, `login`, `empty` (leere Listen), `bare` (Messwerte fehlen), dazu `role=view` und `pcs=2`.
 - Text braucht 4,5 : 1 Kontrast. Alles muss mit der Tastatur erreichbar sein, der Fokus sichtbar bleiben.
 - Keine Emojis als Symbole. Die Linien-Symbole des Hubs: `<svg class="i"><use href="#i-clock"/></svg>`, Namen in `app/blocks/icons.html`.
 - Ein Design darf Skripte enthalten, und die dürfen im Dashboard alles, was du darfst. Fremde Designs nur aus Quellen einsetzen, denen du vertraust.

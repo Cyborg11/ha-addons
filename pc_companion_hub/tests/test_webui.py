@@ -305,6 +305,11 @@ def test_new_design_is_ready_to_use(tool, tmp_path, capsys):
     assert "--accent:" in (folder / "style.css").read_text(encoding="utf-8")
     assert tool.check([folder]) == 0 and "in Ordnung" in capsys.readouterr().out
     assert tool.new("Schöne Grüße", "schlicht", tmp_path) == 1 and tool.new("x", "gibtsnicht", tmp_path) == 1
+    css = folder / "style.css"
+    css.write_text(css.read_text(encoding="utf-8").replace("--bg: #070b10", "--bg: #101010"), encoding="utf-8")
+    assert tool.check([folder]) == 0
+    out = capsys.readouterr().out
+    assert "Beschreibung ist noch" in out and "theme_color" in out, "what new has filled in is only a start"
 
 
 def test_check_finds_what_is_probably_not_meant(tool, tmp_path, capsys):
@@ -314,12 +319,21 @@ def test_check_finds_what_is_probably_not_meant(tool, tmp_path, capsys):
     assert "Den Wert „gpu.tmp“ gibt es nicht. Gemeint: gpu.temp?" in out and "aus dem Internet" in out and "--ink auf --front" in out and "gallery" in out
 
 
-def test_built_in_designs_and_the_example_have_no_hints(tool):
+def test_built_in_designs_and_the_examples_have_no_hints(tool):
     designs = webui.Designs(ADDON / "dev" / "example")
     for d in designs.scan():
         found = [h for h in tool.hints(designs, d) if not h.startswith("Nicht eingebaut")]
         assert found == [], d.id
-    assert designs.page("reissbrett")[1] == "reissbrett"
+    for name in ("reissbrett", "leitstand"):
+        assert designs.page(name)[1] == name
+
+
+def test_check_reads_short_and_see_through_colours(tool, tmp_path):
+    """A light design that forgets the dark values of its base is the most common mistake: short hex and rgba must not hide it."""
+    make(tmp_path, "hell", {"name": "Hell", "extends": "schlicht"}, style=":root { --bg: #fff; --front: #fff; --ink: #123; --ink2: #456; --ink3: #456; }")
+    designs = webui.Designs(tmp_path)
+    found = " ".join(tool.hints(designs, next(d for d in designs.scan() if d.id == "hell")))
+    assert "--ink2 auf --bar" in found and "--accent auf --front" in found and "--ink auf --bg" not in found
 
 
 def test_guide_is_complete():
@@ -333,6 +347,41 @@ def test_guide_is_complete():
     missing += [k for k in sorted(webui.KEYS) if f"`{k}`" not in guide]
     assert missing == []
     assert "```json\n" + webui.read(ADDON / "dev" / "example" / "reissbrett" / "design.json") + "```" in guide
+
+
+def test_step_by_step_guide_matches_the_examples():
+    """What DESIGN-GUIDE.md shows as an excerpt has to stand in the file it names, only the indentation may differ."""
+    guide = webui.read(ADDON / "DESIGN-GUIDE.md")
+    parts = re.findall(r"Aus `([\w./-]+)`:\n\n```\w+\n(.*?)```", guide, re.S)
+    assert len(parts) >= 5
+    for name, code in parts:
+        lines = [line.strip() for line in webui.read(ADDON / name).split("\n")]
+        want = [line.strip() for line in code.strip().split("\n")]
+        assert any(lines[i:i + len(want)] == want for i in range(len(lines))), f"{name}: {want[0]}"
+    titles = [re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in re.findall(r"^#+ (.+)$", guide, re.M)]
+    for link in re.findall(r"\]\(#([^)]+)\)", guide):
+        assert link in titles, link
+
+
+def test_templates_of_the_guides_are_easy_to_read(tool, tmp_path):
+    """People copy these first. Every template, also the one in the note on the hub, passes the check without a hint."""
+    guide = webui.read(ADDON / "DESIGN-GUIDE.md")
+    sheets = dict(re.findall(r"```css\n/\* (\w+)/style\.css \*/\n(.*?)```", guide, re.S))
+    assert set(sheets) == {"abend", "papier"}
+    sheets["note"] = re.search(r"abend/style\.css\s+(:root \{.*\})", webui.NOTE).group(1)
+    sheets["short"] = re.search(r"```css\n(:root \{ --bg.*?)```", webui.read(ADDON / "DESIGNS.md"), re.S).group(1)
+    for name, css in sheets.items():
+        make(tmp_path, name, {"name": name, "extends": "schlicht"}, style=css)
+    designs = webui.Designs(tmp_path)
+    for d in designs.scan():
+        if d.own:
+            assert tool.hints(designs, d) == [], d.id
+
+
+def test_look_only_needs_the_standard_library():
+    """design.py look has to work right after a checkout. It is not run here: that takes a browser and a minute."""
+    names = set(re.findall(r"^(?:from|import) (\w+)", webui.read(ADDON / "dev" / "look.py"), re.M)) - {"serve_demo", "app"}
+    assert names <= sys.stdlib_module_names
 
 
 def test_unreadable_own_files_do_not_take_the_page_down(tmp_path, monkeypatch):

@@ -69,6 +69,10 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128          # a page asks for 40 files at once; with the usual 5 Windows turns some of them away
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Dashboard mit erfundenen Daten")
     p.add_argument("port", nargs="?", type=int, default=8098)
@@ -77,7 +81,7 @@ def main() -> None:
     a = p.parse_args()
     Handler.designs, Handler.watch = webui.Designs(a.designs), a.watch
     print(f"http://127.0.0.1:{a.port}/?demo=game")
-    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
+    Server(("127.0.0.1", a.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,201 @@
+<!-- Leitstand: a control panel with pointer instruments. Works without a script: the needles are turned by data-fill (--v), a tap on an
+     instrument leads to the part (data-do). script.js only adds to it. Built step by step in DESIGN-GUIDE.md. -->
+
+<!-- one drawing of the scale for all instruments; 60 degrees to the left is 0, 60 to the right is 100 -->
+<svg hidden><defs><g id="lt-scale">
+  <path class="lt-red" d="M27.300 62A84 84 0 0 1 172.700 62" pathLength="100"/>
+  <path class="lt-tick" d="M32.500 65A78 78 0 0 1 167.500 65" pathLength="100"/>
+  <path class="lt-tick big" d="M35.900 67A74 74 0 0 1 164.100 67" pathLength="100"/>
+  <text x="47" y="80">0</text><text x="100" y="50">50</text><text x="153" y="80">100</text>
+</g></defs></svg>
+
+<div id="page">
+  <header id="top">
+    <div id="who">
+      <b id="host">PC-Companion</b>
+      <span class="uptime">läuft seit <span data-text="pc.uptime"></span></span>
+    </div>
+    <div class="tools">
+      <span id="badge" role="status">…</span>
+      <button class="icon" data-do="search" type="button" title="Suchen oder befehlen (Strg K)" aria-label="Suchen oder befehlen" hidden><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="icon" data-do="view" type="button" title="Ansicht und Design" aria-label="Ansicht und Design" aria-haspopup="dialog"><svg class="i"><use href="#i-eye"/></svg></button>
+    </div>
+  </header>
+  <nav id="pcbar" hidden aria-label="PC wählen"></nav>
+  <div id="warn" class="note warn" hidden>Die Versionen von Agent und Hub passen nicht zusammen. Bitte beide aktualisieren.</div>
+
+  <!-- include login -->
+  <!-- include overview -->
+  <!-- include offline -->
+  <!-- include waking -->
+
+  <main id="live" hidden>
+    <div class="view" data-view="dash">
+      <!-- --red: from where on the scale is red, the same limit as the last number of data-level -->
+      <div class="lt-panel">
+        <button class="lt-meter" data-do="part:gpu" data-level="gpu.temp 70 82" style="--red:82" type="button">
+          <span class="lt-face" data-fill="gpu.temp"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="gpu.temp">–</b><span>Grafikkarte, Temperatur</span>
+        </button>
+        <button class="lt-meter" data-do="part:gpu" style="--red:100" type="button">
+          <span class="lt-face" data-fill="gpu.load"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="gpu.load">–</b><span>Grafikkarte, Last</span>
+        </button>
+        <button class="lt-meter" data-do="part:gpu" data-level="gpu.vram_load 85 95" style="--red:95" type="button">
+          <span class="lt-face" data-fill="gpu.vram_load"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="gpu.vram">–</b><span>Grafikspeicher</span>
+        </button>
+        <button class="lt-meter" data-do="part:cpu" data-level="cpu.temp 75 90" style="--red:90" type="button">
+          <span class="lt-face" data-fill="cpu.temp"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="cpu.temp">–</b><span>Prozessor, Temperatur</span>
+        </button>
+        <button class="lt-meter" data-do="part:cpu" style="--red:100" type="button">
+          <span class="lt-face" data-fill="cpu.load"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="cpu.load">–</b><span>Prozessor, Last</span>
+        </button>
+        <button class="lt-meter" data-do="part:ram" data-level="ram.load 85 95" style="--red:95" type="button">
+          <span class="lt-face" data-fill="ram.load"><svg viewBox="16 12 168 94" aria-hidden="true"><use href="#lt-scale"/><path class="lt-needle" d="M100 108V30"/></svg></span>
+          <b data-text="ram.used">–</b><span>Arbeitsspeicher</span>
+        </button>
+      </div>
+      <div class="lt-switches">
+        <button data-do="part:disk" type="button">Laufwerke <b data-text="disk.free"></b></button>
+        <button data-do="part:net" type="button">Netzwerk <b data-text="net.down"></b></button>
+        <button data-do="part:energy" type="button">Strom <b data-text="pc.power"></b></button>
+        <button data-do="part:health" type="button">Zustand</button>
+      </div>
+
+      <div id="lt_desk">
+        <section class="block lt-recorder">
+          <h2>Schreiber <span class="legend"><span class="k1">Last</span><span class="k2">Temperatur</span></span></h2>
+          <canvas data-line="gpu.load gpu.temp"></canvas>
+        </section>
+        <!-- include gpulock -->
+        <!-- include fps -->
+        <!-- include job -->
+        <!-- include scene-buttons -->
+        <!-- include history -->
+        <!-- include top -->
+      </div>
+
+      <!-- one card for each part. script.js shows them one at a time in place of the desk -->
+      <div id="lt_parts">
+        <section class="block" data-part="gpu">
+          <h2>Grafikkarte <span data-value="gpu.name"></span></h2>
+          <dl class="kv">
+            <div><dt>Leistung</dt><dd data-text="gpu.power"></dd></div>
+            <div><dt>Takt</dt><dd data-text="gpu.clock"></dd></div>
+            <div data-if="gpu.fan"><dt>Lüfter</dt><dd data-text="gpu.fan"></dd></div>
+            <div data-if="gpu.mem_temp"><dt>Speicher</dt><dd data-text="gpu.mem_temp"></dd></div>
+          </dl>
+        </section>
+        <section class="block" data-part="cpu">
+          <h2>Prozessor</h2>
+          <div class="cores" data-each="cores" aria-hidden="true"><template><i data-fill=".load"></i></template></div>
+          <dl class="kv">
+            <div><dt>Takt</dt><dd data-text="cpu.clock"></dd></div>
+            <div data-if="cpu.power"><dt>Leistung</dt><dd data-text="cpu.power"></dd></div>
+          </dl>
+        </section>
+        <section class="block" data-part="ram">
+          <h2>Arbeitsspeicher</h2>
+          <dl class="kv">
+            <div><dt>Frei</dt><dd data-text="ram.free"></dd></div>
+            <div><dt>Eingebaut</dt><dd data-text="ram.total"></dd></div>
+            <div data-if="ram.temp"><dt>Temperatur</dt><dd data-text="ram.temp"></dd></div>
+          </dl>
+        </section>
+        <section class="block" data-part="disk">
+          <h2>Laufwerke</h2>
+          <div data-each="disks"><template>
+            <div class="meter" data-level=".load 85 95">
+              <p><span data-value=".name"></span><b><span data-text=".free"></span> frei</b></p>
+              <div class="bar"><i data-fill=".load"></i></div>
+            </div>
+          </template></div>
+        </section>
+        <section class="block" data-part="net">
+          <h2>Netzwerk</h2>
+          <dl class="kv two"><div><dt>Download</dt><dd data-text="net.down"></dd></div><div><dt>Upload</dt><dd data-text="net.up"></dd></div></dl>
+          <canvas data-line="net.down net.up"></canvas>
+        </section>
+        <!-- include energy -->
+        <!-- include health -->
+      </div>
+    </div>
+
+    <div class="view" data-view="steam" hidden>
+      <!-- include playing -->
+      <!-- include games -->
+      <!-- include downloads -->
+      <!-- include cleanup -->
+    </div>
+
+    <div class="view" data-view="gallery" hidden>
+      <!-- include prompt -->
+      <!-- include gallery -->
+    </div>
+
+    <div class="view" data-view="tools" hidden>
+      <!-- include tiles -->
+      <!-- include programs -->
+      <!-- include job-history -->
+    </div>
+
+    <!-- data-area: messages and commands ask for "auto" and "system", here is where they are -->
+    <div class="view full" data-view="ctrl" hidden>
+      <div class="seg subnav" role="tablist" aria-label="Steuern">
+        <button class="segbtn" data-go="control" type="button" role="tab">Schalten</button>
+        <button class="segbtn" data-go="auto" type="button" role="tab">Automatik</button>
+        <button class="segbtn" data-go="system" type="button" role="tab">System</button>
+      </div>
+      <div data-sub="control">
+        <!-- include power -->
+        <!-- include powerplan -->
+        <!-- include media -->
+        <!-- include audio-output -->
+        <div data-part="screen">
+          <!-- include screen -->
+          <!-- include displaymode -->
+        </div>
+        <!-- include remote -->
+        <!-- include link -->
+        <!-- include clipboard -->
+        <!-- include processes -->
+      </div>
+      <div data-sub="auto" data-area="auto" hidden>
+        <!-- include scenes -->
+        <!-- include schedules -->
+      </div>
+      <div data-sub="system" data-area="system" hidden>
+        <!-- include selftest -->
+        <!-- include practice -->
+        <!-- include notify -->
+        <!-- include devices -->
+        <!-- include companion -->
+        <!-- include audit -->
+      </div>
+    </div>
+
+    <div class="view full" data-view="files" hidden>
+      <!-- include upload -->
+      <!-- include browse -->
+    </div>
+
+    <div class="view full" data-view="claude" hidden>
+      <!-- include claude -->
+    </div>
+  </main>
+</div>
+
+<!-- class second: on phones these wait behind "Mehr" -->
+<nav id="tabs" hidden aria-label="Bereiche">
+  <button data-tab="dash" type="button"><svg class="i"><use href="#i-pc"/></svg><span>Tafel</span></button>
+  <button data-tab="ctrl" class="full" type="button"><svg class="i"><use href="#i-system"/></svg><span>Steuern</span></button>
+  <button data-tab="steam" data-feature="steam" type="button" hidden><svg class="i"><use href="#i-games"/></svg><span>Spiele</span></button>
+  <button data-tab="gallery" data-feature="gallery sig_send" type="button" hidden><svg class="i"><use href="#i-gallery"/></svg><span>Bilder</span></button>
+  <button data-tab="tools" class="second" data-hint="Kacheln und Programme" type="button"><svg class="i"><use href="#i-tools"/></svg><span>Tools</span></button>
+  <button data-tab="files" class="second full" data-hint="Senden, ansehen, laden" type="button"><svg class="i"><use href="#i-files"/></svg><span>Dateien</span></button>
+  <button data-tab="claude" class="second full" data-hint="Sitzungen am PC" data-feature="claude_code" type="button" hidden><svg class="i"><use href="#i-claude"/></svg><span>Claude</span></button>
+  <button id="more_open" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-more"/></svg><span>Mehr</span></button>
+</nav>

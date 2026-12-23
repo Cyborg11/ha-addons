@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.1
+- **Anleitung für eigene Designs:** `DESIGN-GUIDE.md` führt Schritt für Schritt vom einfachen zum aufwendigen Design, für Menschen und für Agenten. Dazu kommen ein zweites Beispiel (`leitstand`, eine Schalttafel mit Zeigerinstrumenten) und `python dev/design.py look`: Es öffnet ein Design im Browser, macht Bilder von allen Seiten und meldet, was übersteht, schlecht lesbar oder kaputt ist.
+- **Fix:** In hellen Designs auf Basis von Schlicht waren „Läuft“, „Update“ und „Lädt“ auf den Spielebildern kaum zu lesen. Dasselbe galt in der Auswahl für den Anfangsbuchstaben eines Designs ohne Bild und ohne Farbe.
+- **Fix:** Die Kurzbeispiele in `LIESMICH.txt` und `DESIGNS.md` ergaben ein schlecht lesbares Design. Die neuen sind geprüft. Eine schon angelegte `LIESMICH.txt` bleibt, wie sie ist.
+- **Für Designs mit eigenem Skript:** Antwortet `PccDesign.openPart` mit `false`, öffnet der Hub das Bauteil selbst.
+
 ## 0.56.0
 - **Design umschalten:** Unter „Ansicht“ (Auge oben rechts) wählst du jetzt das Design. **Diorama** ist die Oberfläche aus 0.55 mit dem PC als 3D-Modell, **Schlicht** das frühere Dashboard mit Ringen, Karten und Diagrammen. Die Wahl gilt je Gerät, das Handy kann also anders aussehen als der PC. Womit neue Geräte beginnen, legt die neue Option `design` fest. Auch das Suchfeld schaltet um („Design: Schlicht“).
 - **Schlicht** sieht aus wie bis 0.54 und kann, was seither dazukam: Suchen oder befehlen, Gedrückthalten bei Herunterfahren und Co., eigene Dialoge, das neue Verlaufsdiagramm mit Ablesen unter dem Finger. Links aus Meldungen führen auch dort an die richtige Stelle.

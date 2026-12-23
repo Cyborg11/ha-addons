@@ -426,13 +426,14 @@ NOTE = """Eigene Designs für PC-Companion
 
 Jeder Ordner hier ist ein Design. Das kleinste besteht aus zwei Dateien, zum Beispiel:
 
-  papier/design.json    { "name": "Papier", "extends": "schlicht" }
-  papier/style.css      :root { --bg: #f2f0ea; --ink: #1c2422; }
+  abend/design.json    { "name": "Abend", "extends": "schlicht" }
+  abend/style.css      :root { --bg: #0b1020; --front: #141b31; --bar: #0b1020; --accent: #9db4ff; --primary: #9db4ff; --ok: #9db4ff; }
 
-Danach im Dashboard das Auge antippen: Unter „Design“ steht „Papier“ zur Wahl. Hat ein Design einen Fehler, steht dort, welcher.
+Danach im Dashboard das Auge antippen: Unter „Design“ steht „Abend“ zur Wahl. Hat ein Design einen Fehler, steht dort, welcher.
 Ordner, deren Name mit einem Unterstrich beginnt, werden übergangen.
 
-Anleitung: https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGNS.md
+Anleitung Schritt für Schritt: https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGN-GUIDE.md
+Nachschlagen: https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGNS.md
 
 Ein Design kann Skripte enthalten, und die dürfen im Dashboard alles, was du darfst. Nimm deshalb nur Designs, denen du vertraust.
 """

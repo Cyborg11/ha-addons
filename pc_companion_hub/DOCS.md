@@ -167,7 +167,7 @@ Die Wahl gilt für das Gerät, an dem du sie triffst: Das Handy kann ein anderes
 
 Wo diese Anleitung „System“ oder „Automatik“ schreibt, gilt in Schlicht die rechte Spalte. Links aus Benachrichtigungen führen in jedem Design an die richtige Stelle.
 
-**Eigene Designs:** Ein Design ist ein Ordner, im kleinsten Fall mit zwei Dateien. Der Hub sucht sie in Home Assistant unter `app_configs/<…>_pc_companion_hub/designs` (in älteren Versionen `addon_configs`), dort liegt auch ein kurzer Hinweis. Wie man ein Design baut, steht in [DESIGNS.md](https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGNS.md). Ein Design kann Skripte enthalten, die im Dashboard alles dürfen, was du darfst: Nimm nur welche, denen du vertraust.
+**Eigene Designs:** Ein Design ist ein Ordner, im kleinsten Fall mit zwei Dateien. Der Hub sucht sie in Home Assistant unter `app_configs/<…>_pc_companion_hub/designs` (in älteren Versionen `addon_configs`), dort liegt auch ein kurzer Hinweis. Wie man eines baut, auch mit Hilfe eines Agenten, zeigt Schritt für Schritt die [Anleitung](https://github.com/Cyborg11/ha-addons/blob/main/pc_companion_hub/DESIGN-GUIDE.md). Ein Design kann Skripte enthalten, die im Dashboard alles dürfen, was du darfst: Nimm nur welche, denen du vertraust.
 
 ### Diorama
 

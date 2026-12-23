@@ -2,6 +2,7 @@
 
     python dev/design.py new NAME [--extends schlicht] [--into FOLDER]    a new folder with design.json and style.css
     python dev/design.py check [FOLDER ...]                               looks for mistakes; without a folder: all built-in designs
+    python dev/design.py look FOLDER [--out FOLDER]                       opens it in a browser: pictures of every state, and what sticks out or is hard to read
     python dev/design.py blocks                                           the blocks a layout can include
 
 To see a design while working on it: python dev/serve_demo.py --watch
@@ -21,7 +22,7 @@ from app import webui  # noqa: E402
 
 # text colour, ground, lowest contrast (WCAG AA for normal text)
 PAIRS = [("ink", "bg", 4.5), ("ink", "front", 4.5), ("ink2", "bg", 4.5), ("ink2", "front", 4.5), ("ink3", "bg", 4.5), ("ink3", "front", 4.5),
-         ("accent-ink", "accent", 4.5), ("ok", "front", 4.5), ("warn", "front", 4.5), ("crit", "front", 4.5)]
+         ("ink", "front2", 4.5), ("ink2", "bar", 4.5), ("accent", "front", 4.5), ("accent-ink", "accent", 4.5), ("ok", "front", 4.5), ("warn", "front", 4.5), ("crit", "front", 4.5)]
 
 
 def root_block(css: str) -> str:
@@ -41,17 +42,20 @@ def variables(sheets: list[str]) -> dict[str, str]:
 
 
 def colour(name: str, values: dict[str, str]) -> tuple[float, float, float] | None:
-    """A variable as red, green, blue (0 to 255); None if it is not a plain opaque colour."""
+    """A variable as red, green, blue (0 to 255); what shines through is mixed with the page. None if it is not a plain colour."""
     v = values.get(name, "")
     for _ in range(5):
         m = re.fullmatch(r"var\(--([\w-]+)\)", v)
         if not m:
             break
         v = values.get(m.group(1), "")
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", v):
+        v = "#" + "".join(2 * c for c in v[1:])
     if m := re.fullmatch(r"#([0-9a-fA-F]{6})", v):
         return tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
-    if m := re.fullmatch(r"rgb\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)\s*\)", v):
-        return tuple(float(x) for x in m.groups())
+    if m := re.fullmatch(r"rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+(\d*\.?\d+))?\s*\)", v):
+        a, page = float(m.group(4) or 1), colour("bg", values) if name != "bg" else None
+        return tuple(a * float(x) + (1 - a) * y for x, y in zip(m.groups()[:3], page)) if page else tuple(float(x) for x in m.groups()[:3])
     return None
 
 
@@ -76,10 +80,14 @@ def hints(designs: webui.Designs, design: webui.Design) -> list[str]:
     if re.search(r"url\(\s*[\"']?https?:|@import", own):
         out.append("style.css lädt etwas aus dem Internet: Ohne Verbindung fehlt es, und der fremde Server erfährt von jedem Aufruf. Besser in den Ordner legen.")
     values = variables(sheets)
+    if design.theme and design.extends in known and design.theme == known[design.extends].theme and values.get("bg", design.theme) != design.theme:
+        out.append("design.json: „theme_color“ ist noch die Farbe des Grunddesigns, sie färbt die Browser-Leiste am Handy. Meist passt der Wert von --bg.")
     for ink, ground, least in PAIRS:
         a, b = colour(ink, values), colour(ground, values)
         if a and b and contrast(a, b) < least:
             out.append(f"Schwacher Kontrast: --{ink} auf --{ground} hat {contrast(a, b):.1f} : 1, gut lesbar ist Text ab {least:.1f} : 1.".replace(".", ",", 2))
+    if design.text.startswith("Beruht auf "):
+        out.append("design.json: Die Beschreibung ist noch die von „new“. Sie steht in der Auswahl unter dem Namen.")
     if 'data-do="view"' not in built.layout:
         out.append('Es fehlt ein Knopf mit data-do="view": Ohne ihn kommt man nur über die Adresse /?design=diorama zurück zur Auswahl.')
     if built.left_out:
@@ -136,12 +144,18 @@ def main() -> int:
     n.add_argument("--into", type=Path, default=webui.BUILTIN, help="Ordner, in dem das Design entsteht")
     c = sub.add_parser("check", help="Designs prüfen")
     c.add_argument("folder", nargs="*", type=Path)
+    k = sub.add_parser("look", help="Design im Browser prüfen und Bilder machen")
+    k.add_argument("folder", type=Path)
+    k.add_argument("--out", type=Path, help="Ordner für die Bilder (sonst ein temporärer)")
     sub.add_parser("blocks", help="Bausteine auflisten")
     a = p.parse_args()
     if a.cmd == "new":
         return new(a.name, a.extends, a.into)
     if a.cmd == "check":
         return check(a.folder or [d.folder for d in webui.Designs().scan()])
+    if a.cmd == "look":
+        from look import look  # only here: the other commands work without a browser
+        return look(a.folder, a.out)
     for name in webui.core_blocks():
         if name not in webui.FRAME_BLOCKS:
             print(f"{name:16} {webui.about(name)}")

@@ -1,0 +1,6 @@
+{
+  "name": "Leitstand",
+  "description": "Beispiel: Schalttafel mit Zeigerinstrumenten und Schreiber, mit eigener Anordnung und eigenem Skript.",
+  "extends": "schlicht",
+  "theme_color": "#a9b9ab"
+}
