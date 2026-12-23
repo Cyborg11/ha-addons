@@ -240,6 +240,9 @@
   }
 
   /* ---------------- One picture ---------------- */
+  // The moon stands where nothing covers it: between the pads, or in the middle of the smaller waters
+  let moonAt = null;
+  const moonTo = () => (mode === "home" || mode === "part" ? G.moon || [0, 0, 16] : G.wide ? [G.nav + (G.shore - G.nav) * .45, G.vh * .24, clamp((G.shore - G.nav) * .12, 18, 36)] : [G.w * .34, G.top + (G.shore - G.top) * (mode === "ice" ? .70 : .5), clamp((G.shore - G.top) * .16, 13, 28)]);
   // Where the water can be seen, in CSS pixels
   const sight = () => (G.wide ? [0, 0, Math.min(G.w, G.shore + G.slip + 34), G.h] : [0, 0, G.w, Math.min(G.h, G.shore + G.slip - window.scrollY + 34)]);
   function range(v) { const a = spot(G.wide ? G.nav : 0, G.wide ? 20 : G.top * .75), b = spot(v[2] - (G.wide ? 60 : 0), G.wide ? v[3] - 30 : Math.max(90, v[3] - 46)); school.area = { x: a[0], y: a[1], w: Math.max(60, b[0] - a[0]), h: Math.max(60, b[1] - a[1]) }; }
@@ -251,6 +254,8 @@
     cam.z = Math.exp(near(Math.log(cam.z), Math.log(A.z), go, 4.6)); G.slip = Math.abs(G.slip) < .4 ? 0 : near(G.slip, 0, go, 6.2);
     root.style.setProperty("--slip", G.slip.toFixed(1) + "px");
     warmTo(go); for (const i of [0, 1]) tilt[i] = near(tilt[i], tiltTo[i], go, 3);
+
+    const M = moonTo(); if (!moonAt) moonAt = [...M]; for (const i of [0, 1, 2]) moonAt[i] = near(moonAt[i], M[i], go, 2.4);
 
     range(v);
     school.cold = past && !past.on ? 1 : ice; school.pads = mode === "home" || mode === "part" ? PADS.filter(p => !p.el.hidden).map(p => ({ x: p.x, y: p.y, r: p.R })) : []; if (dt > 0) school.step(dt, time);
@@ -297,7 +302,7 @@
   function paint(steps, v) {
     const s = PADS.map(p => ({ ...p, x: p.x + p.dx + drift(p, 0), y: p.y + p.dy + drift(p, 1), r: p.R, fill: p.f, heat: p.h, turn: p.turn + (still() ? 0 : .05 * Math.sin(time * .23 + p.i)) }));
     const lamp = G.wide ? [G.shore + G.slip + 6, G.vh * .24, 210, 0] : [G.w * .90, G.shore + G.slip - window.scrollY + 4, 170, 0]; lamp[3] = light.lamp * .85;
-    const moon = [G.moon[0], G.moon[1] - (G.wide ? 0 : window.scrollY * .35), G.moon[2], 0]; moon[3] = clamp((-light.height - 4) / 8, 0, 1) * (1 - clamp((cam.z - 1) * 2, 0, .7));
+    const moon = [moonAt[0], moonAt[1] - (G.wide ? 0 : window.scrollY * .35), moonAt[2], 0]; moon[3] = clamp((-light.height - 4) / 8, 0, 1) * (1 - clamp((cam.z - 1) * 2, 0, .7));
     W.draw({ t: time, steps, cam, shore: [G.wide ? 1 : 0, G.shore + G.slip - (G.wide ? 0 : window.scrollY)], light: { ...light, lamp, lampC: [1.25, .70, .30], moon, phase: moonPhase(Date.now()) }, koi: school.koi, pads: s.slice(0, 6), lotus: { ...s[6], open, sick, r: lotus.R * .90, y: s[6].y - lotus.R * .16 }, ice, holes, tilt, clip: v });
   }
 

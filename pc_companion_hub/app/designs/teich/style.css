@@ -327,7 +327,7 @@ html:not(.tk-wide) .vhead .row > button:not(.icon) .i { display: none; }
 .tk-strip button { flex: none; min-height: 44px; padding: 8px 15px; font-size: 14.5px; background: var(--well); }
 .tk-strip .on, .tk-strip .on:hover:not(:disabled) { color: var(--accent-ink); background: var(--primary); }
 .tk-strip .back { position: sticky; left: 0; z-index: 1; padding-left: 9px; background: var(--front); box-shadow: 0 0 0 1px var(--line); }
-.tk-strip .back::before { content: ""; position: absolute; inset: -4px -20px -4px -18px; z-index: -1; background: linear-gradient(90deg, var(--bg) 82%, transparent); }
+.tk-strip .back::before { content: ""; position: absolute; inset: -4px -9px -4px -18px; z-index: -1; background: linear-gradient(90deg, var(--bg) 93%, transparent); }
 .tk-strip .back::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--front); }
 /* a mouse cannot roll sideways: beside the pond the strip wraps */
 .tk-wide .tk-strip { flex-wrap: wrap; overflow: visible; margin: 0 0 20px; padding: 3px 0 3px 1px; }
