@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+- **Geräte freigeben:** Abgleichen dürfen nur noch freigegebene Geräte. Ein Handy zeigt unter Runde einen Code, ein Administrator gibt es in Home Assistant unter Runde, Geräte frei. Jedes bisherige Gerät braucht das einmal, seine Daten bleiben erhalten
+- **Rechte in Home Assistant:** Alle Nutzer dürfen Augur öffnen und lesen, eintragen und Geräte verwalten nur Administratoren. Braucht den Supervisor ab Version 2026.11
+- **Sicherung:** Alle Spieler, Bilder und Partien als Datei speichern und mit Vorschau wieder einspielen
+- **Abgleich:** Alle Geräte zeigen dieselbe Reihenfolge. Nach einer Neuinstallation füllen die Handys den Server von selbst wieder auf
+- **Backup:** Home Assistant hält Augur während der Sicherung kurz an, damit die Datenbank vollständig ist
+- **Ruhemodus:** Der Tisch dunkelt nach 30 Sekunden ohne Eingabe ab
+- App-Stand `a282c3b`.
+
 ## 0.3.0
 - Neues Icon für die App und das Add-on
 - Profilbilder: Foto wählen, zuschneiden und mit allen Geräten abgleichen. Die App verkleinert es auf dem Handy und entfernt den Aufnahmeort
