@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+- Ganze Partien spielen, auch ohne Netz: Spieler, Sitzordnung, Trumpf, Ansagen, Stiche, Wertung und Siegerehrung
+- Rückgängig und Wiederholen, frühere Runden nachträglich korrigieren
+- Partien werden nach jeder Eingabe gespeichert und lassen sich jederzeit fortsetzen
+- Chronik aller Partien, Papierkorb für Spieler und Partien
+- App-Stand `e5bb1ae`.
+
 ## 0.1.1
 - **App:** Die PWA ist da. Sie lässt sich am Handy installieren, startet auch im Flugmodus und zeigt ihre Versionsnummer.
 - **Abgleich:** Ein Test-Ereignis lässt sich ohne Netz erzeugen. Es wartet am Handy und geht nach dem Wiederverbinden von selbst an den Server.

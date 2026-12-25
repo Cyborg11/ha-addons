@@ -1,5 +1,5 @@
 name: "Augur"
-version: "0.1.1"
+version: "0.2.0"
 slug: augur
 description: "Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertung und Statistik"
 url: "https://github.com/Cyborg11/ha-addons/tree/main/augur"
