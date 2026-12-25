@@ -14,12 +14,14 @@ ingress_port: 8100
 panel_icon: mdi:cards-playing-outline
 panel_title: Augur
 watchdog: "http://[HOST]:[PORT:8100]/health"
-# Ab Werk aus: Bis zur Freigabe von Geräten (Phase 3) nimmt der Server Ereignisse ohne Anmeldung an.
+# Für die Sicherung hält Home Assistant das Add-on kurz an. Nur so ist die Datenbank darin sicher vollständig.
+backup: cold
+# Ab Werk aus: Über HTTP läse jeder im Heimnetz den Schlüssel eines Geräts mit, und installieren lässt sich die App so nicht.
 # Erreichbar ist Augur über Home Assistant (Ingress) und über den eigenen Tailscale-Knoten (HTTPS).
 ports:
   8100/tcp: null
 ports_description:
-  8100/tcp: "Direkter Zugriff im Heimnetz, ohne Anmeldung (ab Werk aus)"
+  8100/tcp: "Direkter Zugriff im Heimnetz über HTTP (ab Werk aus)"
 options:
   tailscale_authkey: ""
   tailscale_hostname: "augur"

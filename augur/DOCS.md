@@ -2,8 +2,6 @@
 
 Augur ist ein Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertung und Statistik. Die App läuft als PWA auf dem Handy, auch ohne Netz. Dieses Add-on liefert die App aus und bewahrt ihre Ereignisse auf.
 
-**Stand 0.1.0 (Grundgerüst):** Das Add-on beweist die Architektur. Es liefert die App aus und gleicht ein Test-Ereignis ab. Spielen kann man damit noch nicht.
-
 ## Installation
 
 1. In Home Assistant unter Einstellungen, Add-ons, Add-on-Store, Menü, Repositories die Adresse `https://github.com/Cyborg11/ha-addons` eintragen.
@@ -31,19 +29,33 @@ Der Knoten läuft im Userspace-Modus, nur im Tailnet und ohne Funnel. Er stört 
 
 Das erste Zertifikat stellt Tailscale beim ersten Aufruf der Adresse aus. Das dauert einige Sekunden.
 
+## Geräte freigeben
+
+Partien abgleichen dürfen nur Geräte, die du freigegeben hast. Spielen geht auch ohne Freigabe, die Eingaben warten dann auf dem Gerät.
+
+1. Augur auf dem neuen Gerät öffnen. Unter “Runde” steht ein Code mit sechs Zeichen.
+2. Augur in Home Assistant über die Seitenleiste öffnen, dort ebenfalls “Runde” wählen.
+3. Unter “Geräte” den Code vergleichen und “Freigeben” antippen. Das Gerät gleicht kurz danach von selbst ab.
+
+An derselben Stelle lässt sich ein Gerät umbenennen und sperren, etwa ein verlorenes Handy. Was schon auf dem Gerät liegt, löscht die Sperre nicht. Wer Augur in Home Assistant öffnen kann, kann auch Geräte freigeben.
+
 ## Zugriff
 
 | Weg | Adresse | Anmeldung |
 | --- | --- | --- |
 | Home Assistant | Seitenleiste oder “Benutzeroberfläche öffnen” | Über Home Assistant |
-| Tailscale | `https://augur.<tailnet>.ts.net` | Nur Geräte im eigenen Tailnet |
-| Heimnetz | `http://<pi>:8100` | Keine, deshalb ab Werk aus |
+| Tailscale | `https://augur.<tailnet>.ts.net` | Nur Geräte im eigenen Tailnet, Abgleich nach Freigabe |
+| Heimnetz | `http://<pi>:8100` | Abgleich nach Freigabe, ab Werk aus |
 
-**Warum der Port aus ist:** Der Server nimmt Ereignisse bisher von jedem Gerät an, das ihn erreicht. Die Freigabe einzelner Geräte kommt in einer späteren Version. Bis dahin bleibt der Port 8100 zu. Wer ihn trotzdem braucht, trägt unter Konfiguration, Netzwerk eine Portnummer ein. Über reines HTTP funktioniert die Seite, aber ohne Installation und ohne Start im Flugmodus.
+**Warum der Port aus ist:** Über reines HTTP ist die Verbindung nicht verschlüsselt, und die App lässt sich weder installieren noch im Flugmodus starten. Wer den Port 8100 trotzdem braucht, trägt unter Konfiguration, Netzwerk eine Portnummer ein.
 
 ## Daten
 
-Alle Ereignisse liegen in der SQLite-Datei `/data/augur.db`. Der Ordner `/data` gehört zum Add-on, übersteht Updates und ist Teil der Sicherung von Home Assistant.
+Alle Ereignisse liegen in der SQLite-Datei `/data/augur.db`. Auch die Liste der Geräte steht dort. Der Ordner `/data` gehört zum Add-on, übersteht Updates und ist Teil der Sicherung von Home Assistant.
+
+Während Home Assistant das Add-on sichert, ist Augur einige Sekunden nicht erreichbar. Das ist Absicht: Nur so liegt die Datenbank vollständig in der Sicherung. Die App läuft auf den Handys weiter und gleicht danach ab.
+
+Zusätzlich sichert die App selbst alle Partien als Datei, unter “Runde”, “Sicherung”. Diese Datei lässt sich in jede Installation von Augur wieder einspielen.
 
 Der Server rechnet nicht mit. Er prüft nur die Form eines Ereignisses, speichert es und gibt es wieder aus. Wertung und Regeln laufen in der App.
 
@@ -51,7 +63,7 @@ Der Server rechnet nicht mit. Er prüft nur die Form eines Ereignisses, speicher
 
 Zwei Wege zeigen, was auf dem Pi liegt.
 
-- **Im Browser:** `https://augur.<tailnet>.ts.net/events` zeigt alle gespeicherten Ereignisse als JSON. Jedes trägt die Marke `seq` und den Zeitpunkt `empfangen`.
+- **In Home Assistant:** Augur über die Seitenleiste öffnen. Dort erscheinen alle Spieler und Partien, die der Server hat.
 - **Im Log des Add-ons:** Jede Annahme schreibt eine Zeile wie `POST /events: 1 neu, 0 bekannt, Marke 42`.
 
 `https://augur.<tailnet>.ts.net/health` nennt die Version des Servers.
@@ -62,6 +74,9 @@ Zwei Wege zeigen, was auf dem Pi liegt.
 | --- | --- |
 | `POST /events` | Nimmt einen Stapel von 1 bis 500 Ereignissen an. Bekannte Kennungen werden übersprungen |
 | `GET /events?since=` | Liefert alle Ereignisse nach einer Marke |
+| `GET /export` | Liefert alle Ereignisse als Sicherung |
+| `POST /geraete` | Ein Gerät bittet um Freigabe oder fragt nach deren Stand |
+| `GET /geraete`, `POST /geraete/{nr}` | Geräte ansehen, freigeben, sperren, umbenennen. Nur über Home Assistant |
 | `GET /health` | Meldet Version des Servers und der Schnittstelle |
 
 Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.
@@ -70,6 +85,8 @@ Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.
 
 | Anzeige | Ursache | Abhilfe |
 | --- | --- | --- |
+| App: “vom Server abgewiesen (Status 401)” | Die App ist älter als 0.4.0 und kennt die Freigabe nicht | In der App die neue Version laden |
+| App: “wartet auf Freigabe” | Das Gerät ist noch nicht freigegeben | Siehe “Geräte freigeben” |
 | “Die PWA ist noch nicht eingespielt” | Das Add-on enthält noch keinen Build der App | Add-on aktualisieren |
 | Log: “keine Adresse erhalten” | Schlüssel ungültig oder HTTPS-Zertifikate im Tailnet aus | Schritte 1 bis 3 unter HTTPS prüfen |
 | Log: “tailscaled startet nicht” | Tailscale im Add-on startet nicht | Add-on neu starten. Augur läuft trotzdem, nur ohne HTTPS-Adresse |

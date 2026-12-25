@@ -49,4 +49,5 @@ start_tailscale || bashio::log.warning "Tailscale konnte nicht eingerichtet werd
 
 bashio::log.info "Starte Augur auf Port $PORT"
 cd /app
-exec python3 -m uvicorn server.main:app --host 0.0.0.0 --port "$PORT"
+# Ohne Proxy-Köpfe sieht der Server die echte Gegenstelle. Daran erkennt er Anfragen aus Home Assistant, niemand kann sie vortäuschen.
+exec python3 -m uvicorn server.main:app --host 0.0.0.0 --port "$PORT" --no-proxy-headers

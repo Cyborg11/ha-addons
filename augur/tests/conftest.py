@@ -6,7 +6,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from server.main import create_app
+from server.main import create_app, INGRESS_IP
 
 
 def make_event(**changes) -> dict:
@@ -21,6 +21,11 @@ def make_event(**changes) -> dict:
     }
     event.update(changes)
     return event
+
+
+def via_home_assistant(app) -> TestClient:
+    """Anfragen, wie sie über Ingress ankommen. Dort ist der Nutzer schon angemeldet."""
+    return TestClient(app, client=(INGRESS_IP, 50000), headers={"X-Ingress-Path": "/api/hassio_ingress/abc"})
 
 
 def post(client: TestClient, *events: dict):
@@ -72,4 +77,5 @@ def app(make_app):
 
 @pytest.fixture
 def client(app):
-    return TestClient(app)
+    """Client mit Zugang. Die Freigabe einzelner Geräte prüft test_devices.py."""
+    return via_home_assistant(app)

@@ -36,14 +36,14 @@ class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self._lock = threading.Lock()
+        self.lock = threading.Lock()
         self._db: sqlite3.Connection | None = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.execute("PRAGMA journal_mode=WAL")
         # FULL: Ein Ereignis, das der Server bestätigt hat, übersteht auch einen Stromausfall. Das Gerät sendet es nicht noch einmal.
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.executescript(SCHEMA)
 
-    def _conn(self) -> sqlite3.Connection:
+    def conn(self) -> sqlite3.Connection:
         if self._db is None:
             raise RuntimeError("Speicher ist geschlossen")
         return self._db
@@ -55,8 +55,8 @@ class Store:
         auch wenn sie im selben Stapel zweimal vorkommt oder mit anderem Inhalt kommt.
         """
         neu = bekannt = 0
-        with self._lock:
-            db = self._conn()
+        with self.lock:
+            db = self.conn()
             empfangen = now_utc()
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -79,19 +79,24 @@ class Store:
 
     def since(self, since: int, limit: int) -> tuple[list[dict], bool]:
         """Ereignisse mit ``seq > since``, aufsteigend, höchstens ``limit``. Der zweite Wert sagt, ob danach noch welche folgen."""
-        with self._lock:
-            rows = self._conn().execute(
+        with self.lock:
+            rows = self.conn().execute(
                 f"SELECT {', '.join(COLUMNS)} FROM ereignisse WHERE seq > ? ORDER BY seq LIMIT ?", (since, limit + 1)
             ).fetchall()
         more = len(rows) > limit
         return [dict(zip(COLUMNS, row)) for row in rows[:limit]], more
 
+    def export(self) -> list[tuple]:
+        """Alle Ereignisse in ihrer Reihenfolge, ohne die Felder, die nur auf diesem Server gelten (``seq``, ``empfangen``)."""
+        with self.lock:
+            return self.conn().execute("SELECT id, partie, geraet, zeit, art, inhalt FROM ereignisse ORDER BY seq").fetchall()
+
     def count(self) -> int:
-        with self._lock:
-            return self._conn().execute("SELECT COUNT(*) FROM ereignisse").fetchone()[0]
+        with self.lock:
+            return self.conn().execute("SELECT COUNT(*) FROM ereignisse").fetchone()[0]
 
     def close(self) -> None:
-        with self._lock:
+        with self.lock:
             if self._db is not None:
                 self._db.close()
                 self._db = None

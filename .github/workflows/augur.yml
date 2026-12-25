@@ -91,11 +91,19 @@ jobs:
 
           id=11111111-1111-4111-8111-111111111111
           event='{"id":"'$id'","partie":null,"geraet":"22222222-2222-4222-8222-222222222222","zeit":"2026-01-01T12:00:00.000Z","art":"test.ping","inhalt":{}}'
-          curl -fsS -H 'Content-Type: application/json' -d '{"ereignisse":['"$event"']}' "$url/events" | jq -e '.neu == 1'
+          # Ohne Freigabe nimmt der Server nichts an. Freigeben kann nur Home Assistant, hier übernimmt das ein Eingriff in die Datenbank.
+          auth="Authorization: Bearer $(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')"
+          json='Content-Type: application/json'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "$auth" -H 'X-Ingress-Path: /x' -H 'X-Forwarded-For: 172.30.32.2' "$url/events")" = 401
+          curl -fsS -H "$auth" -H "$json" -d '{"geraet":"22222222-2222-4222-8222-222222222222","name":"CI"}' "$url/geraete" | jq -e '.status == "wartet"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "$auth" "$url/events")" = 403
+          docker exec augur python3 -c "import sqlite3; c = sqlite3.connect('/data/augur.db'); c.execute(\"UPDATE geraete SET status = 'freigegeben'\"); c.commit()"
+
+          curl -fsS -H "$auth" -H "$json" -d '{"ereignisse":['"$event"']}' "$url/events" | jq -e '.neu == 1'
 
           docker restart augur >/dev/null
           wait_healthy
-          curl -fsS "$url/events" | jq -e --arg id "$id" '[.ereignisse[].id] == [$id]'
+          curl -fsS -H "$auth" "$url/events" | jq -e --arg id "$id" '[.ereignisse[].id] == [$id]'
       - name: Log des Servers
         if: failure()
         run: docker logs augur || true

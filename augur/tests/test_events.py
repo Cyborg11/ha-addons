@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from server import main
 from server.store import Store
 
-from .conftest import make_event, post
+from .conftest import make_event, post, via_home_assistant
 
 ZEIT = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"
 
@@ -459,12 +459,12 @@ def test_data_survives_restart(make_app, tmp_path):
     data_dir = tmp_path / "bleibt"
     first = make_app(data_dir=data_dir)
     a, b = make_event(), make_event()
-    with TestClient(first) as client:                      # with: fährt die App am Ende herunter und schließt die Datenbank
+    with via_home_assistant(first) as client:                      # with: fährt die App am Ende herunter und schließt die Datenbank
         post(client, a, b)
     assert (data_dir / "augur.db").is_file()
 
     second = make_app(data_dir=data_dir)
-    with TestClient(second) as client:
+    with via_home_assistant(second) as client:
         assert [e["id"] for e in stored(client)["ereignisse"]] == [a["id"], b["id"]]
         assert post(client, a).json() == {"neu": 0, "bekannt": 1, "marke": 2}
         c = make_event()
@@ -479,7 +479,7 @@ def test_concurrent_posts_of_same_ids_store_each_once(app):
 
     def worker():
         try:
-            client = TestClient(app)
+            client = via_home_assistant(app)
             start.wait(timeout=10)
             for _ in range(3):
                 r = post(client, *events)
@@ -498,7 +498,7 @@ def test_concurrent_posts_of_same_ids_store_each_once(app):
     assert sum(body["bekannt"] for _, body in results) == 24 * 40 - 40
     assert all(body["neu"] in (0, 40) for _, body in results)       # ein Stapel ist nie halb neu
 
-    got = stored(TestClient(app), limit=1000)["ereignisse"]
+    got = stored(via_home_assistant(app), limit=1000)["ereignisse"]
     assert [e["id"] for e in got] == [e["id"] for e in events]
     assert [e["seq"] for e in got] == list(range(1, 41))
 

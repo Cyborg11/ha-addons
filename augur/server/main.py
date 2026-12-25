@@ -12,14 +12,16 @@ import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from .store import Store
+from .devices import Devices, FREIGEGEBEN, WARTET
+from .store import Store, now_utc
 from .version import read_version
 
 API_VERSION = 1
@@ -28,13 +30,17 @@ MAX_EVENTS = 500                  # Ereignisse je Stapel
 MAX_INHALT = 16 * 1024            # inhalt als JSON-Text, in Bytes (UTF-8)
 LIMIT_DEFAULT, LIMIT_MAX = 500, 1000
 SEQ_MAX = 2**63 - 1               # größte Ganzzahl in SQLite
+MAX_BODY_KLEIN = 4 * 1024         # Körper aller anderen Aufrufe
+# Über Home Assistant (Ingress) kommt jede Anfrage von dieser Adresse, der Nutzer ist dann dort schon angemeldet.
+INGRESS_IP = "172.30.32.2"
 
 # Muster aus sync-api.md. Ziffern sind dort ASCII-Ziffern, deshalb hier [0-9] statt \d.
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ZEIT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,3})?Z")
+SCHLUESSEL_RE = re.compile(r"[A-Za-z0-9_-]{43}")      # 32 zufällige Bytes in base64url
 ART_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 
-API_PATHS = ("/events", "/health")
+API_PATHS = ("/events", "/health", "/export", "/geraete")
 IMMUTABLE = "public, max-age=31536000, immutable"
 # Eigene Tabelle statt mimetypes: Unter Windows liefert die Registry für .js mitunter text/plain, und .webmanifest kennt Python nicht.
 TYPES = {
@@ -109,6 +115,35 @@ class Stapel(BaseModel):
     ereignisse: list[Ereignis] = Field(min_length=1, max_length=MAX_EVENTS)
 
 
+def _uuid(v: str) -> str:
+    if not UUID_RE.fullmatch(v):
+        raise ValueError("keine UUID in Kleinschreibung")
+    return v
+
+
+def _name(v: str) -> str:
+    v = " ".join(v.split())
+    if not 1 <= len(v) <= 60 or not v.isprintable():
+        raise ValueError("Name ist leer, länger als 60 Zeichen oder enthält Steuerzeichen")
+    return v
+
+
+class Anfrage(BaseModel):
+    """Ein Gerät bittet um Freigabe."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    geraet: Annotated[str, AfterValidator(_uuid)]
+    name: Annotated[str, AfterValidator(_name)]
+
+
+class GeraetAendern(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    status: Literal["freigegeben", "gesperrt"] | None = None
+    name: Annotated[str, AfterValidator(_name)] | None = None
+
+
 def _reject_constant(name: str):
     raise ValueError(f"{name} ist kein gültiges JSON")
 
@@ -120,7 +155,7 @@ def _errors(exc: ValidationError) -> list[dict]:
 
 async def read_body(request: Request, limit: int) -> bytes:
     """Liest den Körper und bricht ab, sobald er die Grenze überschreitet (413)."""
-    too_large = HTTPException(status_code=413, detail="Körper der Anfrage über 1 MiB")
+    too_large = HTTPException(status_code=413, detail=f"Körper der Anfrage über {limit // 1024} KiB")
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > limit:
         raise too_large
@@ -133,18 +168,29 @@ async def read_body(request: Request, limit: int) -> bytes:
     return b"".join(chunks)
 
 
-def parse_stapel(body: bytes) -> list[dict]:
-    """Prüft den Stapel und gibt die Zeilen für den Speicher zurück. Jeder Fehler weist den ganzen Stapel ab (422)."""
+def parse_model[M: BaseModel](model: type[M], body: bytes) -> M:
+    """Liest den Körper als JSON und prüft ihn. Jeder Fehler ist ein 422."""
     try:
         data = json.loads(body.decode("utf-8"), parse_constant=_reject_constant)
     except (ValueError, RecursionError):
         raise HTTPException(status_code=422, detail="Körper ist kein gültiges JSON") from None
     try:
-        stapel = Stapel.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=_errors(exc)) from None
     except RecursionError:
         raise HTTPException(status_code=422, detail="Körper ist zu tief verschachtelt") from None
+
+
+def bearer(request: Request) -> str | None:
+    """Schlüssel aus dem Kopf ``Authorization: Bearer …``, sofern er die richtige Form hat."""
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    return key if scheme.lower() == "bearer" and SCHLUESSEL_RE.fullmatch(key) else None
+
+
+def parse_stapel(body: bytes) -> list[dict]:
+    """Prüft den Stapel und gibt die Zeilen für den Speicher zurück. Jeder Fehler weist den ganzen Stapel ab (422)."""
+    stapel = parse_model(Stapel, body)
     rows = []
     for i, e in enumerate(stapel.ereignisse):
         try:
@@ -178,7 +224,10 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
     data_dir = Path(data_dir or os.environ.get("AUGUR_DATA", "/data"))
     www_dir = Path(www_dir or os.environ.get("AUGUR_WWW") or Path(__file__).resolve().parent.parent / "www")
     version = read_version()
+    # Die Browsertests stellen Home Assistant auf dem eigenen Rechner nach. Im Add-on bleibt es bei der festen Adresse.
+    ingress_ip = os.environ.get("AUGUR_INGRESS_IP") or INGRESS_IP
     store = Store(data_dir / "augur.db")
+    devices = Devices(store)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -194,22 +243,75 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
         resp = await call_next(request)
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path in API_PATHS:           # auch Fehlerantworten der Schnittstelle bleiben nie im Cache
+        if request.url.path.startswith(API_PATHS):          # auch Fehlerantworten der Schnittstelle bleiben nie im Cache
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
-    @app.get("/health")
-    def health():
-        return {"status": "ok", "name": "augur", "version": version, "api": API_VERSION}
+    def ueber_home_assistant(request: Request) -> bool:
+        """Beides muss stimmen. Die Adresse ist die echte Gegenstelle, weil run.sh uvicorn mit --no-proxy-headers startet:
+        Ein Gerät kann sie nicht über X-Forwarded-For vortäuschen."""
+        return request.client is not None and request.client.host == ingress_ip and "x-ingress-path" in request.headers
 
-    @app.post("/events")
+    def zugang(request: Request) -> None:
+        """Abgleichen dürfen Home Assistant und freigegebene Geräte."""
+        if ueber_home_assistant(request):
+            return
+        status = devices.status(bearer(request))
+        if status is None:
+            raise HTTPException(status_code=401, detail="Gerät nicht angemeldet", headers={"WWW-Authenticate": "Bearer"})
+        if status != FREIGEGEBEN:
+            raise HTTPException(status_code=403, detail="Gerät wartet auf Freigabe" if status == WARTET else "Gerät gesperrt")
+
+    def verwaltung(request: Request) -> None:
+        if not ueber_home_assistant(request):
+            raise HTTPException(status_code=403, detail="Geräte lassen sich nur in Home Assistant verwalten")
+
+    @app.get("/health")
+    def health(request: Request):
+        return {"status": "ok", "name": "augur", "version": version, "api": API_VERSION, "verwaltung": ueber_home_assistant(request)}
+
+    @app.post("/geraete")
+    async def post_geraete(request: Request):
+        key = bearer(request)
+        if key is None:
+            raise HTTPException(status_code=401, detail="Schlüssel des Geräts fehlt", headers={"WWW-Authenticate": "Bearer"})
+        a = parse_model(Anfrage, await read_body(request, MAX_BODY_KLEIN))
+        return await run_in_threadpool(devices.request, key, a.geraet, a.name)
+
+    @app.get("/geraete", dependencies=[Depends(verwaltung)])
+    def get_geraete():
+        return {"geraete": devices.list()}
+
+    @app.post("/geraete/{nr}", dependencies=[Depends(verwaltung)])
+    async def post_geraet(nr: int, request: Request):
+        a = parse_model(GeraetAendern, await read_body(request, MAX_BODY_KLEIN))
+        if not 0 < nr <= SEQ_MAX or not await run_in_threadpool(devices.update, nr, a.status, a.name):
+            raise HTTPException(status_code=404, detail="Dieses Gerät gibt es nicht")
+        if a.status:
+            log.info("Gerät %s: %s", nr, a.status)
+        return {"geraete": await run_in_threadpool(devices.list)}
+
+    @app.get("/export", dependencies=[Depends(zugang)])
+    def export():
+        """Sicherung. Der gespeicherte JSON-Text der Inhalte geht unverändert hinaus, deshalb entsteht die Antwort als Text."""
+        def zeilen():
+            yield f'{{"format":"augur-sicherung","version":1,"erstellt":"{now_utc()}","ereignisse":['
+            for i, (*kopf, inhalt) in enumerate(rows):
+                felder = json.dumps(dict(zip(("id", "partie", "geraet", "zeit", "art"), kopf)), ensure_ascii=False)
+                yield f'{"," if i else ""}\n{felder[:-1]},"inhalt":{inhalt}}}'
+            yield "\n]}\n"
+
+        rows = store.export()
+        return StreamingResponse(zeilen(), media_type="application/json", headers={"Content-Disposition": 'attachment; filename="augur-sicherung.json"'})
+
+    @app.post("/events", dependencies=[Depends(zugang)])
     async def post_events(request: Request):
         rows = parse_stapel(await read_body(request, MAX_BODY))
         neu, bekannt, marke = await run_in_threadpool(store.add, rows)
         log.info("POST /events: %s neu, %s bekannt, Marke %s", neu, bekannt, marke)
         return {"neu": neu, "bekannt": bekannt, "marke": marke}
 
-    @app.get("/events")
+    @app.get("/events", dependencies=[Depends(zugang)])
     def get_events(since: int = Query(default=0, ge=0, le=SEQ_MAX), limit: int = Query(default=LIMIT_DEFAULT, ge=1, le=LIMIT_MAX)):
         rows, weitere = store.since(since, limit)
         for r in rows:
