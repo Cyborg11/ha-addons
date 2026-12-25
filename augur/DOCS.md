@@ -1,0 +1,75 @@
+# Augur
+
+Augur ist ein Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertung und Statistik. Die App läuft als PWA auf dem Handy, auch ohne Netz. Dieses Add-on liefert die App aus und bewahrt ihre Ereignisse auf.
+
+**Stand 0.1.0 (Grundgerüst):** Das Add-on beweist die Architektur. Es liefert die App aus und gleicht ein Test-Ereignis ab. Spielen kann man damit noch nicht.
+
+## Installation
+
+1. In Home Assistant unter Einstellungen, Add-ons, Add-on-Store, Menü, Repositories die Adresse `https://github.com/Cyborg11/ha-addons` eintragen.
+2. “Augur” installieren und starten.
+3. “In der Seitenleiste anzeigen” einschalten. Augur öffnet sich dann in Home Assistant.
+
+## Optionen
+
+| Option | Bedeutung |
+| --- | --- |
+| `tailscale_authkey` | Auth-Key für den eigenen Tailscale-Knoten. Ohne ihn gibt es keine HTTPS-Adresse |
+| `tailscale_hostname` | Name des Knotens im Tailnet, Vorgabe `augur` |
+
+## HTTPS und Installation am Handy
+
+Die App lässt sich nur über HTTPS installieren und nur dann ohne Netz starten. Augur nutzt denselben Weg wie der PC-Companion Hub: einen eigenen Tailscale-Knoten im Add-on.
+
+1. Im Tailscale-Adminbereich unter DNS **MagicDNS** und **HTTPS-Zertifikate** einschalten.
+2. Unter Settings, Keys einen **Auth-Key** erzeugen: reusable, nicht ephemeral.
+3. Den Schlüssel als `tailscale_authkey` in die Optionen eintragen und das Add-on neu starten.
+4. Im Log steht danach “Augur per HTTPS erreichbar unter https://augur.<tailnet>.ts.net”.
+5. Diese Adresse am Handy in Chrome öffnen und über das Menü installieren. Das Handy muss im selben Tailnet sein.
+
+Der Knoten läuft im Userspace-Modus, nur im Tailnet und ohne Funnel. Er stört weder das Tailscale-Add-on noch den Knoten des Hubs. Die Anmeldung liegt in `/data/tailscale`. Der Schlüssel wird danach nicht mehr gebraucht und kann aus den Optionen entfernt werden.
+
+Das erste Zertifikat stellt Tailscale beim ersten Aufruf der Adresse aus. Das dauert einige Sekunden.
+
+## Zugriff
+
+| Weg | Adresse | Anmeldung |
+| --- | --- | --- |
+| Home Assistant | Seitenleiste oder “Benutzeroberfläche öffnen” | Über Home Assistant |
+| Tailscale | `https://augur.<tailnet>.ts.net` | Nur Geräte im eigenen Tailnet |
+| Heimnetz | `http://<pi>:8100` | Keine, deshalb ab Werk aus |
+
+**Warum der Port aus ist:** Der Server nimmt Ereignisse bisher von jedem Gerät an, das ihn erreicht. Die Freigabe einzelner Geräte kommt in einer späteren Version. Bis dahin bleibt der Port 8100 zu. Wer ihn trotzdem braucht, trägt unter Konfiguration, Netzwerk eine Portnummer ein. Über reines HTTP funktioniert die Seite, aber ohne Installation und ohne Start im Flugmodus.
+
+## Daten
+
+Alle Ereignisse liegen in der SQLite-Datei `/data/augur.db`. Der Ordner `/data` gehört zum Add-on, übersteht Updates und ist Teil der Sicherung von Home Assistant.
+
+Der Server rechnet nicht mit. Er prüft nur die Form eines Ereignisses, speichert es und gibt es wieder aus. Wertung und Regeln laufen in der App.
+
+## Prüfen, ob ein Ereignis ankam
+
+Zwei Wege zeigen, was auf dem Pi liegt.
+
+- **Im Browser:** `https://augur.<tailnet>.ts.net/events` zeigt alle gespeicherten Ereignisse als JSON. Jedes trägt die Marke `seq` und den Zeitpunkt `empfangen`.
+- **Im Log des Add-ons:** Jede Annahme schreibt eine Zeile wie `POST /events: 1 neu, 0 bekannt, Marke 42`.
+
+`https://augur.<tailnet>.ts.net/health` nennt die Version des Servers.
+
+## Schnittstelle
+
+| Aufruf | Zweck |
+| --- | --- |
+| `POST /events` | Nimmt einen Stapel von 1 bis 500 Ereignissen an. Bekannte Kennungen werden übersprungen |
+| `GET /events?since=` | Liefert alle Ereignisse nach einer Marke |
+| `GET /health` | Meldet Version des Servers und der Schnittstelle |
+
+Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.
+
+## Fehlersuche
+
+| Anzeige | Ursache | Abhilfe |
+| --- | --- | --- |
+| “Die PWA ist noch nicht eingespielt” | Das Add-on enthält noch keinen Build der App | Add-on aktualisieren |
+| Log: “keine Adresse erhalten” | Schlüssel ungültig oder HTTPS-Zertifikate im Tailnet aus | Schritte 1 bis 3 unter HTTPS prüfen |
+| Log: “tailscaled startet nicht” | Tailscale im Add-on startet nicht | Add-on neu starten. Augur läuft trotzdem, nur ohne HTTPS-Adresse |
