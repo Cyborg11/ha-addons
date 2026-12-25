@@ -1,0 +1,101 @@
+# Augur: Server-Tests und Image-Bau. Läuft nur, wenn sich das Add-on oder diese Datei ändert.
+# Die PWA selbst wird im Repo Cyborg11/Augur getestet, hier liegt nur ihr fertiger Build.
+name: Augur
+
+on:
+  pull_request:
+    paths: ["augur/**", ".github/workflows/augur.yml"]
+  push:
+    branches: [main]
+    paths: ["augur/**", ".github/workflows/augur.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: augur-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: augur
+
+jobs:
+  augur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"  # wie python3 im Add-on-Image (Alpine 3.24)
+          cache: pip
+          cache-dependency-path: |
+            augur/requirements.txt
+            augur/requirements-dev.txt
+      - name: Abhängigkeiten
+        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+      - name: pytest
+        run: python -m pytest -q -p no:cacheprovider
+
+  # Baut das Image wie der Supervisor (Basisimage aus build.yaml) und startet den Server darin.
+  # So fällt ein Fehler hier auf und nicht erst beim Update auf dem Pi. aarch64 baut nativ auf einem ARM-Runner.
+  augur-image:
+    name: augur-image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image bauen
+        run: |
+          base=$(sed -n 's/^ *${{ matrix.arch }}: *//p' build.yaml | tr -d '\r')
+          if [ -z "$base" ]; then echo "Kein Basisimage für ${{ matrix.arch }} in build.yaml"; exit 1; fi
+          echo "Basisimage: $base"
+          docker build --pull --build-arg BUILD_FROM="$base" -t augur-test .
+      - name: Pakete und Startskript im Image prüfen
+        run: |
+          docker run --rm --entrypoint python3 augur-test --version
+          docker run --rm --entrypoint python3 augur-test -m pip check
+          docker run --rm --entrypoint tailscaled augur-test --version
+          docker run --rm --entrypoint bash augur-test -c 'test -x /run.sh && bash -n /run.sh'
+      # Startet den Server mit demselben Befehl wie run.sh. run.sh selbst braucht den Supervisor (bashio).
+      - name: Server starten, Ereignis speichern, Neustart überstehen
+        run: |
+          url=http://127.0.0.1:8100
+          wait_healthy() {
+            for _ in $(seq 1 30); do curl -fsS "$url/health" 2>/dev/null && echo && return 0; sleep 1; done
+            echo "Der Server antwortet nicht"; return 1
+          }
+          start=$(sed -n 's/^exec //p' run.sh | tr -d '\r' | sed 's/"\$PORT"/8100/')
+          echo "Startbefehl: $start"
+          docker run -d --name augur -p 127.0.0.1:8100:8100 -v augur-data:/data --entrypoint bash augur-test -c "exec $start"
+          wait_healthy
+
+          want=$(grep -m1 '^version:' config.yaml | cut -d: -f2 | tr -d ' "\r')
+          got=$(curl -fsS "$url/health" | jq -r .version)
+          echo "Version im Image: $got (config.yaml: $want)"
+          test -n "$want"
+          test "$got" = "$want"
+
+          for path in "" sw.js manifest.webmanifest; do curl -fsS -o /dev/null "$url/$path"; done
+
+          id=11111111-1111-4111-8111-111111111111
+          event='{"id":"'$id'","partie":null,"geraet":"22222222-2222-4222-8222-222222222222","zeit":"2026-01-01T12:00:00.000Z","art":"test.ping","inhalt":{}}'
+          curl -fsS -H 'Content-Type: application/json' -d '{"ereignisse":['"$event"']}' "$url/events" | jq -e '.neu == 1'
+
+          docker restart augur >/dev/null
+          wait_healthy
+          curl -fsS "$url/events" | jq -e --arg id "$id" '[.ereignisse[].id] == [$id]'
+      - name: Log des Servers
+        if: failure()
+        run: docker logs augur || true
