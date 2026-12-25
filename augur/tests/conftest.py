@@ -23,9 +23,12 @@ def make_event(**changes) -> dict:
     return event
 
 
-def via_home_assistant(app) -> TestClient:
-    """Anfragen, wie sie über Ingress ankommen. Dort ist der Nutzer schon angemeldet."""
-    return TestClient(app, client=(INGRESS_IP, 50000), headers={"X-Ingress-Path": "/api/hassio_ingress/abc"})
+def via_home_assistant(app, groups: str | None = "system-admin") -> TestClient:
+    """Anfragen, wie sie über Ingress ankommen. Dort ist der Nutzer schon angemeldet, seine Gruppen nennt der Supervisor."""
+    headers = {"X-Ingress-Path": "/api/hassio_ingress/abc"}
+    if groups is not None:
+        headers["X-Remote-User-Groups"] = groups
+    return TestClient(app, client=(INGRESS_IP, 50000), headers=headers)
 
 
 def post(client: TestClient, *events: dict):

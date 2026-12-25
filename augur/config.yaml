@@ -13,6 +13,8 @@ ingress: true
 ingress_port: 8100
 panel_icon: mdi:cards-playing-outline
 panel_title: Augur
+# Alle Nutzer von Home Assistant dürfen Augur öffnen und lesen. Eintragen und Geräte freigeben nur Administratoren, das prüft der Server.
+panel_admin: false
 watchdog: "http://[HOST]:[PORT:8100]/health"
 # Für die Sicherung hält Home Assistant das Add-on kurz an. Nur so ist die Datenbank darin sicher vollständig.
 backup: cold

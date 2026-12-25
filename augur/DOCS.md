@@ -34,10 +34,19 @@ Das erste Zertifikat stellt Tailscale beim ersten Aufruf der Adresse aus. Das da
 Partien abgleichen dürfen nur Geräte, die du freigegeben hast. Spielen geht auch ohne Freigabe, die Eingaben warten dann auf dem Gerät.
 
 1. Augur auf dem neuen Gerät öffnen. Unter “Runde” steht ein Code mit sechs Zeichen.
-2. Augur in Home Assistant über die Seitenleiste öffnen, dort ebenfalls “Runde” wählen.
+2. Als Administrator Augur in Home Assistant über die Seitenleiste öffnen, dort ebenfalls “Runde” wählen.
 3. Unter “Geräte” den Code vergleichen und “Freigeben” antippen. Das Gerät gleicht kurz danach von selbst ab.
 
-An derselben Stelle lässt sich ein Gerät umbenennen und sperren, etwa ein verlorenes Handy. Was schon auf dem Gerät liegt, löscht die Sperre nicht. Wer Augur in Home Assistant öffnen kann, kann auch Geräte freigeben.
+An derselben Stelle lässt sich ein Gerät umbenennen und sperren, etwa ein verlorenes Handy. Was schon auf dem Gerät liegt, löscht die Sperre nicht.
+
+## Rechte in Home Assistant
+
+| Nutzer | Ansehen | Eintragen | Geräte freigeben und sperren |
+| --- | --- | --- | --- |
+| Administrator | Ja | Ja | Ja |
+| Andere Nutzer | Ja | Nach Freigabe, wie ein Handy | Nein |
+
+Wer Administrator ist, legst du in Home Assistant unter Einstellungen, Personen, beim jeweiligen Nutzer fest. Augur übernimmt das. Dafür braucht es einen Supervisor ab Version 2026.11, ältere nennen die Gruppe nicht. Dann gilt niemand als Administrator.
 
 ## Zugriff
 
@@ -76,7 +85,7 @@ Zwei Wege zeigen, was auf dem Pi liegt.
 | `GET /events?since=` | Liefert alle Ereignisse nach einer Marke |
 | `GET /export` | Liefert alle Ereignisse als Sicherung |
 | `POST /geraete` | Ein Gerät bittet um Freigabe oder fragt nach deren Stand |
-| `GET /geraete`, `POST /geraete/{nr}` | Geräte ansehen, freigeben, sperren, umbenennen. Nur über Home Assistant |
+| `GET /geraete`, `POST /geraete/{nr}` | Geräte ansehen, freigeben, sperren, umbenennen. Nur für Administratoren in Home Assistant |
 | `GET /health` | Meldet Version des Servers und der Schnittstelle |
 
 Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.

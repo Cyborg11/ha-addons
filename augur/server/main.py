@@ -33,6 +33,7 @@ SEQ_MAX = 2**63 - 1               # größte Ganzzahl in SQLite
 MAX_BODY_KLEIN = 4 * 1024         # Körper aller anderen Aufrufe
 # Über Home Assistant (Ingress) kommt jede Anfrage von dieser Adresse, der Nutzer ist dann dort schon angemeldet.
 INGRESS_IP = "172.30.32.2"
+ADMIN_GRUPPE = "system-admin"     # Kennung der Gruppe "Administratoren", der Besitzer gehört immer dazu
 
 # Muster aus sync-api.md. Ziffern sind dort ASCII-Ziffern, deshalb hier [0-9] statt \d.
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -252,9 +253,19 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
         Ein Gerät kann sie nicht über X-Forwarded-For vortäuschen."""
         return request.client is not None and request.client.host == ingress_ip and "x-ingress-path" in request.headers
 
-    def zugang(request: Request) -> None:
-        """Abgleichen dürfen Home Assistant und freigegebene Geräte."""
-        if ueber_home_assistant(request):
+    def ist_admin(request: Request) -> bool:
+        """Die Gruppen des Nutzers trägt der Supervisor ein, mitgeschickte Köpfe dieses Namens verwirft er.
+        Fehlt die Angabe, etwa bei einem älteren Supervisor, gilt niemand als Administrator."""
+        return ueber_home_assistant(request) and ADMIN_GRUPPE in request.headers.get("x-remote-user-groups", "").split(",")
+
+    def lesen(request: Request) -> None:
+        """Lesen dürfen alle Nutzer von Home Assistant und freigegebene Geräte."""
+        if not ueber_home_assistant(request):
+            schreiben(request)
+
+    def schreiben(request: Request) -> None:
+        """Eintragen dürfen Administratoren von Home Assistant und freigegebene Geräte."""
+        if ist_admin(request):
             return
         status = devices.status(bearer(request))
         if status is None:
@@ -263,12 +274,12 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
             raise HTTPException(status_code=403, detail="Gerät wartet auf Freigabe" if status == WARTET else "Gerät gesperrt")
 
     def verwaltung(request: Request) -> None:
-        if not ueber_home_assistant(request):
-            raise HTTPException(status_code=403, detail="Geräte lassen sich nur in Home Assistant verwalten")
+        if not ist_admin(request):
+            raise HTTPException(status_code=403, detail="Geräte verwalten nur Administratoren in Home Assistant")
 
     @app.get("/health")
     def health(request: Request):
-        return {"status": "ok", "name": "augur", "version": version, "api": API_VERSION, "verwaltung": ueber_home_assistant(request)}
+        return {"status": "ok", "name": "augur", "version": version, "api": API_VERSION, "verwaltung": ist_admin(request)}
 
     @app.post("/geraete")
     async def post_geraete(request: Request):
@@ -291,7 +302,7 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
             log.info("Gerät %s: %s", nr, a.status)
         return {"geraete": await run_in_threadpool(devices.list)}
 
-    @app.get("/export", dependencies=[Depends(zugang)])
+    @app.get("/export", dependencies=[Depends(lesen)])
     def export():
         """Sicherung. Der gespeicherte JSON-Text der Inhalte geht unverändert hinaus, deshalb entsteht die Antwort als Text."""
         def zeilen():
@@ -304,14 +315,14 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
         rows = store.export()
         return StreamingResponse(zeilen(), media_type="application/json", headers={"Content-Disposition": 'attachment; filename="augur-sicherung.json"'})
 
-    @app.post("/events", dependencies=[Depends(zugang)])
+    @app.post("/events", dependencies=[Depends(schreiben)])
     async def post_events(request: Request):
         rows = parse_stapel(await read_body(request, MAX_BODY))
         neu, bekannt, marke = await run_in_threadpool(store.add, rows)
         log.info("POST /events: %s neu, %s bekannt, Marke %s", neu, bekannt, marke)
         return {"neu": neu, "bekannt": bekannt, "marke": marke}
 
-    @app.get("/events", dependencies=[Depends(zugang)])
+    @app.get("/events", dependencies=[Depends(lesen)])
     def get_events(since: int = Query(default=0, ge=0, le=SEQ_MAX), limit: int = Query(default=LIMIT_DEFAULT, ge=1, le=LIMIT_MAX)):
         rows, weitere = store.since(since, limit)
         for r in rows:

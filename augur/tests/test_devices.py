@@ -137,8 +137,42 @@ def test_devices_cannot_manage_devices(client, phone):
     assert set_status(phone.http, 1, "gesperrt").status_code == 403
 
 
+@pytest.mark.parametrize("groups", ["system-users", "system-read-only", "", None, "not-system-admin", "system-admins"])
+def test_other_home_assistant_users_only_read(app, client, phone, groups):
+    post(client, make_event())
+    phone.ask()
+    user = via_home_assistant(app, groups)
+    assert user.get("/health").json()["verwaltung"] is False
+    assert user.get("/events").json()["marke"] == 1
+    assert user.get("/export").status_code == 200
+    assert post(user, make_event()).status_code == 401
+    assert user.get("/geraete").status_code == 403
+    assert set_status(user, 1, "freigegeben").status_code == 403
+    assert listed(client)[0]["status"] == "wartet"
+    assert app.state.store.count() == 1
+
+
+def test_other_home_assistant_user_writes_after_approval(app, client):
+    """Wer nur lesen darf, kann wie jedes Handy um Freigabe bitten."""
+    user = via_home_assistant(app, "system-users")
+    user.headers["Authorization"] = f"Bearer {secrets.token_urlsafe(32)}"
+    assert user.post("/geraete", json={"geraet": str(uuid.uuid4()), "name": "PC"}).json()["status"] == "wartet"
+    assert post(user, make_event()).status_code == 403
+    assert user.get("/events").status_code == 200
+    set_status(client, 1, "freigegeben")
+    assert post(user, make_event()).status_code == 200
+    assert user.get("/geraete").status_code == 403
+
+
+@pytest.mark.parametrize("groups", ["system-admin", "system-users,system-admin"])
+def test_administrators_manage(app, groups):
+    assert via_home_assistant(app, groups).get("/geraete").status_code == 200
+
+
 @pytest.mark.parametrize("host,headers", [
     ("127.0.0.1", {"X-Ingress-Path": "/api/hassio_ingress/abc"}),                                  # über Tailscale mit nachgemachtem Kopf
+    ("127.0.0.1", {"X-Ingress-Path": "/x", "X-Remote-User-Groups": "system-admin"}),
+    (INGRESS_IP, {"X-Remote-User-Groups": "system-admin"}),
     ("127.0.0.1", {"X-Ingress-Path": "/x", "X-Forwarded-For": INGRESS_IP, "X-Real-IP": INGRESS_IP}),
     ("192.168.1.20", {"X-Ingress-Path": "/x", "Forwarded": f"for={INGRESS_IP}"}),
     (INGRESS_IP, {}),                                                                              # Wachhund des Supervisors, kein Nutzer
