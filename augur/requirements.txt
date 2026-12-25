@@ -1,0 +1,27 @@
+# Python-Pakete des Augur-Servers, alle mit fester Version. Dieselben Versionen wie beim PC-Companion Hub.
+# Der Dockerfile installiert genau diese Datei. Aktualisieren: Version anheben, Tests abwarten, Add-on-Version erhöhen.
+
+# --- direkt genutzt
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+websockets==17.4
+
+# --- indirekt (fest, damit ein neues Release nicht unbemerkt etwas bricht)
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+h11==0.16.0
+httptools==0.9.0
+idna==3.21
+opentelemetry-api==1.46.1
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dotenv==1.2.4
+PyYAML==6.0.4
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvloop==0.23.0; sys_platform != "win32"
+watchfiles==1.3.0
+colorama==0.4.6; sys_platform == "win32"
