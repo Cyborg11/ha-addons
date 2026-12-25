@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from server import main, version
 
-from .conftest import make_event, post
+from .conftest import make_event, post, via_home_assistant
 
 IMMUTABLE = "public, max-age=31536000, immutable"
 
@@ -19,7 +19,7 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "name": "augur", "version": version.read_version(), "api": 1}
+    assert r.json() == {"status": "ok", "name": "augur", "version": version.read_version(), "api": 1, "verwaltung": True}
     assert r.headers["cache-control"] == "no-store"
     assert r.headers["x-content-type-options"] == "nosniff"
 
@@ -123,7 +123,7 @@ def test_api_routes_win_over_files(make_app, www):
     """Liegt in der PWA zufällig eine Datei namens events oder health, antwortet trotzdem die Schnittstelle."""
     (www / "events").write_text("Datei", encoding="utf-8")
     (www / "health").write_text("Datei", encoding="utf-8")
-    client = TestClient(make_app())
+    client = via_home_assistant(make_app())
     assert client.get("/events").json() == {"ereignisse": [], "marke": 0, "weitere": False}
     assert client.get("/health").json()["status"] == "ok"
     assert post(client, make_event()).json()["neu"] == 1
@@ -134,7 +134,7 @@ def test_post_to_page_is_not_allowed(client):
 
 
 def test_server_runs_without_www_folder(make_app, tmp_path):
-    client = TestClient(make_app(www_dir=tmp_path / "fehlt"))
+    client = via_home_assistant(make_app(www_dir=tmp_path / "fehlt"))
     assert client.get("/health").status_code == 200
     assert post(client, make_event()).status_code == 200
     assert client.get("/").status_code == 404
@@ -167,7 +167,7 @@ def test_environment_sets_data_and_www(monkeypatch, tmp_path, www):
     monkeypatch.setenv("AUGUR_WWW", str(www))
     app = main.create_app()
     try:
-        client = TestClient(app)
+        client = via_home_assistant(app)
         assert "<title>Augur</title>" in client.get("/").text
         post(client, make_event())
         assert (tmp_path / "anders" / "augur.db").is_file()
