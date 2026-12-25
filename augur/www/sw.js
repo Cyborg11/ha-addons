@@ -1,8 +1,8 @@
 // Service Worker von Augur: hält die App im Cache, damit sie ohne Netz startet.
 // Die drei Zeilen unten ersetzt der Build (build/service-worker-plugin.ts). CACHE ändert sich mit jeder Datei von selbst.
-const VERSION = "0.2.0";
-const CACHE = "augur-app-524eafbcf89e";
-const DATEIEN = ["apple-touch-icon.png","assets/index-D_ESzRED.css","assets/index-FcRWosmG.js","assets/instrument-serif-latin-400-normal-DnYpCC2O.woff2","assets/instrument-serif-latin-ext-400-normal-C2je3j2s.woff2","assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","icon-192.png","icon-512.png","icon-maskable-192.png","icon-maskable-512.png","icon.svg","./","manifest.webmanifest"];
+const VERSION = "0.3.0";
+const CACHE = "augur-app-5d518ab66e8c";
+const DATEIEN = ["apple-touch-icon.png","assets/index-DbqroZfN.js","assets/index-Drxr3eC3.css","assets/instrument-serif-latin-400-normal-DnYpCC2O.woff2","assets/instrument-serif-latin-ext-400-normal-C2je3j2s.woff2","assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","icon-192.png","icon-512.png","icon-maskable-192.png","icon-maskable-512.png","icon.svg","./","manifest.webmanifest"];
 
 // Aufrufe der Abgleich-Schnittstelle (docs/sync-api.md) gehen immer ins Netz und nie in den Cache.
 const API = ["events", "health", "export", "live"];

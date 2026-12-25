@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- Neues Icon für die App und das Add-on
+- Profilbilder: Foto wählen, zuschneiden und mit allen Geräten abgleichen. Die App verkleinert es auf dem Handy und entfernt den Aufnahmeort
+- Eigene Spielerfarbe über ein Farbrad, zusätzlich zu den sechs Vorgaben
+- Spieler lassen sich unter Runde, bei Neue Partie und während einer Partie bearbeiten. Zwei Spieler dürfen gleich heißen
+- Bitte auf allen Geräten aktualisieren: Version 0.2.0 zeigt Spieler mit eigener Farbe eventuell als Unbekannt
+- App-Stand `6018ae2`.
+
 ## 0.2.0
 - Ganze Partien spielen, auch ohne Netz: Spieler, Sitzordnung, Trumpf, Ansagen, Stiche, Wertung und Siegerehrung
 - Rückgängig und Wiederholen, frühere Runden nachträglich korrigieren
