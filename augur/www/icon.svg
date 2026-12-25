@@ -1,15 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Der Augur sieht voraus: ein Auge mit einem Stern als Pupille, darüber fünf Strahlen wie Segmente des Ansage-Rings. -->
   <defs>
-    <radialGradient id="licht" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFD27A" stop-opacity="0.22"/>
-      <stop offset="70%" stop-color="#FFD27A" stop-opacity="0"/>
+    <radialGradient id="nacht" gradientUnits="userSpaceOnUse" cx="256" cy="250" r="360">
+      <stop offset="0" stop-color="#323875"/>
+      <stop offset="0.5" stop-color="#151938"/>
+      <stop offset="1" stop-color="#0A0C18"/>
+    </radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="256" y1="70" x2="256" y2="410">
+      <stop offset="0" stop-color="#FFE9B8"/>
+      <stop offset="1" stop-color="#F0AC45"/>
+    </linearGradient>
+    <radialGradient id="licht" gradientUnits="userSpaceOnUse" cx="256" cy="292" r="112">
+      <stop offset="0" stop-color="#FFD27A" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#FFD27A" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="512" height="512" fill="#0A0C18"/>
-  <rect width="512" height="512" fill="url(#licht)"/>
-  <g fill="none" stroke-width="34" transform="rotate(-90 256 256)">
-    <circle cx="256" cy="256" r="150" stroke="#FFFFFF" stroke-opacity="0.16" stroke-dasharray="162.5 26"/>
-    <circle cx="256" cy="256" r="150" stroke="#FFD27A" stroke-dasharray="162.5 26 162.5 26 162.5 26 162.5 1000"/>
-  </g>
-  <path d="M256 190 Q266 246 322 256 Q266 266 256 322 Q246 266 190 256 Q246 246 256 190 Z" fill="#F2F0E8"/>
+  <rect width="512" height="512" fill="url(#nacht)"/>
+  <path d="M113.4 195.8L85.2 176.8M175.3 140.1L156.5 104.8M256.0 120.0L256.0 70.0M336.7 140.1L355.5 104.8M398.6 195.8L426.8 176.8" fill="none" stroke="url(#gold)" stroke-width="22" stroke-linecap="round"/>
+  <path d="M72 292Q256 102 440 292Q256 482 72 292Z" fill="#0A0C18" stroke="url(#gold)" stroke-width="24" stroke-linejoin="round"/>
+  <circle cx="256" cy="292" r="82" fill="url(#licht)"/>
+  <circle cx="256" cy="292" r="66" fill="none" stroke="#F2F0E8" stroke-width="14"/>
+  <path d="M256 242Q262.0 286.0 306 292Q262.0 298.0 256 342Q250.0 298.0 206 292Q250.0 286.0 256 242Z" fill="url(#gold)"/>
 </svg>
