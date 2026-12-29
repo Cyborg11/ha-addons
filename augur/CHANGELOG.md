@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+- **Regelprofile:** Eigene Regeln anlegen und bei einer neuen Partie wählen, mit Ansage-Art, Rundenplan, Punktwerten und Sonderkarten. Alte Partien behalten ihre Regeln
+- **Sonderkarten:** Bombe und Wolke am Tisch eintragen, auch nachträglich. Der Trumpf lässt sich bis zur ersten Ansage ändern
+- **Verdeckte Ansagen:** Verdeckter Tipp und geheime Vorhersage mit einem Handy, das um den Tisch wandert
+- **Gruppen und Gäste:** Eine Gruppe merkt sich Mitglieder, Sitzordnung, Regeln und Hausregeln. Gäste entstehen mit einem Tipp und lassen sich später umwandeln oder zusammenführen
+- **Revanche und Sitzordnung:** Mit einem Tipp noch einmal spielen, Plätze per Ziehen tauschen
+- **Sicherung:** Wartet jetzt auf einen laufenden Abgleich, vorher konnten Eingaben anderer Geräte fehlen
+- Bitte auf allen Geräten aktualisieren: Ältere Versionen zeigen Partien mit neuen Regeln nicht an
+- App-Stand `be003ca`.
+
 ## 0.4.0
 - **Geräte freigeben:** Abgleichen dürfen nur noch freigegebene Geräte. Ein Handy zeigt unter Runde einen Code, ein Administrator gibt es in Home Assistant unter Runde, Geräte frei. Jedes bisherige Gerät braucht das einmal, seine Daten bleiben erhalten
 - **Rechte in Home Assistant:** Alle Nutzer dürfen Augur öffnen und lesen, eintragen und Geräte verwalten nur Administratoren. Braucht den Supervisor ab Version 2026.11
