@@ -1,8 +1,8 @@
 // Service Worker von Augur: hält die App im Cache, damit sie ohne Netz startet.
 // Die drei Zeilen unten ersetzt der Build (build/service-worker-plugin.ts). CACHE ändert sich mit jeder Datei von selbst.
-const VERSION = "0.5.0";
-const CACHE = "augur-app-d32b6c5457a7";
-const DATEIEN = ["apple-touch-icon.png","assets/index-CIcijMV_.js","assets/index-DD7688e1.css","assets/instrument-serif-latin-400-normal-DnYpCC2O.woff2","assets/instrument-serif-latin-ext-400-normal-C2je3j2s.woff2","assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","icon-192.png","icon-512.png","icon-maskable-192.png","icon-maskable-512.png","icon.svg","./","manifest.webmanifest"];
+const VERSION = "0.6.0";
+const CACHE = "augur-app-96dd7e6a2cdf";
+const DATEIEN = ["apple-touch-icon.png","assets/grund-BgmjFbq_.css","assets/grund-DCjluEVF.js","assets/index-BMmr-XAU.js","assets/index-loG8R3qj.css","assets/instrument-serif-latin-400-normal-DnYpCC2O.woff2","assets/instrument-serif-latin-ext-400-normal-C2je3j2s.woff2","assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","assets/mitspieler-DiVdj9v6.css","assets/mitspieler-skBtTWYD.js","icon-192.png","icon-512.png","icon-maskable-192.png","icon-maskable-512.png","icon.svg","./","manifest.webmanifest","mitspieler.html"];
 
 // Aufrufe der Abgleich-Schnittstelle (docs/sync-api.md) gehen immer ins Netz und nie in den Cache.
 const API = ["events", "health", "export", "live"];
