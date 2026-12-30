@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+- **Chronik und Statistik:** Partien als Sternbild, Spielerkarte mit Wertungszahl und Erfolgen, direkte Vergleiche und Jahresrückblick
+- **Mitspieler am eigenen Handy:** QR-Code am Tisch zeigen, jeder tippt seine Ansage selbst. Zuschauer und eine Anzeige für den Fernseher gehen auch
+- **Alte Partien übernehmen:** von Hand, aus CSV und Excel oder aus Fotos vom Papierblock. Für Fotos ein Bildmodell in den Optionen des Add-ons einrichten
+- **Wizard Extreme:** eigene Regeln, eigener Tisch und eigene Statistik
+- **Regelwerk und Stichentscheider:** Regeln nachschlagen und strittige Stiche lösen
+- **Turniere:** Mehrere Tische auslosen, Gesamtwertung und Finale nach den Turnierrichtlinien von Amigo
+- **Teilen:** Endstand als Bild, ganzer Block als PDF, alle Partien als Tabelle
+- **Notiz und Foto** zu jeder Partie. Abgebrochene Partien zählen nur auf Wunsch
+- **Ansager, Klang und helles Thema:** unter Runde einzuschalten
+- Bitte auf allen Geräten aktualisieren: Ältere Versionen zeigen neue Partien und Angaben nicht an
+- App-Stand `c141580`.
+
 ## 0.5.2
 - **Vorbereitung für den Import aus Fotos:** Der Server kann ein Foto vom Papierblock an ein Bildmodell weiterreichen, an Ollama im eigenen Netz oder an Claude. Beides ist ab Werk aus und steht in den Optionen. Sichtbar wird das mit der nächsten Version der App
 
