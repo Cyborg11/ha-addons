@@ -14,6 +14,7 @@ Augur ist ein Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertu
 | --- | --- |
 | `tailscale_authkey` | Auth-Key für den eigenen Tailscale-Knoten. Ohne ihn gibt es keine HTTPS-Adresse |
 | `tailscale_hostname` | Name des Knotens im Tailnet, Vorgabe `augur` |
+| `mitspieler_adresse` | Adresse im QR-Code für Mitspieler, etwa `192.168.1.20:8101`. Nur nötig, wenn die gefundene Adresse nicht stimmt |
 
 ## HTTPS und Installation am Handy
 
@@ -54,9 +55,21 @@ Wer Administrator ist, legst du in Home Assistant unter Einstellungen, Personen,
 | --- | --- | --- |
 | Home Assistant | Seitenleiste oder “Benutzeroberfläche öffnen” | Über Home Assistant |
 | Tailscale | `https://augur.<tailnet>.ts.net` | Nur Geräte im eigenen Tailnet, Abgleich nach Freigabe |
+| Mitspieler | `http://<pi>:8101` | QR-Code aus der laufenden Partie |
 | Heimnetz | `http://<pi>:8100` | Abgleich nach Freigabe, ab Werk aus |
 
-**Warum der Port aus ist:** Über reines HTTP ist die Verbindung nicht verschlüsselt, und die App lässt sich weder installieren noch im Flugmodus starten. Wer den Port 8100 trotzdem braucht, trägt unter Konfiguration, Netzwerk eine Portnummer ein.
+**Warum der Port 8100 aus ist:** Über reines HTTP ist die Verbindung nicht verschlüsselt, und die App lässt sich weder installieren noch im Flugmodus starten. Wer den Port 8100 trotzdem braucht, trägt unter Konfiguration, Netzwerk eine Portnummer ein.
+
+## Mitspieler am eigenen Handy
+
+Mitspieler brauchen kein Konto und keine Freigabe. Sie scannen im WLAN einen QR-Code aus der laufenden Partie.
+
+- **Was die Karte im QR-Code erlaubt:** diese eine Partie live ansehen und eine fehlende Ansage eintragen, 24 Stunden lang. Alte Partien, andere Spieler und Einstellungen sind darüber nicht erreichbar.
+- **Zuschauer** bekommen einen eigenen QR-Code, der nur lesen darf.
+- **Nicht verschlüsselt:** Port 8101 spricht HTTP. Wer im selben WLAN mitliest, sieht den Spielstand und könnte die Karte benutzen. Schlüssel von Geräten laufen nie über diesen Port.
+- **Abschalten:** Unter Konfiguration, Netzwerk das Feld neben 8101 leeren.
+
+Gib den Port nicht im Router ins Internet frei.
 
 ## Daten
 
@@ -86,6 +99,8 @@ Zwei Wege zeigen, was auf dem Pi liegt.
 | `GET /export` | Liefert alle Ereignisse als Sicherung |
 | `POST /geraete` | Ein Gerät bittet um Freigabe oder fragt nach deren Stand |
 | `GET /geraete`, `POST /geraete/{nr}` | Geräte ansehen, freigeben, sperren, umbenennen. Nur für Administratoren in Home Assistant |
+| `WS /live/{partie}` | Verteilt neue Ereignisse einer Partie sofort |
+| `POST /tisch/{partie}`, `DELETE /tisch/{partie}` | Karten für Mitspieler ausgeben und widerrufen |
 | `GET /health` | Meldet Version des Servers und der Schnittstelle |
 
 Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.

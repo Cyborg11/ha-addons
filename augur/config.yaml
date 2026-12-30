@@ -1,5 +1,5 @@
 name: "Augur"
-version: "0.5.0"
+version: "0.5.1"
 slug: augur
 description: "Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertung und Statistik"
 url: "https://github.com/Cyborg11/ha-addons/tree/main/augur"
@@ -20,13 +20,20 @@ watchdog: "http://[HOST]:[PORT:8100]/health"
 backup: cold
 # Ab Werk aus: Über HTTP läse jeder im Heimnetz den Schlüssel eines Geräts mit, und installieren lässt sich die App so nicht.
 # Erreichbar ist Augur über Home Assistant (Ingress) und über den eigenen Tailscale-Knoten (HTTPS).
+# 8101 ist nur für Mitspieler und Zuschauer: Dort gilt allein die Karte aus dem QR-Code, für eine Partie und einen Tag.
 ports:
   8100/tcp: null
+  8101/tcp: 8101
 ports_description:
   8100/tcp: "Direkter Zugriff im Heimnetz über HTTP (ab Werk aus)"
+  8101/tcp: "Mitspieler und Zuschauer im Heimnetz (QR-Code)"
+# Nur um die eigene Adresse im Heimnetz und den gewählten Port zu lesen, für den QR-Code. Die Rolle "default" darf nichts ändern.
+hassio_api: true
+hassio_role: default
 options:
   tailscale_authkey: ""
   tailscale_hostname: "augur"
 schema:
   tailscale_authkey: password?
   tailscale_hostname: str?
+  mitspieler_adresse: str?

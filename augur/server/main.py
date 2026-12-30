@@ -14,13 +14,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .devices import Devices, FREIGEGEBEN, WARTET
+from .live import Karten, Live, MITSPIELEN, Verbindung
 from .store import Store, now_utc
 from .version import read_version
 
@@ -31,6 +32,8 @@ MAX_INHALT = 16 * 1024            # inhalt als JSON-Text, in Bytes (UTF-8)
 LIMIT_DEFAULT, LIMIT_MAX = 500, 1000
 SEQ_MAX = 2**63 - 1               # größte Ganzzahl in SQLite
 MAX_BODY_KLEIN = 4 * 1024         # Körper aller anderen Aufrufe
+MAX_BODY_TISCH = 128 * 1024       # sechs Spieler mit Bild
+MITSPIELER_ART = "runde.eigene_ansage"   # die einzige Art, die ein Mitspieler senden darf
 # Über Home Assistant (Ingress) kommt jede Anfrage von dieser Adresse, der Nutzer ist dann dort schon angemeldet.
 INGRESS_IP = "172.30.32.2"
 ADMIN_GRUPPE = "system-admin"     # Kennung der Gruppe "Administratoren", der Besitzer gehört immer dazu
@@ -41,7 +44,7 @@ ZEIT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[
 SCHLUESSEL_RE = re.compile(r"[A-Za-z0-9_-]{43}")      # 32 zufällige Bytes in base64url
 ART_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 
-API_PATHS = ("/events", "/health", "/export", "/geraete")
+API_PATHS = ("/events", "/health", "/export", "/geraete", "/tisch")
 IMMUTABLE = "public, max-age=31536000, immutable"
 # Eigene Tabelle statt mimetypes: Unter Windows liefert die Registry für .js mitunter text/plain, und .webmanifest kennt Python nicht.
 TYPES = {
@@ -145,6 +148,14 @@ class GeraetAendern(BaseModel):
     name: Annotated[str, AfterValidator(_name)] | None = None
 
 
+class TischOeffnen(BaseModel):
+    """Wer am Tisch sitzt. Die Angaben sind für den Server undurchsichtig, er gibt sie den Mitspielern weiter."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    spieler: list[dict[str, Any]] = Field(max_length=12)
+
+
 def _reject_constant(name: str):
     raise ValueError(f"{name} ist kein gültiges JSON")
 
@@ -189,6 +200,19 @@ def bearer(request: Request) -> str | None:
     return key if scheme.lower() == "bearer" and SCHLUESSEL_RE.fullmatch(key) else None
 
 
+def lies_ansage(roh: object, partie: str) -> dict:
+    """Prüft das Ereignis eines Mitspielers und gibt die Zeile für den Speicher zurück. ``ValueError`` nennt den Grund der Ablehnung."""
+    try:
+        e = Ereignis.model_validate(roh)
+        inhalt = json.dumps(e.inhalt, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        inhalt.encode("utf-8")
+    except (ValidationError, ValueError, RecursionError):
+        raise ValueError("Das Ereignis ist ungültig") from None
+    if e.partie != partie or e.art != MITSPIELER_ART:
+        raise ValueError("Mitspieler dürfen nur ihre Ansage in dieser Partie eintragen")
+    return {"id": e.id, "partie": e.partie, "geraet": e.geraet, "zeit": e.zeit, "art": e.art, "inhalt": inhalt}
+
+
 def parse_stapel(body: bytes) -> list[dict]:
     """Prüft den Stapel und gibt die Zeilen für den Speicher zurück. Jeder Fehler weist den ganzen Stapel ab (422)."""
     stapel = parse_model(Stapel, body)
@@ -221,6 +245,23 @@ class WebFiles(StaticFiles):
         return resp
 
 
+class MitspielerDateien(WebFiles):
+    """Nur die Seite für Mitspieler und was sie braucht. Die volle App gibt es an diesem Port nicht."""
+
+    async def get_response(self, path, scope):
+        rel = Path(path).as_posix().strip("/")
+        if rel in ("", "."):
+            rel = MITSPIELER_SEITE
+        if rel != MITSPIELER_SEITE and not rel.startswith("assets/") and not re.fullmatch(r"[a-z0-9-]+\.(png|svg|ico)", rel):
+            raise HTTPException(status_code=404)
+        resp = await super().get_response(rel, scope)
+        resp.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+        return resp
+
+
+MITSPIELER_SEITE = "mitspieler.html"
+
+
 def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = None) -> FastAPI:
     data_dir = Path(data_dir or os.environ.get("AUGUR_DATA", "/data"))
     www_dir = Path(www_dir or os.environ.get("AUGUR_WWW") or Path(__file__).resolve().parent.parent / "www")
@@ -229,6 +270,10 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
     ingress_ip = os.environ.get("AUGUR_INGRESS_IP") or INGRESS_IP
     store = Store(data_dir / "augur.db")
     devices = Devices(store)
+    karten = Karten(store)
+    live = Live(store, lies_ansage)
+    # Adresse des Ports für Mitspieler, wie sie im QR-Code steht. run.sh trägt sie ein, leer heißt: Der Port ist aus.
+    tisch_adresse = os.environ.get("AUGUR_TISCH_ADRESSE", "").rstrip("/") or None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -238,6 +283,7 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
 
     app = FastAPI(title="Augur", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
+    app.state.tisch = create_tisch_app(www_dir, version, store, karten, live)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
@@ -248,12 +294,12 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
-    def ueber_home_assistant(request: Request) -> bool:
+    def ueber_home_assistant(request: Request | WebSocket) -> bool:
         """Beides muss stimmen. Die Adresse ist die echte Gegenstelle, weil run.sh uvicorn mit --no-proxy-headers startet:
         Ein Gerät kann sie nicht über X-Forwarded-For vortäuschen."""
         return request.client is not None and request.client.host == ingress_ip and "x-ingress-path" in request.headers
 
-    def ist_admin(request: Request) -> bool:
+    def ist_admin(request: Request | WebSocket) -> bool:
         """Die Gruppen des Nutzers trägt der Supervisor ein, mitgeschickte Köpfe dieses Namens verwirft er.
         Fehlt die Angabe, etwa bei einem älteren Supervisor, gilt niemand als Administrator."""
         return ueber_home_assistant(request) and ADMIN_GRUPPE in request.headers.get("x-remote-user-groups", "").split(",")
@@ -319,6 +365,7 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
     async def post_events(request: Request):
         rows = parse_stapel(await read_body(request, MAX_BODY))
         neu, bekannt, marke = await run_in_threadpool(store.add, rows)
+        live.melde({r["partie"] for r in rows if r["partie"]})
         log.info("POST /events: %s neu, %s bekannt, Marke %s", neu, bekannt, marke)
         return {"neu": neu, "bekannt": bekannt, "marke": marke}
 
@@ -329,11 +376,79 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
             r["inhalt"] = json.loads(r["inhalt"])       # als JSON-Text gespeichert, als Objekt ausgeliefert; ausgewertet wird er nicht
         return {"ereignisse": rows, "marke": rows[-1]["seq"] if rows else since, "weitere": weitere}
 
+    @app.post("/tisch/{partie}", dependencies=[Depends(schreiben)])
+    async def post_tisch(partie: str, request: Request):
+        a = parse_model(TischOeffnen, await read_body(request, MAX_BODY_TISCH))
+        if not UUID_RE.fullmatch(partie):
+            raise HTTPException(status_code=422, detail="Kennung der Partie ist ungültig")
+        neue = await run_in_threadpool(karten.neu, partie, json.dumps(a.spieler, ensure_ascii=False))
+        return {**neue, "adresse": tisch_adresse}
+
+    @app.delete("/tisch/{partie}", status_code=204, dependencies=[Depends(schreiben)])
+    async def delete_tisch(partie: str):
+        await run_in_threadpool(karten.schliesse, partie)
+        live.melde([partie])                              # weckt die Verbindungen, sie merken dann, dass ihre Karte nicht mehr gilt
+        return Response(status_code=204)
+
+    @app.websocket("/live/{partie}")
+    async def live_geraet(ws: WebSocket, partie: str):
+        hallo = await live.begruessung(ws)
+        if hallo is None:
+            return
+        schluessel = hallo.get("schluessel")
+        schluessel = schluessel if isinstance(schluessel, str) and SCHLUESSEL_RE.fullmatch(schluessel) else None
+        zu_hause = ueber_home_assistant(ws)
+
+        def darf() -> bool:
+            return zu_hause or devices.status(schluessel) == FREIGEGEBEN
+
+        if not await run_in_threadpool(darf):
+            await live.lehne_ab(ws)
+            return
+        marke = hallo["since"] if hallo.get("since") is not None else await run_in_threadpool(store.marke)
+        await live.bediene(Verbindung(ws, partie, marke, darf))
+
     if www_dir.is_dir():
         app.mount("/", WebFiles(directory=www_dir, html=True), name="www")
     else:
         log.warning("Ordner der PWA fehlt (%s): Der Server liefert nur die Schnittstelle aus", www_dir)
 
+    return app
+
+
+def create_tisch_app(www_dir: Path, version: str | None, store: Store, karten: Karten, live: Live) -> FastAPI:
+    """App am Port für Mitspieler. Sie kennt weder Geräteschlüssel noch Home Assistant, Zugang gibt nur eine Karte."""
+    app = FastAPI(title="Augur, Mitspieler", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        return resp
+
+    @app.get("/health")
+    def health(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return {"status": "ok", "name": "augur", "version": version, "api": API_VERSION, "tisch": True}
+
+    @app.websocket("/live/{partie}")
+    async def live_mitspieler(ws: WebSocket, partie: str):
+        hallo = await live.begruessung(ws)
+        if hallo is None:
+            return
+        karte = hallo.get("karte")
+        gefunden = await run_in_threadpool(karten.pruefe, karte, partie) if isinstance(karte, str) else None
+        if gefunden is None:
+            await live.lehne_ab(ws)
+            return
+        art, spieler = gefunden
+        marke = hallo["since"] if hallo.get("since") is not None else await run_in_threadpool(store.marke)
+        erste = {"art": art, "spieler": json.loads(spieler)}
+        await live.bediene(Verbindung(ws, partie, marke, lambda: karten.pruefe(karte, partie) is not None, erste, mitspieler=art == MITSPIELEN))
+
+    if (www_dir / MITSPIELER_SEITE).is_file():
+        app.mount("/", MitspielerDateien(directory=www_dir), name="www")
     return app
 
 

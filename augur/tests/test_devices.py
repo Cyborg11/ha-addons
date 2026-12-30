@@ -2,10 +2,17 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
+import socket
 import sqlite3
+import subprocess
+import sys
+import time
 import uuid
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 import pytest
 from fastapi.testclient import TestClient
@@ -185,11 +192,37 @@ def test_home_assistant_cannot_be_faked(app, host, headers):
     assert c.get("/health").json()["verwaltung"] is False
 
 
-def test_start_script_ignores_proxy_headers():
-    """Sonst übernähme uvicorn die Adresse aus X-Forwarded-For, und jedes Gerät im Tailnet könnte sich als Home Assistant ausgeben."""
-    run = (Path(devices_module.__file__).resolve().parent.parent / "run.sh").read_text(encoding="utf-8")
-    line = next(l for l in run.splitlines() if l.startswith("exec "))
-    assert "--no-proxy-headers" in line
+def test_start_script_ignores_proxy_headers(tmp_path):
+    """Startet den Server wie run.sh und gibt sich als Home Assistant aus. Es zählt nur die echte Gegenstelle."""
+    root = Path(__file__).parent.parent
+    assert "\nexec python3 -m server\n" in (root / "run.sh").read_text(encoding="utf-8")
+
+    with socket.socket() as a, socket.socket() as b:
+        a.bind(("127.0.0.1", 0)), b.bind(("127.0.0.1", 0))
+        port, guests = a.getsockname()[1], b.getsockname()[1]
+    env = {**os.environ, "AUGUR_HOST": "127.0.0.1", "AUGUR_PORT": str(port), "AUGUR_TISCH_PORT": str(guests), "AUGUR_DATA": str(tmp_path / "d")}
+    server = subprocess.Popen([sys.executable, "-m", "server"], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        spoofed = {"X-Forwarded-For": INGRESS_IP, "X-Ingress-Path": "/x", "X-Remote-User-Groups": "system-admin"}
+
+        def get(p, path):
+            for _ in range(100):
+                try:
+                    with urlopen(Request(f"http://127.0.0.1:{p}{path}", headers=spoofed)) as r:
+                        return r.status, json.load(r)
+                except HTTPError as e:
+                    return e.code, None
+                except URLError:
+                    time.sleep(0.1)
+            raise AssertionError("Der Server startet nicht")
+
+        assert get(port, "/health")[1]["verwaltung"] is False
+        assert get(port, "/events")[0] == 401
+        assert get(guests, "/health")[1]["tisch"] is True
+        assert get(guests, "/events")[0] == 404
+    finally:
+        server.kill()
+        server.wait()
 
 
 # --- Eingaben

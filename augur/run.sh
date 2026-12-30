@@ -47,7 +47,29 @@ start_tailscale() {
 }
 start_tailscale || bashio::log.warning "Tailscale konnte nicht eingerichtet werden"
 
+# Adresse im QR-Code für Mitspieler. Die Option geht vor, sonst fragt das Skript Home Assistant nach Adresse und Port.
+# Ist der Port 8101 abgeschaltet, bleibt die Angabe leer, und die App sagt das.
+mitspieler_adresse() {
+    local fest port ip
+    fest="$(bashio::config 'mitspieler_adresse')"
+    if [ -n "$fest" ] && [ "$fest" != "null" ]; then
+        case "$fest" in http://*|https://*) echo "$fest" ;; *) echo "http://$fest" ;; esac
+        return 0
+    fi
+    port="$(bashio::addon.port 8101 2>/dev/null)"
+    { [ -z "$port" ] || [ "$port" = "null" ]; } && return 0
+    ip="$(bashio::network.ipv4_address 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -n1)"
+    echo "http://${ip:-homeassistant.local}:$port"
+}
+AUGUR_TISCH_ADRESSE="$(mitspieler_adresse)" || AUGUR_TISCH_ADRESSE=""
+export AUGUR_TISCH_ADRESSE
+if [ -n "$AUGUR_TISCH_ADRESSE" ]; then
+    bashio::log.info "Mitspieler im Heimnetz: $AUGUR_TISCH_ADRESSE"
+else
+    bashio::log.info "Mitspieler im Heimnetz: Port 8101 ist aus"
+fi
+
 bashio::log.info "Starte Augur auf Port $PORT"
 cd /app
-# Ohne Proxy-Köpfe sieht der Server die echte Gegenstelle. Daran erkennt er Anfragen aus Home Assistant, niemand kann sie vortäuschen.
-exec python3 -m uvicorn server.main:app --host 0.0.0.0 --port "$PORT" --no-proxy-headers
+# Öffnet beide Ports: 8100 für Home Assistant und freigegebene Geräte, 8101 für Mitspieler.
+exec python3 -m server
