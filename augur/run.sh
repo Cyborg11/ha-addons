@@ -69,6 +69,18 @@ else
     bashio::log.info "Mitspieler im Heimnetz: Port 8101 ist aus"
 fi
 
+# Bilderkennung für den Import. Nicht gesetzte Optionen bleiben leer, Schlüssel stehen nie im Log.
+option() {
+    local wert
+    wert="$(bashio::config "$1")"
+    [ "$wert" = "null" ] || echo "$wert"
+}
+AUGUR_OLLAMA_ADRESSE="$(option ollama_adresse)" || AUGUR_OLLAMA_ADRESSE=""
+AUGUR_OLLAMA_MODELL="$(option ollama_modell)" || AUGUR_OLLAMA_MODELL=""
+AUGUR_CLAUDE_SCHLUESSEL="$(option claude_schluessel)" || AUGUR_CLAUDE_SCHLUESSEL=""
+AUGUR_CLAUDE_MODELL="$(option claude_modell)" || AUGUR_CLAUDE_MODELL=""
+export AUGUR_OLLAMA_ADRESSE AUGUR_OLLAMA_MODELL AUGUR_CLAUDE_SCHLUESSEL AUGUR_CLAUDE_MODELL
+
 bashio::log.info "Starte Augur auf Port $PORT"
 cd /app
 # Öffnet beide Ports: 8100 für Home Assistant und freigegebene Geräte, 8101 für Mitspieler.
