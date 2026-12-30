@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2
+- **Vorbereitung für den Import aus Fotos:** Der Server kann ein Foto vom Papierblock an ein Bildmodell weiterreichen, an Ollama im eigenen Netz oder an Claude. Beides ist ab Werk aus und steht in den Optionen. Sichtbar wird das mit der nächsten Version der App
+
 ## 0.5.1
 - **Vorbereitung für Mitspieler am eigenen Handy:** Der Server verteilt eine laufende Partie sofort an alle Geräte. Sichtbar wird das mit der nächsten Version der App
 - **Neuer Port 8101:** Nur für Mitspieler und Zuschauer im Heimnetz. Zugang gibt allein ein QR-Code, der für eine Partie und einen Tag gilt. Wer ihn nicht braucht, schaltet ihn unter Konfiguration, Netzwerk ab

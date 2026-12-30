@@ -20,6 +20,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from .bild import Art, BildFehler, Modelle
 from .devices import Devices, FREIGEGEBEN, WARTET
 from .live import Karten, Live, MITSPIELEN, Verbindung
 from .store import Store, now_utc
@@ -33,6 +34,7 @@ LIMIT_DEFAULT, LIMIT_MAX = 500, 1000
 SEQ_MAX = 2**63 - 1               # größte Ganzzahl in SQLite
 MAX_BODY_KLEIN = 4 * 1024         # Körper aller anderen Aufrufe
 MAX_BODY_TISCH = 128 * 1024       # sechs Spieler mit Bild
+MAX_BODY_BILD = 4 * 1024 * 1024    # die App verkleinert das Foto vorher
 MITSPIELER_ART = "runde.eigene_ansage"   # die einzige Art, die ein Mitspieler senden darf
 # Über Home Assistant (Ingress) kommt jede Anfrage von dieser Adresse, der Nutzer ist dann dort schon angemeldet.
 INGRESS_IP = "172.30.32.2"
@@ -44,7 +46,7 @@ ZEIT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[
 SCHLUESSEL_RE = re.compile(r"[A-Za-z0-9_-]{43}")      # 32 zufällige Bytes in base64url
 ART_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 
-API_PATHS = ("/events", "/health", "/export", "/geraete", "/tisch")
+API_PATHS = ("/events", "/health", "/export", "/geraete", "/tisch", "/bild")
 IMMUTABLE = "public, max-age=31536000, immutable"
 # Eigene Tabelle statt mimetypes: Unter Windows liefert die Registry für .js mitunter text/plain, und .webmanifest kennt Python nicht.
 TYPES = {
@@ -272,6 +274,7 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
     devices = Devices(store)
     karten = Karten(store)
     live = Live(store, lies_ansage)
+    modelle = Modelle.aus_umgebung()
     # Adresse des Ports für Mitspieler, wie sie im QR-Code steht. run.sh trägt sie ein, leer heißt: Der Port ist aus.
     tisch_adresse = os.environ.get("AUGUR_TISCH_ADRESSE", "").rstrip("/") or None
 
@@ -389,6 +392,25 @@ def create_app(data_dir: str | Path | None = None, www_dir: str | Path | None = 
         await run_in_threadpool(karten.schliesse, partie)
         live.melde([partie])                              # weckt die Verbindungen, sie merken dann, dass ihre Karte nicht mehr gilt
         return Response(status_code=204)
+
+    @app.get("/bild", dependencies=[Depends(lesen)])
+    def get_bild():
+        return {"modelle": modelle.liste()}
+
+    @app.post("/bild", dependencies=[Depends(schreiben)])
+    async def post_bild(request: Request, art: Art, modell: Literal["ollama", "cloud"]):
+        if modell not in [m["id"] for m in modelle.liste()]:
+            raise HTTPException(status_code=501, detail="Dieses Bildmodell ist im Add-on nicht eingerichtet")
+        bild = await read_body(request, MAX_BODY_BILD)
+        if not bild.startswith(b"\xff\xd8\xff"):
+            raise HTTPException(status_code=415, detail="Das Bild ist kein JPEG")
+        try:
+            gelesen = await modelle.lies(modell, art, bild)
+        except BildFehler as exc:
+            log.warning("POST /bild: %s", exc)
+            raise HTTPException(status_code=502, detail=str(exc)) from None
+        log.info("POST /bild: %s Spieler, %s Runden gelesen (%s)", len(gelesen.namen), len(gelesen.runden), modell)
+        return gelesen.model_dump()
 
     @app.websocket("/live/{partie}")
     async def live_geraet(ws: WebSocket, partie: str):

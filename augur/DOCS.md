@@ -15,6 +15,9 @@ Augur ist ein Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertu
 | `tailscale_authkey` | Auth-Key für den eigenen Tailscale-Knoten. Ohne ihn gibt es keine HTTPS-Adresse |
 | `tailscale_hostname` | Name des Knotens im Tailnet, Vorgabe `augur` |
 | `mitspieler_adresse` | Adresse im QR-Code für Mitspieler, etwa `192.168.1.20:8101`. Nur nötig, wenn die gefundene Adresse nicht stimmt |
+| `ollama_adresse`, `ollama_modell` | Bilderkennung auf dem eigenen PC, etwa `192.168.1.30:11434` und der Name eines Modells, das Bilder versteht |
+| `claude_schluessel` | Bilderkennung mit Claude: API-Schlüssel aus der Claude Console |
+| `claude_modell` | Anderes Modell von Claude. Leer heißt `claude-opus-5-6` |
 
 ## HTTPS und Installation am Handy
 
@@ -71,6 +74,19 @@ Mitspieler brauchen kein Konto und keine Freigabe. Sie scannen im WLAN einen QR-
 
 Gib den Port nicht im Router ins Internet frei.
 
+## Bilderkennung für den Import
+
+Augur kann alte Partien von einem Foto des Papierblocks oder einem Screenshot ablesen. Ohne Bildmodell bleibt die Eingabe von Hand. In der App zeigt eine Vorschau jede gelesene Zahl, bevor etwas gespeichert wird.
+
+| Weg | Wohin geht das Bild | Was es braucht |
+| --- | --- | --- |
+| Ollama | Nur in dein Netz | Einen eingeschalteten PC mit Ollama und einem Modell für Bilder. Ollama muss mit `OLLAMA_HOST=0.0.0.0` im Heimnetz erreichbar sein |
+| Claude | Zu Anthropic | Einen API-Schlüssel mit Guthaben. Ein Bild kostet geschätzt 5 bis 20 Cent |
+
+- **Nur auf Knopfdruck:** Ein Bild verlässt das Handy erst, wenn du es zum Lesen auswählst. Augur speichert es nicht.
+- **Aufbewahrung bei Anthropic:** Das vorgegebene Modell setzt voraus, dass Anthropic Anfragen 30 Tage aufbewahrt.
+- **Wer darf:** Administratoren in Home Assistant und freigegebene Geräte. Mitspieler am Port 8101 können keine Bilder senden.
+
 ## Daten
 
 Alle Ereignisse liegen in der SQLite-Datei `/data/augur.db`. Auch die Liste der Geräte steht dort. Der Ordner `/data` gehört zum Add-on, übersteht Updates und ist Teil der Sicherung von Home Assistant.
@@ -101,6 +117,7 @@ Zwei Wege zeigen, was auf dem Pi liegt.
 | `GET /geraete`, `POST /geraete/{nr}` | Geräte ansehen, freigeben, sperren, umbenennen. Nur für Administratoren in Home Assistant |
 | `WS /live/{partie}` | Verteilt neue Ereignisse einer Partie sofort |
 | `POST /tisch/{partie}`, `DELETE /tisch/{partie}` | Karten für Mitspieler ausgeben und widerrufen |
+| `GET /bild`, `POST /bild` | Eingerichtete Bildmodelle nennen, ein Foto lesen lassen |
 | `GET /health` | Meldet Version des Servers und der Schnittstelle |
 
 Die genaue Beschreibung steht in `docs/sync-api.md` im Repo der App.

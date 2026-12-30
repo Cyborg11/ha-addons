@@ -1,5 +1,5 @@
 name: "Augur"
-version: "0.5.1"
+version: "0.5.2"
 slug: augur
 description: "Begleiter für das Kartenspiel Wizard: Ansagen, Stiche live, Wertung und Statistik"
 url: "https://github.com/Cyborg11/ha-addons/tree/main/augur"
@@ -37,3 +37,8 @@ schema:
   tailscale_authkey: password?
   tailscale_hostname: str?
   mitspieler_adresse: str?
+  # Bilderkennung für den Import, alles freiwillig. Ohne Angaben bleibt die Handeingabe.
+  ollama_adresse: str?
+  ollama_modell: str?
+  claude_schluessel: password?
+  claude_modell: str?
