@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS ereignisse (
     inhalt    TEXT NOT NULL,
     empfangen TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS ereignisse_partie ON ereignisse (partie, seq);
 """
 COLUMNS = ("seq", "empfangen", "id", "partie", "geraet", "zeit", "art", "inhalt")
 
@@ -77,11 +78,13 @@ class Store:
                 raise
         return neu, bekannt, marke
 
-    def since(self, since: int, limit: int) -> tuple[list[dict], bool]:
-        """Ereignisse mit ``seq > since``, aufsteigend, höchstens ``limit``. Der zweite Wert sagt, ob danach noch welche folgen."""
+    def since(self, since: int, limit: int, partie: str | None = None) -> tuple[list[dict], bool]:
+        """Ereignisse mit ``seq > since``, aufsteigend, höchstens ``limit``, auf Wunsch nur die einer Partie.
+        Der zweite Wert sagt, ob danach noch welche folgen."""
+        nur, werte = ("", ()) if partie is None else (" AND partie = ?", (partie,))
         with self.lock:
             rows = self.conn().execute(
-                f"SELECT {', '.join(COLUMNS)} FROM ereignisse WHERE seq > ? ORDER BY seq LIMIT ?", (since, limit + 1)
+                f"SELECT {', '.join(COLUMNS)} FROM ereignisse WHERE seq > ?{nur} ORDER BY seq LIMIT ?", (since, *werte, limit + 1)
             ).fetchall()
         more = len(rows) > limit
         return [dict(zip(COLUMNS, row)) for row in rows[:limit]], more
@@ -90,6 +93,11 @@ class Store:
         """Alle Ereignisse in ihrer Reihenfolge, ohne die Felder, die nur auf diesem Server gelten (``seq``, ``empfangen``)."""
         with self.lock:
             return self.conn().execute("SELECT id, partie, geraet, zeit, art, inhalt FROM ereignisse ORDER BY seq").fetchall()
+
+    def marke(self) -> int:
+        """Höchste Marke, 0 ohne Ereignisse."""
+        with self.lock:
+            return self.conn().execute("SELECT COALESCE(MAX(seq), 0) FROM ereignisse").fetchone()[0]
 
     def count(self) -> int:
         with self.lock:

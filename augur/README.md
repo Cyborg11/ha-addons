@@ -27,7 +27,7 @@ Unter Linux heißt der Pfad `.venv/bin/python`.
 Server lokal starten, mit Daten in einem Ordner außerhalb des Repos:
 
 ```
-AUGUR_DATA=/tmp/augur python -m uvicorn server.main:app --port 8100
+AUGUR_DATA=/tmp/augur AUGUR_HOST=127.0.0.1 python -m server
 ```
 
 | Variable | Vorgabe | Bedeutung |
