@@ -57,6 +57,30 @@ jobs:
           docker restart talevault >/dev/null
           warten
           docker exec -i talevault python3 - pruefen < ../.github/scripts/talevault_smoke.py
+      # Wie Home Assistant: backup_pre bei laufendem Server, /data ohne backup_exclude einpacken, auf einem leeren Add-on auspacken.
+      - name: Sichern und auf einem frischen Add-on zurückspielen
+        run: |
+          warten() { for _ in $(seq 1 30); do docker exec talevault-neu python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8110/health')" 2>/dev/null && return 0; sleep 1; done; return 1; }
+          pre=$(sed -n 's/^backup_pre: *//p' config.yaml | tr -d '\r')
+          muster=$(sed -n '/^backup_exclude:/{n;s/^ *- "\(.*\)"/\1/p}' config.yaml | tr -d '\r')
+          test -n "$pre" && test -n "$muster"
+          docker exec talevault $pre
+          docker run --rm --entrypoint sh -v talevault-data:/data -v "$RUNNER_TEMP:/aus" talevault-test -c "tar -C /data --exclude='$muster' -czf /aus/sicherung.tgz ."
+          tar -tzf "$RUNNER_TEMP/sicherung.tgz"
+          ! tar -tzf "$RUNNER_TEMP/sicherung.tgz" | grep 'talevault\.db'
+          docker run --rm --entrypoint sh -v talevault-neu:/data -v "$RUNNER_TEMP:/aus" talevault-test -c "tar -C /data -xzf /aus/sicherung.tgz"
+          docker run -d --name talevault-neu -v talevault-neu:/data --entrypoint python3 talevault-test -m server
+          warten
+          docker logs talevault-neu 2>&1 | grep 'Sicherungskopie übernommen'
+          docker exec -i talevault-neu python3 - pruefen < ../.github/scripts/talevault_smoke.py
+      # Mit dem Entrypoint des Images: Ein angehaltenes Add-on sichert Home Assistant ohne backup_pre.
+      - name: Beim Anhalten entsteht die Sicherungskopie
+        run: |
+          docker run -d --name talevault-halt -v talevault-halt:/data talevault-test python3 -m server
+          for _ in $(seq 1 30); do docker exec talevault-halt python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8110/health')" 2>/dev/null && break; sleep 1; done
+          docker run --rm --entrypoint sh -v talevault-halt:/data talevault-test -c 'test -f /data/talevault.db && ! test -e /data/sicherung/bestand.db'
+          time docker stop -t 60 talevault-halt
+          docker run --rm --entrypoint sh -v talevault-halt:/data talevault-test -c 'test -s /data/sicherung/bestand.db'
       - name: Log des Servers
         if: failure()
         run: docker logs talevault || true

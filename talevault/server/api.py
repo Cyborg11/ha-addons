@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from . import ablage
-from .anmeldung import (COOKIE, FARBEN, Einrichtung, fehler, geraet_oeffnen, geraet_zu, ich, ist_gesperrt, jetzt, pin_hash, pin_pruefen,
+from . import abgleich as ab
+from .anmeldung import (COOKIE, FARBEN, Einrichtung, PinReset, fehler, geraet_oeffnen, geraet_zu, ich, ist_gesperrt, jetzt, pin_hash, pin_pruefen,
                         verbindung)
 from .db import transaktion
 from .format import format as formatieren
@@ -65,7 +66,7 @@ def _bezeichnung(request: Request) -> str:
 @api.get("/start")
 def start(request: Request, con=Depends(verbindung)):
     g = geraet_zu(con, request)
-    profile = [{"id": p["id"], "name": p["name"], "farbe": i} for i, p in enumerate(con.execute("SELECT id, name FROM profil ORDER BY id"))]
+    profile = [{"id": p["id"], "name": p["name"], "farbe": i, "neue_pin": bool(PinReset.code) and p["id"] == PinReset.profil} for i, p in enumerate(con.execute("SELECT id, name FROM profil ORDER BY id"))]
     return {"profile": profile, "platz": len(profile) < FARBEN, "ich": g["profil_id"] if g else None, "gesperrt": not g or ist_gesperrt(g)}
 
 
@@ -91,6 +92,27 @@ def profil_anlegen(e: NeuesProfil, request: Request, response: Response, con=Dep
         Einrichtung.code = ""
     geraet_oeffnen(con, request, response, pid, _bezeichnung(request))
     return {"id": pid}
+
+
+class NeuePin(Eingabe):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=20)]
+    profil: int
+    pin: Pin
+
+
+@api.post("/pin/neu")
+def pin_neu(e: NeuePin, request: Request, response: Response, con=Depends(verbindung)):
+    """PIN vergessen: Der Einmalcode aus dem Protokoll ersetzt die alte PIN. Alle anderen Geräte des Profils fragen danach nach der neuen."""
+    h = pin_hash(e.pin)
+    code, PinReset.code = PinReset.code, ""  # erst verbrauchen, dann prüfen: Der Code gilt auch bei zwei gleichzeitigen Anfragen nur einmal
+    if not code or e.profil != PinReset.profil or not secrets.compare_digest(e.code.encode(), code.encode()):
+        PinReset.code = code
+        raise fehler(403, "code")
+    with transaktion(con):
+        con.execute("UPDATE profil SET pin_hash=?, fehlversuche=0, wartet_bis=0 WHERE id=?", (h, e.profil))
+        con.execute("UPDATE geraet SET gesperrt=1 WHERE profil_id=?", (e.profil,))
+    geraet_oeffnen(con, request, response, e.profil, _bezeichnung(request))
+    return {"id": e.profil}
 
 
 class Anmeldung(Eingabe):
@@ -307,6 +329,8 @@ class ImportFertig(Import):
     titel: Titel
     status: Literal["offen", "fertig"] = "offen"
     trotzdem: bool = False
+    nur_neue: bool = False  # Sammelimport: auch bei einem anderen Stand desselben Chats nichts anlegen
+    eingang: str = ""
 
 
 def _setzen(e: Import):
@@ -316,27 +340,84 @@ def _setzen(e: Import):
     return r
 
 
-def _vorhanden(con, g, text: str, r: dict):
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def vorhanden(con, g, h: str, titel: str, erstellt: str):
     """Nur im eigenen Bestand suchen: Ein Treffer im anderen Profil würde dessen private Geschichte verraten."""
-    h = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
-    z = con.execute("""SELECT g.id, g.titel, g.papierkorb IS NOT NULL AS papierkorb, r.hash=:h AS gleich FROM rohtext r JOIN geschichte g ON g.id=r.geschichte_id
-        WHERE g.besitzer=:ich AND (r.hash=:h OR (r.sw_erstellt<>'' AND r.sw_erstellt=:e AND r.sw_titel=:t)) ORDER BY gleich DESC LIMIT 1""",
-                    {"h": h, "ich": g["profil_id"], "e": r["meta"].get("erstellt", ""), "t": r["title"]}).fetchone()
-    return h, {**dict(z), "papierkorb": bool(z["papierkorb"]), "gleich": bool(z["gleich"])} if z else None
+    z = con.execute("""SELECT g.id, g.titel, g.stand, g.papierkorb IS NOT NULL AS papierkorb, r.hash=:h AS gleich FROM rohtext r
+        JOIN geschichte g ON g.id=r.geschichte_id WHERE g.besitzer=:ich AND (r.hash=:h OR (r.sw_erstellt<>'' AND r.sw_erstellt=:e AND r.sw_titel=:t))
+        ORDER BY gleich DESC, papierkorb, r.zeit DESC, r.rowid DESC LIMIT 1""", {"h": h, "ich": g["profil_id"], "e": erstellt, "t": titel}).fetchone()
+    return {**dict(z), "papierkorb": bool(z["papierkorb"]), "gleich": bool(z["gleich"])} if z else None
 
 
-def _anzahl(bloecke) -> int:
+def _vorhanden(con, g, text: str, r: dict):
+    h = text_hash(text)
+    return h, vorhanden(con, g, h, r["title"], r["meta"].get("erstellt", ""))
+
+
+def anzahl(bloecke) -> int:
     return sum(len(worte(b.get("s", ""))) for b in bloecke)
+
+
+def version_anlegen(con, kid, nr, titel, bloecke, pid, zeit, info, herkunft="import") -> str:
+    vid, such = neue_id(), "\n".join([titel, *(b.get("s", "") for b in bloecke)])
+    con.execute("""INSERT INTO version (id, kapitel_id, nr, bloecke, suchtext, worte, herkunft, profil_id, zeit, sw_zeit, anweisung, modell, persoenlichkeit)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (vid, kid, nr, json.dumps(bloecke, ensure_ascii=False), _ohne_kursiv(such).casefold(), anzahl(bloecke), herkunft, pid, zeit,
+                 info.get("zeit", ""), info.get("anweisung", ""), info.get("modell", ""), info.get("persoenlichkeit", "")))
+    return vid
+
+
+def _rohtext(con, gid, e, h, r, t):
+    m = r["meta"]
+    opt = {"anfuehrung": e.anfuehrung, "teile": e.teile, "behalten": e.behalten, "wahl": e.wahl}
+    con.execute("INSERT INTO rohtext (id, geschichte_id, original, hash, sw_titel, sw_erstellt, sw_geaendert, zeit, optionen) VALUES (?,?,?,?,?,?,?,?,?)",
+                (neue_id(), gid, e.text, h, r["title"] if r["sw"] else "", m.get("erstellt", ""), m.get("geaendert", ""), t, json.dumps(opt, ensure_ascii=False)))
+
+
+def _kapitel_anlegen(con, gid, i, k, alt, pid, t):
+    """Neues Kapitel mit seinen älteren Fassungen. Jeder Absatz hat eine feste ID, gleiche Absätze behalten sie über alle Fassungen."""
+    kid, bl = neue_id(), []
+    con.execute("INSERT INTO kapitel VALUES (?,?,?,?,?,'')", (kid, gid, i, k["nummer"], k["titel"]))
+    for nr, f in enumerate([*alt, k], 1):
+        bl = ab.mit_ids(bl, f["bloecke"])
+        vid = version_anlegen(con, kid, nr, f["titel"], bl, pid, t, f.get("info", f))
+    con.execute("UPDATE kapitel SET aktuelle_version=? WHERE id=?", (vid, kid))
 
 
 @api.post("/import/vorschau")
 def vorschau(e: Import, g=Depends(ich), con=Depends(verbindung)):
     r = _setzen(e)
+    da = _vorhanden(con, g, e.text, r)[1]
     return {"titel": r["title"], "sw": r["sw"], "auto": r["meta"].get("auto", False), "erstellt": r["meta"].get("erstellt", ""),
             "modelle": r["meta"]["modelle"], "zusammenfassung": bool(r["meta"]["zusammenfassung"]), "zaehler": r["n"], "weg": r["gone"],
-            "hinweise": r["warn"], "neu": r["neu"], "vorhanden": _vorhanden(con, g, e.text, r)[1],
-            "kapitel": [{"nummer": k["nummer"], "titel": k["titel"], "worte": _anzahl(k["bloecke"]),
+            "hinweise": r["warn"], "neu": r["neu"], "vorhanden": da,
+            "abgleich": ab.anzeigen(ab.vergleichen(con, da["id"], r)) if da and not da["gleich"] and not da["papierkorb"] else None,
+            "kapitel": [{"nummer": k["nummer"], "titel": k["titel"], "worte": anzahl(k["bloecke"]),
                          "anfang": next((b["s"] for b in k["bloecke"] if b["t"] == "p"), "")[:200]} for k in r["kapitel"]]}
+
+
+@api.get("/geschichten/{gid}/optionen")
+def optionen(gid: str, g=Depends(ich), con=Depends(verbindung)):
+    """Wie der letzte Stand dieses Chats importiert wurde. Der erneute Import beginnt mit denselben Antworten."""
+    sichtbar(con, g, gid, besitzer=True)
+    z = con.execute("SELECT optionen FROM rohtext WHERE geschichte_id=? ORDER BY zeit DESC, rowid DESC LIMIT 1", (gid,)).fetchone()
+    return json.loads(z["optionen"]) if z else {}
+
+
+@api.get("/import/bestand")
+def bestand(g=Depends(ich), con=Depends(verbindung)):
+    """Welche Chats schon da sind, damit man beim Herunterladen sieht, was noch fehlt."""
+    return [{s: z[s] for s in ("id", "titel", "sw_titel", "sw_erstellt", "sw_geaendert", "zeit")} for z in con.execute("""SELECT g.id, g.titel, r.sw_titel, r.sw_erstellt, r.sw_geaendert, r.zeit, max(r.rowid) FROM geschichte g
+        JOIN rohtext r ON r.geschichte_id=g.id WHERE g.besitzer=? AND g.papierkorb IS NULL AND r.sw_erstellt<>''
+        GROUP BY g.id ORDER BY r.sw_titel COLLATE NOCASE""", (g["profil_id"],))]
+
+
+def aus_eingang(con, g, eid: str):
+    if eid:
+        con.execute("DELETE FROM eingang WHERE id=? AND profil_id=?", (eid, g["profil_id"]))
 
 
 @api.post("/import")
@@ -345,32 +426,60 @@ def importieren(e: ImportFertig, g=Depends(ich), con=Depends(verbindung)):
     if not any(b["t"] == "p" for b in r["blocks"]):
         raise fehler(422, "leer")
     gid, t, pid, m = neue_id(), jetzt(), g["profil_id"], r["meta"]
-
-    def version(kid, nr, k, info):
-        # Jeder Absatz bekommt eine feste ID. Lesestand, Markierungen und Bilder hängen später daran.
-        bl = [{"id": secrets.token_hex(5), **b} for b in k["bloecke"]]
-        vid, such = neue_id(), "\n".join([k["titel"], *(b.get("s", "") for b in bl)])
-        con.execute("""INSERT INTO version (id, kapitel_id, nr, bloecke, suchtext, worte, herkunft, profil_id, zeit, sw_zeit, anweisung, modell,
-            persoenlichkeit) VALUES (?,?,?,?,?,?,'import',?,?,?,?,?,?)""",
-                    (vid, kid, nr, json.dumps(bl, ensure_ascii=False), _ohne_kursiv(such).casefold(), _anzahl(bl), pid, t, info.get("zeit", ""),
-                     info.get("anweisung", ""), info.get("modell", ""), info.get("persoenlichkeit", "")))
-        return vid
-
     with transaktion(con):
         h, da = _vorhanden(con, g, e.text, r)
-        if da and da["gleich"] and not e.trotzdem:
+        if da and (da["gleich"] or e.nur_neue) and not e.trotzdem:
             raise fehler(409, "vorhanden", id=da["id"], papierkorb=da["papierkorb"])
         con.execute("INSERT INTO geschichte (id, titel, besitzer, status, angelegt, geaendert) VALUES (?,?,?,?,?,?)", (gid, e.titel, pid, e.status, t, t))
-        con.execute("INSERT INTO rohtext (id, geschichte_id, original, hash, sw_titel, sw_erstellt, zeit) VALUES (?,?,?,?,?,?,?)",
-                    (neue_id(), gid, e.text, h, r["title"] if r["sw"] else "", m.get("erstellt", ""), t))
+        _rohtext(con, gid, e, h, r, t)
         if m["zusammenfassung"]:
             con.execute("INSERT INTO zusammenfassung VALUES (?,?,'sw',?)", (gid, m["zusammenfassung"], t))
         for i, k in enumerate(r["kapitel"]):
-            kid = neue_id()
-            con.execute("INSERT INTO kapitel VALUES (?,?,?,?,?,'')", (kid, gid, i, k["nummer"], k["titel"]))
-            alt = [f for f in r["aeltere"] if f["kapitel"] == i]
-            for nr, f in enumerate(alt, 1):
-                version(kid, nr, f, f)
-            con.execute("UPDATE kapitel SET aktuelle_version=? WHERE id=?", (version(kid, len(alt) + 1, k, k["info"]), kid))
+            _kapitel_anlegen(con, gid, i, k, [f for f in r["aeltere"] if f["kapitel"] == i], pid, t)
+        aus_eingang(con, g, e.eingang)
     ablage.schreiben(con, gid)
     return {"id": gid}
+
+
+class Nachimport(Import):
+    stand: int
+    kapitel: list[int]
+    eingang: str = ""
+
+
+@api.post("/geschichten/{gid}/nachimport")
+def nachimport(gid: str, e: Nachimport, g=Depends(ich), con=Depends(verbindung)):
+    """Neuer Stand eines Chats: angehakte Kapitel anhängen oder als neue Fassung ablegen. Bisherige Fassungen bleiben immer erhalten."""
+    r = _setzen(e)
+    t, pid, zahl = jetzt(), g["profil_id"], {"neu": 0, "geaendert": 0}
+    with transaktion(con):
+        z = sichtbar(con, g, gid, besitzer=True)
+        if z["stand"] != e.stand:
+            raise fehler(409, "veraltet")
+        plan = ab.vergleichen(con, gid, r)
+        ende = con.execute("SELECT coalesce(max(reihenfolge),-1) FROM kapitel WHERE geschichte_id=?", (gid,)).fetchone()[0]
+        for p in plan["kapitel"]:
+            i, k = p["i"], r["kapitel"][p["i"]]
+            alt = [f for f in r["aeltere"] if f["kapitel"] == i]
+            if i not in e.kapitel or p["art"] not in zahl:
+                continue
+            zahl[p["art"]] += 1
+            if p["art"] == "neu":
+                ende += 1
+                _kapitel_anlegen(con, gid, ende, k, alt, pid, t)
+                continue
+            bl, nr = p["bloecke"], p["nr"]
+            for f in [*(f for f in alt if ab.abdruck(f["bloecke"]) not in p["abdruecke"]), k]:
+                bl, nr = ab.mit_ids(bl, f["bloecke"]), nr + 1
+                vid = version_anlegen(con, p["zu"], nr, f["titel"], bl, pid, t, f.get("info", f))
+            con.execute("UPDATE kapitel SET aktuelle_version=? WHERE id=?", (vid, p["zu"]))
+        h = text_hash(e.text)
+        if not con.execute("SELECT 1 FROM rohtext WHERE geschichte_id=? AND hash=?", (gid, h)).fetchone():
+            _rohtext(con, gid, e, h, r, t)
+        if r["meta"]["zusammenfassung"]:  # eine eigene Zusammenfassung bleibt
+            con.execute("""INSERT INTO zusammenfassung VALUES (?,?,'sw',?) ON CONFLICT (geschichte_id) DO UPDATE SET text=excluded.text, stand=excluded.stand
+                WHERE herkunft='sw'""", (gid, r["meta"]["zusammenfassung"], t))
+        con.execute("UPDATE geschichte SET stand=stand+1, geaendert=? WHERE id=?", (t if any(zahl.values()) else z["geaendert"], gid))
+        aus_eingang(con, g, e.eingang)
+    ablage.schreiben(con, gid)
+    return {"id": gid, **zahl}

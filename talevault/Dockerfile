@@ -17,5 +17,8 @@ COPY config.yaml /app/config.yaml
 COPY run.sh /run.sh
 RUN chmod a+x /run.sh
 
+# Beim Anhalten schreibt der Server noch die Sicherungskopie. Drei Sekunden (Vorgabe von s6) reichen dafür nicht immer.
+ENV S6_KILL_GRACETIME=30000
+
 WORKDIR /app
 CMD ["/run.sh"]

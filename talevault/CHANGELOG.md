@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Sicherung über Home Assistant, ohne das Add-on anzuhalten. TaleVault zeigt, wann zuletzt auf dem NAS gesichert wurde, und warnt nach drei Tagen ohne Erfolg.
+- Ein frisches Add-on übernimmt nach dem Zurückspielen die Sicherungskopie und sagt es.
+- Export: alles Eigene als ZIP, mit allen Fassungen und Originaltexten. TaleVault liest das ZIP wieder ein und überschreibt dabei nichts.
+- Erneuter Import: neue Kapitel anhängen, geänderte vergleichen. Eigene Bearbeitungen bleiben.
+- Sammelimport: viele Dateien oder ein ZIP auf einmal, Eindeutiges mit einem Tipp, alles andere wartet unter „Zu prüfen“.
+- PIN vergessen: über die Option `pin_reset_profile` zurücksetzen.
+- Neu bei den Rechten: Das Add-on fragt den Supervisor nach der Liste der Sicherungen (`hassio_api`, nur lesend).
+
 ## 0.1.0
 
 - Erste Fassung, das Fundament. **Noch keine echten Geschichten einspielen:** Sicherung und Wiederherstellen folgen erst mit der nächsten Phase.

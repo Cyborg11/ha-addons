@@ -1,5 +1,5 @@
 #!/usr/bin/with-contenv bashio
-# Optionen liest nur dieses Skript. Der Server selbst braucht keine.
+# Optionen liest nur dieses Skript.
 
 export TALEVAULT_PORT=8110
 
@@ -44,6 +44,11 @@ start_tailscale() {
     fi
 }
 start_tailscale || bashio::log.warning "Tailscale konnte nicht eingerichtet werden"
+
+# PIN vergessen: Steht hier ein Profilname, druckt der Server einen Einmalcode ins Protokoll.
+TALEVAULT_PIN_RESET="$(bashio::config 'pin_reset_profile')"
+[ "$TALEVAULT_PIN_RESET" = "null" ] && TALEVAULT_PIN_RESET=""
+export TALEVAULT_PIN_RESET
 
 bashio::log.info "Starte TaleVault"
 cd /app

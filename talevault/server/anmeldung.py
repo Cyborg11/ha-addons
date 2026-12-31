@@ -41,6 +41,21 @@ class Einrichtung:
         return cls.code
 
 
+class PinReset:
+    """Wer Home Assistant verwaltet, trägt den Profilnamen in die Optionen ein. Der Code steht dann im Protokoll und gilt einmal."""
+    code, profil = "", None
+
+    @classmethod
+    def neu(cls, con, name: str):
+        cls.code, cls.profil = "", None
+        if not (name := name.strip()):
+            return ""
+        z = next((p for p in con.execute("SELECT id, name FROM profil") if p["name"].casefold() == name.casefold()), None)
+        if z:
+            cls.profil, cls.code = z["id"], "".join(secrets.choice(_ALPHABET) for _ in range(8))
+        return cls.code
+
+
 # --- PIN
 
 def _scrypt(pin: str, salz: bytes) -> bytes:
