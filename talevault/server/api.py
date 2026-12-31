@@ -433,7 +433,7 @@ def vorschau(e: Vorschau, g=Depends(ich), con=Depends(verbindung)):
         da = _vorhanden(con, g, e.text, r)[1]
     return {"titel": r["title"], "sw": r["sw"], "auto": r["meta"].get("auto", False), "erstellt": r["meta"].get("erstellt", ""),
             "modelle": r["meta"]["modelle"], "zusammenfassung": bool(r["meta"]["zusammenfassung"]), "zaehler": r["n"], "weg": r["gone"],
-            "hinweise": r["warn"], "neu": r["neu"], "fraglich": r["fraglich"], "vorhanden": da,
+            "hinweise": r["warn"], "neu": r["neu"], "namen": r["namen"], "fraglich": r["fraglich"], "vorhanden": da,
             "abgleich": ab.anzeigen(ab.vergleichen(con, da["id"], r, bool(e.zu) and _bekannt(con, e.zu, e.text))) if da and not da["gleich"] and not da["papierkorb"] else None,
             "kapitel": [{"nummer": k["nummer"], "titel": k["titel"], "worte": anzahl(k["bloecke"]),
                          "anfang": next((b["s"] for b in k["bloecke"] if b["t"] == "p"), "")[:200]} for k in r["kapitel"]]}

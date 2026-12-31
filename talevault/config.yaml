@@ -1,5 +1,5 @@
 name: "TaleVault"
-version: "0.3.0"
+version: "0.3.1"
 slug: talevault
 description: "Private Bibliothek für eigene Geschichten: importieren, ordnen, suchen"
 url: "https://github.com/Cyborg11/ha-addons/tree/main/talevault"
