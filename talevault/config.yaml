@@ -1,0 +1,21 @@
+name: "TaleVault"
+version: "0.1.0"
+slug: talevault
+description: "Private Bibliothek für eigene Geschichten: importieren, ordnen, suchen"
+url: "https://github.com/Cyborg11/ha-addons/tree/main/talevault"
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+boot: auto
+# Keine Ports und kein Ingress: Erreichbar ist TaleVault nur über den eigenen Tailscale-Knoten mit HTTPS.
+# So geht die PIN nie unverschlüsselt durchs Heimnetz.
+# Für die Sicherung hält Home Assistant das Add-on kurz an. Nur so ist die Datenbank darin sicher vollständig.
+backup: cold
+options:
+  tailscale_authkey: ""
+  tailscale_hostname: "talevault"
+schema:
+  tailscale_authkey: password?
+  tailscale_hostname: str?

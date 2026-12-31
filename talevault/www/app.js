@@ -1,0 +1,12 @@
+import{$,$$,zu,meldung}from'./basis.js';
+import{hintergrund}from'./einband.js';
+import'./regal.js';import'./geschichte.js';import'./einlesen.js';import'./mehr.js';
+import{sperren,start}from'./sperre.js';
+$$('#nav [data-zu]').forEach(b=>b.onclick=()=>zu(b.dataset.zu));
+$('bWer').onclick=()=>zu('mehr');$('bZu').onclick=sperren;
+const teilen=new URLSearchParams(location.search).get('teilen');if(teilen)history.replaceState(null,'','/');
+hintergrund('sperre',{titel:'TaleVault'});
+await start();
+if(teilen==='fehler')meldung('Die geteilte Datei kam nicht an. Öffne sie über Import, Datei auswählen.');
+if(teilen==='mehrere')meldung('Es wurde nur die erste Datei übernommen. Mehrere zugleich kommen in Phase 1b.');
+navigator.serviceWorker?.register('sw.js').catch(()=>{});

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>TaleVault</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#2b1828">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<canvas id="tinte" aria-hidden="true"></canvas>
+
+<section class="v" id="v-regal" aria-label="Regal" hidden>
+  <header class="oben">
+    <button class="rund wer" id="bWer" aria-label="Einstellungen"></button>
+    <span class="luft"></span>
+    <button class="rund" id="bZu" aria-label="Sperren"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></button>
+  </header>
+  <div class="tisch" id="tisch">
+    <button class="buch" id="buch"><span class="k"><span class="hinten"></span><span class="schnitt"></span><span class="fuss"></span><span class="deckel"><span class="innen"></span><span class="vorn" id="vorn"></span></span></span></button>
+  </div>
+  <div class="unter" id="unter"><p><b id="uTitel"></b></p><p id="uText"></p></div>
+  <div class="leer" id="leer" hidden><h1>Dein Regal ist noch leer</h1><p>Hol dir die erste Geschichte aus einem Export.</p><button class="haupt" id="bErste">Geschichte importieren</button></div>
+  <ul id="treffer" aria-label="Treffer" hidden></ul>
+  <div class="filter" role="group" aria-label="Regal filtern"><button data-f="alle" aria-pressed="true">Alle</button><button data-f="ich" aria-pressed="false">Meine</button><button data-f="wir" aria-pressed="false">Gemeinsame</button><input id="suche" type="search" maxlength="100" autocomplete="off" placeholder="Suchen" aria-label="In allen Geschichten suchen"></div>
+  <div class="bord"><ol id="ruecken"></ol></div>
+</section>
+
+<section class="v blatt" id="v-geschichte" aria-label="Geschichte" hidden></section>
+<section class="v blatt" id="v-import" aria-label="Importieren" hidden></section>
+<section class="v blatt" id="v-mehr" aria-label="Einstellungen" hidden></section>
+
+<nav id="nav" aria-label="Bereiche" hidden>
+  <button data-zu="regal"><svg viewBox="0 0 24 24"><path d="M5 4h3.500v16H5zM10.500 4H14v16h-3.500zM16.200 4.900l3.300-.9 3 15-3.300.9z" transform="translate(-1.500)"/></svg>Regal</button>
+  <button data-zu="import"><svg viewBox="0 0 24 24"><path d="M12 4v11m-4.500-4 4.500 4.500 4.500-4.500M5 19.500h14"/></svg>Import</button>
+  <button data-zu="mehr"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg>Einstellungen</button>
+</nav>
+
+<section class="v" id="v-sperre" aria-label="Gesperrt">
+  <h1>TaleVault</h1>
+  <div class="wahl" id="wahl" role="group" aria-label="Wer liest?"></div>
+  <div class="tasten" id="tasten" hidden><div id="knoten" role="img" aria-label="0 von 4 Ziffern"><i></i><i></i><i></i><i></i></div></div>
+  <form id="fProfil" hidden autocomplete="off">
+    <p id="pText"></p>
+    <label>Einrichtungscode<input class="feld" name="code" required maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+    <label>Dein Name<input class="feld" name="name" required maxlength="30"></label>
+    <label>Neue PIN, vier Ziffern<input class="feld" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"></label>
+    <div class="reihe"><button class="neben" type="button" id="bDoch" hidden>Zurück</button><button class="haupt">Profil anlegen</button></div>
+  </form>
+  <p class="klein" id="sHinweis" role="status"></p>
+</section>
+
+<div id="meldung" role="status"></div>
+<script src="marmor.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
