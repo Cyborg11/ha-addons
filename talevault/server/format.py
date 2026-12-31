@@ -24,6 +24,9 @@ NEU = re.compile(
     rf"(?<!{L})(umschreib|umgeschrieben|umzuschreiben|umformulier|überarbeit|korrigier|verbesser|ersetz|änder|rewrite|rephrase|revise|redo){L}*"
     rf"|(?<!{L})(schreib|formulier|mach){L}*(?!{L}).{{0,80}}?(?<!{L})(neu|nochmal|noch ?mal|noch einmal|anders"
     rf"|um(?=\s*([.,;:!)]|\Z|(und|aber|so|dass)(?!{L}))))(?!{L})", I)
+_OPT = r"(option|variante|möglichkeit|richtung|vorschlag|choice)\s+([a-h]|[1-9])(?![\wäöüß])"
+OPTION = re.compile(rf"^\s*(?:[*+-]\s+)?[*_]*{_OPT}[*_]*\s*[:.)–-]", I)
+WAHL = re.compile(_OPT, I)
 AUTOTITEL = re.compile(r"^Story [A-Z][a-z]{2} \d{1,2}\b")
 FREMD = re.compile(
     "[\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003134f"  # Han
@@ -113,6 +116,51 @@ def ist_gespraech(t: str) -> bool:
     kopf = sum(1 for x in z if re.match(r"#{1,6}\s", x) and not KAPITEL.match(re.sub(r"^#+\s*|[*_]", "", x)))
     return (n(r"\s*>?\s*(\d+\.|[*+-])\s+\S") >= 3 or kopf >= 2 or n(r">") >= 3
             or (len(re.split(r"\s+", t)) < 120 and bool(VORREDE.match(t)) and bool(re.search(r"\?\s*\Z", t))))
+
+
+# --- Kommentar vor und Vorschläge nach der eigentlichen Geschichte
+
+def schluss(t: str):
+    """„Wie soll es weitergehen?“ mit Option A und B am Ende abtrennen: (Text, Vorschläge, {Kennung: Vorschlag})."""
+    z = t.split("\n")
+    opt = [(i, m[2].upper()) for i, x in enumerate(z) if (m := OPTION.match(x))]
+    erste = max((i for i, k in opt if k in "A1"), default=None)
+    opt = [(i, k) for i, k in opt if erste is not None and i >= erste]
+    voll = [i for i, x in enumerate(z) if x.strip()]
+    if len(opt) < 2 or sum(i > opt[-1][0] for i in voll) > 2:
+        return t, "", {}
+    vor = [i for i in voll if i < erste]
+    if not vor:
+        return t, "", {}
+    p, von = z[vor[-1]].strip(), erste
+    if not SZENE.match(p):  # davor muss eine Frage oder Überschrift stehen, sonst gehört es zur Geschichte
+        if len(p) > 200 or not re.search(r"[?:][*_]*\Z|^#|^\*\*[^*]+\*\*\Z", p):
+            return t, "", {}
+        von = vor.pop()
+    while vor and SZENE.match(z[vor[-1]].strip()):
+        vor.pop()
+    if not vor:
+        return t, "", {}
+    texte = {k: re.sub(r"[*_]+", "", re.sub(r"^\s*[*+-]\s+", "", z[i])).strip() for i, k in opt}
+    return "\n".join(z[:vor[-1] + 1]), "\n".join(z[von:]).strip(), texte
+
+
+def vorspann(t: str):
+    """Kurzer Text vor der ersten Trennlinie: (Vorspann, Rest). Ob es ein Kommentar ist, zeigt erst der Vergleich aller Antworten."""
+    z = t.split("\n")
+    i = next((i for i, x in enumerate(z) if SZENE.match(x.strip())), None)
+    if i is None:
+        return "", t
+    k, rest = "\n".join(z[:i]).strip(), "\n".join(z[i + 1:]).strip()
+    n = len(worte(k))
+    kopf = any(re.match(r"\s*#", x) or KAPITEL.match(b := re.sub(r"[*_]", "", x).strip()) or NEBEN.match(b) for x in z[:i])
+    return (k, rest) if 12 <= n <= 150 and len(absaetze(k)) <= 3 and not kopf and len(worte(rest)) > n else ("", t)
+
+
+def mit_wahl(frage: str, opt: dict) -> str:
+    """Zu „Option B“ gehört der Text dieser Option, sonst sagt die Anweisung später nichts mehr."""
+    k = {m[2].upper() for m in WAHL.finditer(frage)} or {m[1].upper() for m in [re.match(r"\W*([a-h1-9])\W*\Z", frage, I)] if m}
+    return f"{frage}\n\n{opt[x]}" if len(k) == 1 and (x := min(k)) in opt else frage
 
 
 # --- Umgeschriebene Antworten finden: Wie viel der neuen Antwort steht schon in einer früheren?
@@ -326,13 +374,22 @@ def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
     keep, wahl = set(keep), wahl or {}
     s = _Setzer(q, keep)
     meta = {"modelle": [], "zusammenfassung": "", "anweisungen": [], "fassungen": []}
-    neu, kap, aeltere = [], [], []
+    neu, kap, aeltere, fraglich = [], [], [], []
     raw = _rein(raw)
     sw = parse_sw(raw)
     if sw:
         s.title = sw["titel"]
         meta.update(auto=bool(AUTOTITEL.match(s.title)), erstellt=sw["erstellt"], geaendert=sw["geaendert"])
-        frage, vgl = "", Vergleich()
+        frage, vgl, opt = "", Vergleich(), {}
+        teil = {}
+        for i, t in enumerate(sw["teile"]):
+            if t["art"] == "antwort" and t["text"]:
+                a, d = ohne_denken(t["text"])
+                b, ende, o = schluss(a)
+                teil[i] = (a, d, ist_gespraech(b), b, ende, o, vorspann(b)[0])
+        erzaehlt = [x for x in teil.values() if not x[2]]
+        mit = sum(1 for x in erzaehlt if x[6])
+        muster = mit >= 3 and mit * 2 > len(erzaehlt)
         for i, t in enumerate(sw["teile"]):
             if t["art"] == "user":
                 s.n["u"] += 1
@@ -347,15 +404,25 @@ def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
             if t["art"] != "antwort" or not t["text"]:
                 continue
             id = f"teil-{i}"
-            a, d = ohne_denken(t["text"])
+            a, d, gespraech, b, ende, o, vor = teil[i]
+            auftrag, opt = mit_wahl(frage, opt), o
             if d:
                 s.n["t"] += 1
-            if ist_gespraech(a) and s.drop(re.sub(r"\s+", " ", a), "Gespräch mit der KI", id):
-                continue
+            if gespraech:
+                if s.drop(re.sub(r"\s+", " ", a), "Gespräch mit der KI", id):
+                    continue
+            else:
+                weg = vor and (s.drop(re.sub(r"\s+", " ", vor), "Kommentar der KI", id + "-anfang") if muster else wahl.get(id + "-anfang") == "weg")
+                if vor and not muster:
+                    fraglich.append({"id": id + "-anfang", "wahl": "weg" if weg else "text", "p": vor[:400], "folgt": vorspann(b)[1][:200]})
+                if ende and s.drop(re.sub(r"\s+", " ", ende), "Vorschläge der KI", id + "-ende"):
+                    a = b
+                if weg:
+                    a = vorspann(a)[1]
             m = " · ".join(x for x in (t["modell"], t["stil"]) if x)
             if m and m not in meta["modelle"]:
                 meta["modelle"].append(m)
-            info = {"anweisung": frage, "modell": t["modell"], "persoenlichkeit": t["stil"], "zeit": t["zeit"]}
+            info = {"anweisung": auftrag, "modell": t["modell"], "persoenlichkeit": t["stil"], "zeit": t["zeit"]}
             e = vgl.pruefe(a, frage, kap)
             if e:
                 # Vorschlag: eindeutige Fälle ersetzen, unklare bleiben eigenes Kapitel, damit nichts verloren geht
@@ -404,4 +471,4 @@ def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
         j = min((i for i in x.pop("quellen") if i is not None), default=None)
         x["info"] = kap[j]["info"] if j is not None else {}
     return {"title": s.title, "blocks": [{k: v for k, v in b.items() if k != "quelle"} for b in blocks], "n": s.n, "gone": s.gone,
-            "warn": s.warn, "meta": meta, "neu": neu, "sw": bool(sw), "kapitel": kapitel, "aeltere": aeltere}
+            "warn": s.warn, "meta": meta, "neu": neu, "fraglich": fraglich, "sw": bool(sw), "kapitel": kapitel, "aeltere": aeltere}

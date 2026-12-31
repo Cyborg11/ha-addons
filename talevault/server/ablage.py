@@ -2,12 +2,12 @@
 
 /data/geschichten/<Profil-ID>/<Titel> [<ID>].md
 """
-import json
 import logging
 import os
 import re
 
 from .db import datenordner
+from .kapitel import lesen
 
 log = logging.getLogger("talevault")
 
@@ -22,10 +22,9 @@ def dateiname(titel: str) -> str:
 
 def markdown(con, g) -> str:
     teile = [f"# {g['titel']}"]
-    for k in con.execute("SELECT k.nummer, k.titel, v.bloecke FROM kapitel k JOIN version v ON v.id=k.aktuelle_version WHERE k.geschichte_id=? "
-                         "ORDER BY k.reihenfolge", (g["id"],)):
+    for k in lesen(con, g["id"]):
         teile.append("## " + (": ".join(x for x in (k["nummer"], k["titel"]) if x) or "Kapitel"))
-        teile += ["***" if b["t"] == "b" else b["s"] for b in json.loads(k["bloecke"])]
+        teile += ["***" if b["t"] == "b" else b["s"] for b in k["bloecke"]]
     return "\n\n".join(teile) + "\n"
 
 

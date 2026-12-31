@@ -52,6 +52,10 @@ SCHEMA = [
       inhalt TEXT NOT NULL, hash TEXT NOT NULL, titel TEXT NOT NULL, sw_titel TEXT NOT NULL, sw_erstellt TEXT NOT NULL, aus TEXT NOT NULL,
       kapitel INTEGER NOT NULL, worte INTEGER NOT NULL, fragen TEXT NOT NULL, zeit INTEGER NOT NULL, UNIQUE (profil_id, hash));
     """,
+    # 3: Kapitel zusammenlegen
+    """
+    ALTER TABLE kapitel ADD COLUMN angehaengt INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 KOPIE = "sicherung/bestand.db"  # heißt anders als die laufende Datei, denn Home Assistant schließt nach Dateinamen aus
 
