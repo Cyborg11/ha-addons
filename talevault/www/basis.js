@@ -13,11 +13,15 @@ export const meldung=t=>{$('meldung').textContent=t;$('meldung').classList.add('
 
 const TEXTE={netz:'Keine Verbindung zu TaleVault. Ist Tailscale an?',veraltet:'Inzwischen wurde hier etwas geändert. Du siehst jetzt den neuen Stand, deine Änderung ist nicht gespeichert.',
   geschichte:'Diese Geschichte gibt es nicht mehr.',nur_lesen:'Diese Geschichte darfst du nur lesen.',eingabe:'Eine Angabe passt nicht. Bitte prüfe die Felder.',leer:'Darin ist kein Text für ein Buch.',
-  zu_gross:'Die Datei ist zu groß.',server:'Da ist auf dem Server etwas schiefgegangen.',code:'Der Code stimmt nicht.',name:'Diesen Namen gibt es schon.',voll:'Es gibt schon zwei Profile.',pin:'Die PIN stimmt nicht.',warten:'Zu viele Versuche. Bitte warte kurz.'};
+  zu_gross:'Die Datei ist zu groß.',server:'Da ist auf dem Server etwas schiefgegangen.',code:'Der Code stimmt nicht.',name:'Diesen Namen gibt es schon.',voll:'Es gibt schon zwei Profile.',pin:'Die PIN stimmt nicht.',warten:'Zu viele Versuche. Bitte warte kurz.',datei:'Diese Datei lässt sich nicht lesen.',fragen:'Hier ist noch etwas offen. Bitte prüfe die Geschichte einzeln.',eingang:'Dieser Eintrag ist nicht mehr in der Liste.',vorhanden:'Diese Geschichte gibt es schon.'};
 export const erklaere=e=>TEXTE[e.code]||TEXTE.server;
 const beiSperre=[];export const wennGesperrt=f=>beiSperre.push(f);
 export async function ruf(art,pfad,daten){
   let r;try{r=await fetch('/api'+pfad,{method:art,headers:{'X-TaleVault':'1',...(daten?{'Content-Type':'application/json'}:{})},body:daten&&JSON.stringify(daten)})}catch{throw{code:'netz'}}
+  return antwort(r)}
+/* Eine Datei als roher Rumpf. Ihr Name steht im Kopf, damit er in keiner Adresse auftaucht. */
+export async function hoch(pfad,datei){let r;try{r=await fetch('/api'+pfad,{method:'POST',headers:{'X-TaleVault':'1','X-Datei':encodeURIComponent(datei.name)},body:datei})}catch{throw{code:'netz'}}return antwort(r)}
+export async function antwort(r){
   const j=await r.json().catch(()=>null);
   if(r.ok&&j!==null)return j;
   const d=j?.detail||{code:'server'};

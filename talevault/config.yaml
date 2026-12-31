@@ -1,5 +1,5 @@
 name: "TaleVault"
-version: "0.1.0"
+version: "0.2.0"
 slug: talevault
 description: "Private Bibliothek für eigene Geschichten: importieren, ordnen, suchen"
 url: "https://github.com/Cyborg11/ha-addons/tree/main/talevault"
@@ -9,13 +9,23 @@ arch:
 init: false
 startup: application
 boot: auto
+# Zeit zum Beenden: Der Server schreibt dabei noch die Sicherungskopie.
+timeout: 60
 # Keine Ports und kein Ingress: Erreichbar ist TaleVault nur über den eigenen Tailscale-Knoten mit HTTPS.
 # So geht die PIN nie unverschlüsselt durchs Heimnetz.
-# Für die Sicherung hält Home Assistant das Add-on kurz an. Nur so ist die Datenbank darin sicher vollständig.
-backup: cold
+# TaleVault läuft während der Sicherung weiter. Vorher entsteht eine saubere Kopie der Datenbank (/data/sicherung/bestand.db),
+# die laufende Datei bleibt draußen. Schlägt die Kopie fehl, bricht Home Assistant die Sicherung ab.
+backup: hot
+backup_pre: python3 -m server.sicherung
+backup_exclude:
+  - "talevault.db*"
+# Nur zum Lesen: wann die letzte Sicherung gelang. Bewusst ohne hassio_role, Sicherungen ändern oder herunterladen geht damit nicht.
+hassio_api: true
 options:
   tailscale_authkey: ""
   tailscale_hostname: "talevault"
+  pin_reset_profile: ""
 schema:
   tailscale_authkey: password?
   tailscale_hostname: str?
+  pin_reset_profile: str?

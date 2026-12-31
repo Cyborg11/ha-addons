@@ -16,7 +16,11 @@ def _dateien(gid: str):
     return [p for p in (datenordner() / "geschichten").glob("*/*.md") if p.name.endswith(f"[{gid}].md")]
 
 
-def _markdown(con, g) -> str:
+def dateiname(titel: str) -> str:
+    return re.sub(r'[\x00-\x1f<>:"/\\|?*\s]+', " ", titel).strip(" .")[:60].strip() or "Ohne Titel"
+
+
+def markdown(con, g) -> str:
     teile = [f"# {g['titel']}"]
     for k in con.execute("SELECT k.nummer, k.titel, v.bloecke FROM kapitel k JOIN version v ON v.id=k.aktuelle_version WHERE k.geschichte_id=? "
                          "ORDER BY k.reihenfolge", (g["id"],)):
@@ -33,9 +37,8 @@ def schreiben(con, gid: str):
             return
         ordner = datenordner() / "geschichten" / str(g["besitzer"])
         ordner.mkdir(parents=True, exist_ok=True)
-        name = re.sub(r'[\x00-\x1f<>:"/\\|?*\s]+', " ", g["titel"]).strip(" .")[:60] or "Ohne Titel"
-        ziel, neu = ordner / f"{name} [{gid}].md", ordner / f".{gid}.neu"
-        neu.write_text(_markdown(con, g), "utf-8")
+        ziel, neu = ordner / f"{dateiname(g['titel'])} [{gid}].md", ordner / f".{gid}.neu"
+        neu.write_text(markdown(con, g), "utf-8")
         os.replace(neu, ziel)
         for p in _dateien(gid):
             if p != ziel:

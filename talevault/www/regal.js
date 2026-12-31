@@ -55,6 +55,8 @@ function zeigeTreffer(l,fertig){treffer=new Set(l.map(t=>t.id));$('treffer').hid
   $('treffer').replaceChildren(...l.flatMap(t=>{const g=Z.liste.find(x=>x.id===t.id);return g?[el('li',{},el('button',{onclick:()=>zu('geschichte',g.id)},el('b',{textContent:g.titel}),t.stelle&&el('p',{textContent:`${t.kapitel}: ${t.stelle}`})))]:[]}));
   if(!l.length)$('treffer').append(el('li',{className:'leise',textContent:fertig?'Nichts gefunden.':'Suche läuft'}));markieren(true)}
 export function regalLeeren(){lauf++;clearTimeout(warte);Z.liste=[];treffer=null;$('suche').value='';$('treffer').hidden=true;$('treffer').replaceChildren();$('ruecken').replaceChildren();$('vorn').replaceChildren();$('uTitel').textContent=$('uText').textContent='';$('buch').removeAttribute('aria-label')}
-ansicht('regal',async()=>{await profile();Z.liste=await ruf('GET','/geschichten');return zeigeRegal});
+/* Still, solange alles gut ist. Die Abfrage hält das Regal nicht auf. */
+async function warnen(){try{const s=await ruf('GET','/sicherung'),t=s.uebernommen?'Aus Sicherung zurückgeholt':s.warnung?s.letzte?`Seit ${s.tage} Tagen nicht gesichert`:'Noch nie gesichert':'';$('bWarn').textContent=t;$('bWarn').hidden=!t}catch{}}
+ansicht('regal',async()=>{warnen();await profile();Z.liste=await ruf('GET','/geschichten');return zeigeRegal});
 $('bErste').onclick=()=>zu('import');
 let mt=0;addEventListener('resize',()=>{clearTimeout(mt);mt=setTimeout(()=>{if(Z.sicht==='regal')zeigeRegal();else hintergrund(Z.sicht)},120)});

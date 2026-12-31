@@ -12,8 +12,10 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db
-from .anmeldung import FARBEN, Einrichtung
+from .anmeldung import FARBEN, Einrichtung, PinReset
 from .api import api
+from .eingang import MAX_DATEI
+from . import sicherung  # noqa: F401  meldet seine Wege bei api an
 
 log = logging.getLogger("talevault")
 WWW = Path(__file__).resolve().parent.parent / "www"
@@ -59,7 +61,8 @@ class Schutz:
             # Fremde Seiten können diesen Kopf nicht setzen, ohne dass der Browser vorher fragt. Die Antwort darauf wäre Nein.
             if b"x-talevault" not in kopf:
                 return await ablehnen(403, "herkunft")
-            if b"transfer-encoding" in kopf or int(kopf.get(b"content-length", b"0") or 0) > MAX_RUMPF:
+            grenze = MAX_DATEI if pfad == "/api/eingang" else MAX_RUMPF
+            if b"transfer-encoding" in kopf or int(kopf.get(b"content-length", b"0") or 0) > grenze:
                 return await ablehnen(413, "zu_gross")
         try:
             await self.app(scope, receive, senden)
@@ -82,10 +85,20 @@ async def leben(app):
     db.einrichten()
     con = db.verbinden()
     n = con.execute("SELECT count(*) FROM profil").fetchone()[0]
-    con.close()
     if n < FARBEN:
         log.warning("Einrichtungscode für ein neues Profil: %s", Einrichtung.neu())
+    if name := os.environ.get("TALEVAULT_PIN_RESET", ""):
+        if code := PinReset.neu(con, name):
+            log.warning("Einmalcode für eine neue PIN: %s. Danach die Option pin_reset_profile wieder leeren", code)
+        else:
+            log.error("pin_reset_profile: Ein Profil mit diesem Namen gibt es nicht")
+    con.close()
     yield
+    try:
+        # Bei angehaltenem Add-on ruft Home Assistant backup_pre nicht auf. Die Kopie muss dann schon stimmen.
+        db.kopieren()
+    except Exception as e:
+        log.error("Sicherungskopie beim Beenden nicht geschrieben: %s", type(e).__name__)
 
 
 app = FastAPI(title="TaleVault", docs_url=None, redoc_url=None, openapi_url=None, lifespan=leben, default_response_class=Antwort)

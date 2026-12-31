@@ -17,6 +17,7 @@
 <section class="v" id="v-regal" aria-label="Regal" hidden>
   <header class="oben">
     <button class="rund wer" id="bWer" aria-label="Einstellungen"></button>
+    <button class="pille" id="bWarn" hidden></button>
     <span class="luft"></span>
     <button class="rund" id="bZu" aria-label="Sperren"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></button>
   </header>
@@ -50,6 +51,12 @@
     <label>Dein Name<input class="feld" name="name" required maxlength="30"></label>
     <label>Neue PIN, vier Ziffern<input class="feld" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"></label>
     <div class="reihe"><button class="neben" type="button" id="bDoch" hidden>Zurück</button><button class="haupt">Profil anlegen</button></div>
+  </form>
+  <form id="fPin" hidden autocomplete="off">
+    <p>Der Einmalcode steht im Protokoll des Add-ons in Home Assistant. Deine Geschichten bleiben, wie sie sind.</p>
+    <label>Einmalcode<input class="feld" name="code" required maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+    <label>Neue PIN, vier Ziffern<input class="feld" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"></label>
+    <div class="reihe"><button class="neben" type="button" id="bPinDoch">Zurück</button><button class="haupt">PIN speichern</button></div>
   </form>
   <p class="klein" id="sHinweis" role="status"></p>
 </section>
