@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Import erkennt Vorschläge der KI auch als nummerierte Liste.
+- Antworten, in denen die KI nur über das Schreiben spricht, werden kein Kapitel mehr.
+- Neu geschriebene Kapitel werden an derselben Überschrift oder an der Anweisung erkannt und ersetzen das alte. Die ältere Fassung bleibt gespeichert.
+- Haben nur manche Antworten eine Kapitelüberschrift, zählt TaleVault durch, statt Nummern doppelt zu vergeben. Titel bleiben.
+
 ## 0.3.0
 
 - Import trennt Kommentare der KI vom Text: Vorschläge am Ende („Wie soll es weitergehen?“) und kurze Vorbemerkungen, wenn sie sich durch den Chat ziehen. Alles Weggelassene steht in der Vorschau und lässt sich behalten. Ist es unklar, fragt TaleVault.

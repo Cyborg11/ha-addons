@@ -27,6 +27,14 @@ NEU = re.compile(
 _OPT = r"(option|variante|möglichkeit|richtung|vorschlag|choice)\s+([a-h]|[1-9])(?![\wäöüß])"
 OPTION = re.compile(rf"^\s*(?:[*+-]\s+)?[*_]*{_OPT}[*_]*\s*[:.)–-]", I)
 WAHL = re.compile(_OPT, I)
+NUMMER = re.compile(r"^\s*[*_]*([1-9])[.)]\s")  # nummerierte Vorschläge, nur gleich nach einer Frage
+UEBERS = r"[?:][*_]*\Z|^#|^\*\*[^*]+\*\*\Z"
+# Worte, mit denen die KI über die Geschichte spricht, und die Aufforderung am Ende
+WERKSTATT = re.compile(r"protagonist|kapitel|szene|charakter|profil|geschichte|handlung|stichpunkt|prosa|plot|roman|genre|schreibstil|chapter|scene|story|character", I)
+EINLADUNG = re.compile(r"\b(ich bin (ganz )?bereit|leg los|gib mir|sag mir|erzähl mir|ich warte|ready when|tell me|give me)\b|\?[*_\s]*\Z", I)
+# „Das Kapitel müssen wir ändern“ meint das ganze letzte, „so lassen wir das nicht“ nur vielleicht
+GANZES = re.compile(r"\b(das|dem|dieses|diesem|letzte|letztes|letzten|ganze) kapitel(?![\wäöüß])(?!\s*[0-9])", I)
+SO_NICHT = re.compile(r"\bso lassen wir\b[^.!?]{0,60}\bnicht\b", I)
 AUTOTITEL = re.compile(r"^Story [A-Z][a-z]{2} \d{1,2}\b")
 FREMD = re.compile(
     "[\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003134f"  # Han
@@ -113,6 +121,10 @@ def ist_gespraech(t: str) -> bool:
 
     def n(r):
         return sum(1 for x in z if re.match(r, x))
+    p = absaetze(t)
+    if (not any(SZENE.match(x.strip()) or x.startswith("#") for x in z if x.strip()) and len(worte(t)) < 400
+            and len({m.lower() for m in WERKSTATT.findall(t)}) >= 3 and p and EINLADUNG.search(p[-1]) and not re.match(r'[„"»“]', p[-1])):
+        return True
     kopf = sum(1 for x in z if re.match(r"#{1,6}\s", x) and not KAPITEL.match(re.sub(r"^#+\s*|[*_]", "", x)))
     return (n(r"\s*>?\s*(\d+\.|[*+-])\s+\S") >= 3 or kopf >= 2 or n(r">") >= 3
             or (len(re.split(r"\s+", t)) < 120 and bool(VORREDE.match(t)) and bool(re.search(r"\?\s*\Z", t))))
@@ -124,6 +136,11 @@ def schluss(t: str):
     """„Wie soll es weitergehen?“ mit Option A und B am Ende abtrennen: (Text, Vorschläge, {Kennung: Vorschlag})."""
     z = t.split("\n")
     opt = [(i, m[2].upper()) for i, x in enumerate(z) if (m := OPTION.match(x))]
+    if not opt:
+        opt = [(i, m[1]) for i, x in enumerate(z) if (m := NUMMER.match(x))]
+        liste = True
+    else:
+        liste = False
     erste = max((i for i, k in opt if k in "A1"), default=None)
     opt = [(i, k) for i, k in opt if erste is not None and i >= erste]
     voll = [i for i, x in enumerate(z) if x.strip()]
@@ -133,8 +150,10 @@ def schluss(t: str):
     if not vor:
         return t, "", {}
     p, von = z[vor[-1]].strip(), erste
+    if liste and not (len(vor) > 1 and SZENE.match(z[vor[-2]].strip()) and re.search(r"\?[*_]*\Z", p)):
+        return t, "", {}  # eine Liste allein kann auch zur Geschichte gehören: Trennlinie und Frage müssen davor stehen
     if not SZENE.match(p):  # davor muss eine Frage oder Überschrift stehen, sonst gehört es zur Geschichte
-        if len(p) > 200 or not re.search(r"[?:][*_]*\Z|^#|^\*\*[^*]+\*\*\Z", p):
+        if len(p) > 200 or not re.search(UEBERS, p):
             return t, "", {}
         von = vor.pop()
     while vor and SZENE.match(z[vor[-1]].strip()):
@@ -173,6 +192,15 @@ def absaetze(t: str) -> list[str]:
     return [p for p in (x.strip() for x in re.split(r"\n[ \t]*\n+", t)) if p]
 
 
+def kopfzeilen(t: str) -> list[str]:
+    return [x for x in t.split("\n") if re.match(r"\s*(#|\*\*)", x) and len(x) < 100 and KAPITEL.match(re.sub(r"[*_#]", "", x).strip())]
+
+
+def eigene_koepfe(t: str) -> list[str]:
+    """Kapitelüberschriften im Text, vergleichbar gemacht. Gleiche Nummer und gleicher Titel heißt: dasselbe Kapitel noch einmal."""
+    return [" ".join(worte(x)) for x in kopfzeilen(t)]
+
+
 class Vergleich:
     """Merkt sich die Wortgruppen je Text. Ohne das wird ein langer Export quadratisch teuer."""
 
@@ -193,6 +221,11 @@ class Vergleich:
         if not kap:
             return None
         wunsch, d, z = bool(NEU.search(frage)), 0, len(kap) - 1
+        lang = self.gruppen(text)[1] >= .6 * self.gruppen(kap[z]["text"])[1]
+        eigen = eigene_koepfe(text)
+        if lang and ((eigen and eigen[0] in eigene_koepfe(kap[z]["text"])) or (wunsch and GANZES.search(frage) and not re.search(r"kapitel\s+[0-9]", frage, I))):
+            return {"ziel": z, "art": "ersetzt", "von": None}
+        wunsch = wunsch or bool(SO_NICHT.search(frage))
         for i, k in enumerate(kap):
             x = self.deckung(text, k["text"])
             if x >= d and x > .04:
@@ -246,9 +279,9 @@ class _Setzer:
         if self.letzter("p"):
             self.blocks.append({"t": "b"})
 
-    def kopf(self, n, s):
+    def kopf(self, n, s, auto=False):
         self.n["k"] += 1
-        self.blocks.append({"t": "h", "n": n, "s": s, "quelle": self.quelle})
+        self.blocks.append({"t": "h", "n": n, "s": s, "quelle": self.quelle, **({"auto": True} if auto else {})})
 
     def tidy(self, s):
         n = self.n
@@ -327,11 +360,13 @@ class _Setzer:
                     break
             if not eigene:
                 if teile == "kapitel":
-                    self.kopf(f"Kapitel {nr}", "")
+                    self.kopf(f"Kapitel {nr}", "", True)
                 elif nr == 1:
                     self.kopf("", "Anfang")
                 else:
                     self.szene()
+            else:
+                self.szene()  # was vor der ersten Überschrift steht, gehört noch zum Kapitel davor
             start = len(self.blocks)
             self.text(a, k["alles"])
             for b in self.blocks[start:]:
@@ -347,6 +382,12 @@ class _Setzer:
             b.insert(0, {"t": "h", "n": "", "s": self.title or "Anfang", "quelle": b[0].get("quelle")})
         if teile != "kapitel" and b and b[0].get("s") == "Anfang" and self.title:
             b[0]["s"] = self.title
+        # Tragen nur manche Antworten eine Überschrift, passen deren Nummern nicht zu den übrigen: dann alle durchzählen
+        zahl = [x for x in b if x["t"] == "h" and re.match(r"(Kapitel|Chapter) [0-9]+\Z", x["n"])]
+        auto = [x.pop("auto", False) for x in zahl]
+        if any(auto) and not all(auto):
+            for i, x in enumerate(zahl, 1):
+                x["n"] = f"{x['n'].split()[0]} {i}"
         return b
 
 
@@ -363,11 +404,16 @@ def kapitel_aus(blocks: list[dict]) -> list[dict]:
     out = []
     for b in blocks:
         if b["t"] == "h":
-            out.append({"nummer": b["n"], "titel": b["s"], "quellen": {b.get("quelle")}, "bloecke": []})
+            out.append({"nummer": b["n"], "titel": b["s"], "kopf": b.get("quelle"), "quellen": {b.get("quelle")}, "bloecke": []})
         else:
             out[-1]["bloecke"].append({k: v for k, v in b.items() if k != "quelle"})
             out[-1]["quellen"].add(b.get("quelle"))
     return out
+
+
+def _von(kapitel: list[dict], j: int) -> list[int]:
+    """Kapitel, die aus Antwort j stammen. Eine Szene vor der ersten Überschrift zählt zum Kapitel davor."""
+    return [i for i, x in enumerate(kapitel) if x["kopf"] == j] or [i for i, x in enumerate(kapitel) if j in x["quellen"]]
 
 
 def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
@@ -441,8 +487,8 @@ def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
                         A[von[0]:von[1] + 1] = [p for j, p in enumerate(absaetze(a))
                                                 if not (j == 0 and VORREDE.match(p) and p.endswith(":"))]
                         k["text"] = "\n\n".join(A)
-                    else:
-                        k["text"] = a
+                    else:  # eine Neufassung ohne Überschrift behält den Titel
+                        k["text"] = "\n\n".join([*([] if kopfzeilen(a) else kopfzeilen(k["text"])[:1]), a])
                     k["info"] = info
                     continue
             kap.append({"text": a, "info": info, "alles": id in keep, "alt": []})
@@ -461,14 +507,16 @@ def format(raw: str, q="»", keep=(), teile="kapitel", wahl=None) -> dict:
             h = _Setzer(q, keep)
             h.title = s.title
             h.antworten([{**x, "text": f["text"]} if i == j else x for i, x in enumerate(kap)], teile)
-            alt = [x for x in kapitel_aus(h.fertig(teile)) if j in x["quellen"]]
-            ziele = [i for i, x in enumerate(kapitel) if j in x["quellen"]]
+            frueher = kapitel_aus(h.fertig(teile))
+            alt, ziele = [frueher[i] for i in _von(frueher, j)], _von(kapitel, j)
             for i, x in enumerate(alt):
                 if ziele:
                     aeltere.append({"kapitel": ziele[min(i, len(ziele) - 1)], "nummer": x["nummer"], "titel": x["titel"],
                                     "bloecke": x["bloecke"], **{a: f[a] for a in ("anweisung", "modell", "persoenlichkeit", "zeit")}})
+    namen = {x["id"]: ": ".join(t for t in (kapitel[i]["nummer"], kapitel[i]["titel"]) if t) for x in neu for i in _von(kapitel, x["kapitel"] - 1)[:1]}
     for x in kapitel:
-        j = min((i for i in x.pop("quellen") if i is not None), default=None)
+        kopf = x.pop("kopf")
+        j = min((i for i in x.pop("quellen") if i is not None), default=None) if kopf is None else kopf
         x["info"] = kap[j]["info"] if j is not None else {}
     return {"title": s.title, "blocks": [{k: v for k, v in b.items() if k != "quelle"} for b in blocks], "n": s.n, "gone": s.gone,
-            "warn": s.warn, "meta": meta, "neu": neu, "fraglich": fraglich, "sw": bool(sw), "kapitel": kapitel, "aeltere": aeltere}
+            "warn": s.warn, "meta": meta, "neu": neu, "namen": namen, "fraglich": fraglich, "sw": bool(sw), "kapitel": kapitel, "aeltere": aeltere}
