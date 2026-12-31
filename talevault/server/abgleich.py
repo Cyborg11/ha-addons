@@ -5,6 +5,8 @@ import secrets
 from collections import Counter
 from difflib import SequenceMatcher
 
+from .kapitel import nummern
+
 GRENZE = .5  # ab dieser Ähnlichkeit gilt ein Absatz oder Kapitel als dasselbe
 _EGAL = re.compile(r"[\s*»«›‹„“”‟\"‚‘’']+")
 
@@ -43,14 +45,16 @@ def mit_ids(alt: list[dict], neu: list[dict]) -> list[dict]:
     return [{**{k: v for k, v in b.items() if k != "id"}, "id": ids.get(j) or secrets.token_hex(5)} for j, b in enumerate(neu)]
 
 
-def vergleichen(con, gid: str, r: dict) -> dict:
-    """Ordnet jedes Kapitel des Exports einem gespeicherten zu: gleich, bearbeitet (nur hier geändert), geaendert oder neu."""
+def vergleichen(con, gid: str, r: dict, genau=False) -> dict:
+    """Ordnet jedes Kapitel des Exports einem gespeicherten zu: gleich, bearbeitet (nur hier geändert), geaendert oder neu.
+
+    genau: derselbe Export wird neu aufbereitet. Dann zählt nur die aktuelle Fassung, auch eine frühere darf wiederkommen."""
     da = []
-    for k in con.execute("SELECT id, aktuelle_version FROM kapitel WHERE geschichte_id=? ORDER BY reihenfolge", (gid,)).fetchall():
+    for k in con.execute("SELECT id, nummer, angehaengt, aktuelle_version FROM kapitel WHERE geschichte_id=? ORDER BY reihenfolge", (gid,)).fetchall():
         v = con.execute("SELECT id, nr, bloecke, herkunft, sw_zeit FROM version WHERE kapitel_id=? ORDER BY nr", (k["id"],)).fetchall()
         akt = next(x for x in v if x["id"] == k["aktuelle_version"])
         bl = json.loads(akt["bloecke"])
-        da.append({"id": k["id"], "nr": v[-1]["nr"], "bloecke": bl, "eigen": akt["herkunft"] != "import", "jetzt": abdruck(bl),
+        da.append({"id": k["id"], "nummer": (k["nummer"], k["angehaengt"]), "nr": v[-1]["nr"], "bloecke": bl, "eigen": akt["herkunft"] != "import", "jetzt": abdruck(bl),
                    "abdruecke": {abdruck(json.loads(x["bloecke"])) for x in v}, "zeiten": {x["sw_zeit"] for x in v} - {""}, "worte": _worte(*abdruck(bl))})
     paare = []
     for i, k in enumerate(r["kapitel"]):
@@ -66,12 +70,13 @@ def vergleichen(con, gid: str, r: dict) -> dict:
         if i not in zu and j not in weg:
             zu[i] = da[j]
             weg.add(j)
-    out = []
+    out, neue = [], [i for i in range(len(r["kapitel"])) if i not in zu]
+    zahl = nummern([d["nummer"] for d in da] + [(r["kapitel"][i]["nummer"], 0) for i in neue])  # so heißen die Kapitel hier
     for i, k in enumerate(r["kapitel"]):
-        p = {"i": i, "nummer": k["nummer"], "titel": k["titel"], "neu": k["bloecke"]}
+        p = {"i": i, "nummer": zahl[da.index(zu[i]) if i in zu else len(da) + neue.index(i)], "titel": k["titel"], "neu": k["bloecke"]}
         if d := zu.get(i):
             druck = abdruck(k["bloecke"])
-            art = "gleich" if druck == d["jetzt"] else "geaendert" if druck not in d["abdruecke"] else "bearbeitet" if d["eigen"] else "gleich"
+            art = "gleich" if druck == d["jetzt"] else "geaendert" if genau or druck not in d["abdruecke"] else "bearbeitet" if d["eigen"] else "gleich"
             out.append({**p, "art": art, "zu": d["id"], **{x: d[x] for x in ("nr", "bloecke", "eigen", "abdruecke")}})
         else:
             out.append({**p, "art": "neu"})

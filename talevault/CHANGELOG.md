@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Import trennt Kommentare der KI vom Text: Vorschläge am Ende („Wie soll es weitergehen?“) und kurze Vorbemerkungen, wenn sie sich durch den Chat ziehen. Alles Weggelassene steht in der Vorschau und lässt sich behalten. Ist es unklar, fragt TaleVault.
+- Die gewählte Option steht jetzt mit ihrem Text bei der Anweisung.
+- „Neu aufbereiten“ wendet die neuen Regeln auf schon importierte Geschichten an, mit Vergleich vorab. Die bisherige Fassung bleibt gespeichert.
+- „Kapitel ordnen“: benachbarte Kapitel zusammenlegen und wieder trennen. Die folgenden rücken in der Zählung auf.
+
 ## 0.2.0
 
 - Sicherung über Home Assistant, ohne das Add-on anzuhalten. TaleVault zeigt, wann zuletzt auf dem NAS gesichert wurde, und warnt nach drei Tagen ohne Erfolg.

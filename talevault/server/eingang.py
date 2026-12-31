@@ -37,7 +37,7 @@ def sammeln(con, gid: str) -> dict:
     kapitel = []
     for k in con.execute("SELECT * FROM kapitel WHERE geschichte_id=? ORDER BY reihenfolge", (gid,)).fetchall():
         v = con.execute("SELECT * FROM version WHERE kapitel_id=? ORDER BY nr", (k["id"],)).fetchall()
-        kapitel.append({"nummer": k["nummer"], "titel": k["titel"], "aktuell": next(x["nr"] for x in v if x["id"] == k["aktuelle_version"]), "versionen": [
+        kapitel.append({"nummer": k["nummer"], "titel": k["titel"], "angehaengt": bool(k["angehaengt"]), "aktuell": next(x["nr"] for x in v if x["id"] == k["aktuelle_version"]), "versionen": [
             {**{s: x[s] for s in ("nr", "herkunft", "zeit", "sw_zeit", "anweisung", "modell", "persoenlichkeit")}, "von": namen.get(x["profil_id"], ""),
              "bloecke": json.loads(x["bloecke"])} for x in v]})
     zf = con.execute("SELECT text, herkunft, stand FROM zusammenfassung WHERE geschichte_id=?", (gid,)).fetchone()
@@ -115,6 +115,7 @@ class Fassung(BaseModel):
 class Kapitel(BaseModel):
     nummer: str = ""
     titel: str = ""
+    angehaengt: bool = False
     aktuell: int
     versionen: list[Fassung]
 
@@ -168,7 +169,8 @@ def _anlegen(con, g, d: Geschichte) -> str:
                                               d.klappentext, d.angelegt or t, t, d.id))
     for i, k in enumerate(d.kapitel):
         kid = neue_id()
-        con.execute("INSERT INTO kapitel VALUES (?,?,?,?,?,'')", (kid, gid, i, k.nummer, k.titel))
+        con.execute("INSERT INTO kapitel (id, geschichte_id, reihenfolge, nummer, titel, aktuelle_version, angehaengt) VALUES (?,?,?,?,?,'',?)",
+                    (kid, gid, i, k.nummer, k.titel, i > 0 and k.angehaengt))
         for v in k.versionen:
             bl = []
             for b in v.bloecke:
@@ -207,7 +209,7 @@ def _text(con, g, roh: bytes, name: str) -> str:
     da = vorhanden(con, g, text_hash(text), r["title"], m.get("erstellt", ""))
     if da and da["gleich"]:
         return "da"
-    fragen = [f for f, x in (("titel", m.get("auto") or not (r["title"] or stamm)), ("umgeschrieben", r["neu"]),
+    fragen = [f for f, x in (("titel", m.get("auto") or not (r["title"] or stamm)), ("umgeschrieben", r["neu"]), ("kommentar", r["fraglich"]),
                              ("gespraech", any(w["w"] == "Gespräch mit der KI" for w in r["gone"])),
                              ("leer", not any(b["t"] == "p" for b in r["blocks"]))) if x]
     neu = _ablegen(con, g, "text", text, titel=r["title"] or stamm or "Ohne Titel", sw_titel=r["title"] if r["sw"] else "",
@@ -223,7 +225,7 @@ def _export(con, g, inhalt: str) -> str:
     if d.format > FORMAT:
         return "unlesbar"
     w = sum(anzahl([b.model_dump() for v in k.versionen if v.nr == k.aktuell for b in v.bloecke]) for k in d.kapitel)
-    return "neu" if _ablegen(con, g, "export", inhalt, titel=d.titel, aus=d.id, kapitel=len(d.kapitel), worte=w,
+    return "neu" if _ablegen(con, g, "export", inhalt, titel=d.titel, aus=d.id, kapitel=sum(not (i and k.angehaengt) for i, k in enumerate(d.kapitel)), worte=w,
                              fragen=["papierkorb"] if d.papierkorb else []) else "da"
 
 
