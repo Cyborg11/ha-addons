@@ -1,0 +1,43 @@
+/* Gemeinsames: Zustand, Helfer, Anfragen, Wechsel der Ansichten */
+export const $=id=>document.getElementById(id),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+export const el=(t,o={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(o))n in e?e[n]=v:e.setAttribute(n,v);e.append(...k.filter(x=>x!=null&&x!==false));return e};
+export const Z={ich:null,profile:[],liste:[],cur:null,sicht:'sperre',einst:null};
+export const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,klamm=(v,a,b)=>Math.min(b,Math.max(a,v));
+export const zahl=n=>n.toLocaleString('de-DE'),mehrzahl=(n,e,m)=>`${zahl(n)} ${n===1?e:m}`;
+export const minuten=w=>mehrzahl(Math.max(1,Math.round(w/210)),'Minute','Minuten');
+export const datum=s=>new Date(s*1000).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+export const knopf=(text,klasse,onclick)=>el('button',{type:'button',className:klasse,textContent:text,onclick});
+
+let mt=0;
+export const meldung=t=>{$('meldung').textContent=t;$('meldung').classList.add('da');clearTimeout(mt);mt=setTimeout(()=>$('meldung').classList.remove('da'),3200)};
+
+const TEXTE={netz:'Keine Verbindung zu TaleVault. Ist Tailscale an?',veraltet:'Inzwischen wurde hier etwas geändert. Du siehst jetzt den neuen Stand, deine Änderung ist nicht gespeichert.',
+  geschichte:'Diese Geschichte gibt es nicht mehr.',nur_lesen:'Diese Geschichte darfst du nur lesen.',eingabe:'Eine Angabe passt nicht. Bitte prüfe die Felder.',leer:'Darin ist kein Text für ein Buch.',
+  zu_gross:'Die Datei ist zu groß.',server:'Da ist auf dem Server etwas schiefgegangen.',code:'Der Code stimmt nicht.',name:'Diesen Namen gibt es schon.',voll:'Es gibt schon zwei Profile.',pin:'Die PIN stimmt nicht.',warten:'Zu viele Versuche. Bitte warte kurz.'};
+export const erklaere=e=>TEXTE[e.code]||TEXTE.server;
+const beiSperre=[];export const wennGesperrt=f=>beiSperre.push(f);
+export async function ruf(art,pfad,daten){
+  let r;try{r=await fetch('/api'+pfad,{method:art,headers:{'X-TaleVault':'1',...(daten?{'Content-Type':'application/json'}:{})},body:daten&&JSON.stringify(daten)})}catch{throw{code:'netz'}}
+  const j=await r.json().catch(()=>null);
+  if(r.ok&&j!==null)return j;
+  const d=j?.detail||{code:'server'};
+  if(d.code==='gesperrt'||d.code==='anmelden')beiSperre.forEach(f=>f(d.code));
+  throw d}
+/* Für Knöpfe: sperrt den Knopf, solange die Anfrage läuft, und erklärt Fehler. */
+export async function tun(k,f){if(k)k.disabled=true;try{return await f()}catch(e){if(!e?.code)console.error(e);if(!['gesperrt','anmelden'].includes(e?.code))meldung(erklaere(e||{}));if(e?.code==='veraltet')return zeige(Z.sicht,Z.arg)}finally{if(k)k.disabled=false}}
+
+/* Das zweite Profil kann später dazukommen, während die App schon offen ist. */
+export const profile=async()=>{if(Z.profile.length<2)Z.profile=(await ruf('GET','/start')).profile};
+
+const ANSICHT={};export const ansicht=(n,f)=>ANSICHT[n]=f;
+export const wechsel=f=>document.startViewTransition&&!ruhig&&!document.hidden?document.startViewTransition(f):(f(),{finished:Promise.resolve()});
+/* Zeigt eine Ansicht. Der Verlauf des Browsers führt mit „Zurück“ immer eine Ebene zurück. */
+export async function zeige(n,arg){
+  Z.sicht=n;Z.arg=arg;
+  const fertig=await ANSICHT[n]?.(arg);if(Z.sicht!==n||Z.arg!==arg)return;
+  await wechsel(()=>{for(const s of $$('.v'))s.hidden=s.id!=='v-'+n;$('nav').hidden=n==='sperre';
+    $$('#nav [data-zu]').forEach(b=>b.dataset.zu===n||n==='geschichte'&&b.dataset.zu==='regal'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+    if(n!=='regal')$('v-'+n).scrollTop=0;fertig?.()}).finished.catch(()=>{})}
+export const zu=(n,arg)=>{if(n===Z.sicht&&arg===Z.arg)return;
+  n==='regal'&&Z.sicht!=='sperre'?history.state?.tiefe?history.go(-history.state.tiefe):tun(null,()=>zeige('regal')):(history.pushState({sicht:n,arg,tiefe:(history.state?.tiefe||0)+1},''),tun(null,()=>zeige(n,arg)))};
+addEventListener('popstate',e=>{if(Z.sicht!=='sperre')tun(null,()=>zeige(e.state?.sicht||'regal',e.state?.arg))});

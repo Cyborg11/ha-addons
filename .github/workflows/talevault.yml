@@ -1,0 +1,62 @@
+# TaleVault: baut das Image wie der Supervisor und startet den Server darin.
+# Die Tests laufen im Repo TaleVault, hier liegt nur die Kopie des fertigen Codes.
+name: TaleVault
+
+on:
+  pull_request:
+    paths: ["talevault/**", ".github/workflows/talevault.yml", ".github/scripts/talevault_smoke.py"]
+  push:
+    branches: [main]
+    paths: ["talevault/**", ".github/workflows/talevault.yml", ".github/scripts/talevault_smoke.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: talevault-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  talevault-image:
+    name: talevault-image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: talevault
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image bauen
+        run: |
+          base=$(sed -n 's/^ *${{ matrix.arch }}: *//p' build.yaml | tr -d '\r')
+          test -n "$base"
+          docker build --pull --build-arg BUILD_FROM="$base" -t talevault-test .
+      - name: Pakete und Startskript im Image prüfen
+        run: |
+          docker run --rm --entrypoint python3 talevault-test -m pip check
+          docker run --rm --entrypoint tailscaled talevault-test --version
+          docker run --rm --entrypoint bash talevault-test -c 'test -x /run.sh && bash -n /run.sh'
+      # run.sh selbst braucht den Supervisor (bashio), deshalb startet hier nur der Server.
+      - name: Server starten, importieren, Neustart überstehen
+        run: |
+          warten() { for _ in $(seq 1 30); do docker exec talevault python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8110/health')" 2>/dev/null && return 0; sleep 1; done; return 1; }
+          docker run -d --name talevault -v talevault-data:/data --entrypoint python3 talevault-test -m server
+          warten
+          code=$(docker logs talevault 2>&1 | sed -n 's/.*neues Profil: \([A-Z0-9]\{8\}\).*/\1/p')
+          docker exec -i talevault python3 - anlegen "$code" < ../.github/scripts/talevault_smoke.py
+          docker restart talevault >/dev/null
+          warten
+          docker exec -i talevault python3 - pruefen < ../.github/scripts/talevault_smoke.py
+      - name: Log des Servers
+        if: failure()
+        run: docker logs talevault || true
