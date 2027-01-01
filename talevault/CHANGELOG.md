@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Lesen: Am Leseband ziehen schlägt das Buch auf. Seiten lassen sich umblättern wie Papier, im Querformat und am PC als Doppelseite.
+- Papier, Schrift, Größe, Abstand und Rand stellt jede Person für sich ein.
+- TaleVault merkt sich für jede Person, wo sie steht, auch nach geänderter Schriftgröße und auf einem anderen Gerät.
+- Langer Druck auf einen Absatz: markieren, Notiz oder Lesezeichen. Das sieht nur, wer es angelegt hat.
+- Die Geschichte zeigt ihre Kapitel an einem Faden, farbig bis zur gelesenen Stelle.
+- Der ZIP-Export enthält Lesestand, Notizen und Markierungen zu eigenen Geschichten.
+
 ## 0.3.1
 
 - Import erkennt Vorschläge der KI auch als nummerierte Liste.

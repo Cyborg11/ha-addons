@@ -3,6 +3,8 @@ import{$,el,Z,klamm,ruhig}from'./basis.js';
 const TV=window.TV;
 const PAPIERE=[['#2a2f5c','#d98a9c','#f3e6da','#6b2f58','#e8795a'],['#12403d','#e0a13a','#f4e7cf','#b5432e','#0f2628'],['#b3283a','#f3b8ad','#fdf0dc','#3f7d55','#5a1626'],['#24544f','#f0c9a0','#c8453a','#8fc6b8','#f8efdf'],['#1f3f5b','#7fd0b6','#f1f4e6','#4a2f6b','#e9b45c'],['#5b6f8f','#e9e3ea','#27304f','#c98aa6','#9fb7c9'],['#e2b04a','#7a2436','#fbeed3','#2f4b7c','#c9603a'],['#7c3a22','#f0a86b','#fbe9d6','#2c5a5e','#d9583b'],['#4b2e63','#f2b8c6','#fff0e4','#d6455d','#8c78b8'],['#1e4a44','#b9d6a8','#f5efd9','#0f2a33','#d98e4a']];
 export const BAND=['#d4294a','#46c2b0'];
+/* Dieselben Farben als Zahlen für das gezeichnete Band. */
+export const bandrgb=g=>(g.sichtbarkeit==='privat'?[farbeVon(g.besitzer)]:bandfarben(g)).map(TV.rgb);
 const saat=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.codePointAt(0),16777619);return(h>>>0)%9973};
 export const papierfarben=g=>PAPIERE[saat(g.titel)%PAPIERE.length],hoehe=g=>.86+saat(g.titel)%15/100;
 export const hell=h=>{const[r,g,b]=TV.rgb(h);return r*.3+g*.59+b*.11>.55};

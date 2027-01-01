@@ -15,6 +15,7 @@ from .db import transaktion
 from .format import format as formatieren
 from .format import worte
 from .kapitel import lesen
+from .stand import gelesen, lesestand, lesestand_setzen, marke_setzen, marken
 
 api = APIRouter(prefix="/api")
 
@@ -144,20 +145,33 @@ def beruehrt(g=Depends(ich), con=Depends(verbindung)):
 
 @api.get("/ich")
 def einstellungen(g=Depends(ich), con=Depends(verbindung)):
-    p = con.execute("SELECT id, name, sperre_min, anfuehrung FROM profil WHERE id=?", (g["profil_id"],)).fetchone()
+    p = con.execute("SELECT id, name, sperre_min, anfuehrung, lesen FROM profil WHERE id=?", (g["profil_id"],)).fetchone()
     geraete = con.execute("SELECT id, bezeichnung, angelegt, zuletzt_gesehen FROM geraet WHERE profil_id=? AND abgemeldet IS NULL "
                           "ORDER BY zuletzt_gesehen DESC", (g["profil_id"],))
-    return {**dict(p), "geraete": [{**dict(x), "dieses": x["id"] == g["id"]} for x in geraete]}
+    return {**dict(p), "lesen": json.loads(p["lesen"]), "geraete": [{**dict(x), "dieses": x["id"] == g["id"]} for x in geraete]}
+
+
+class Schriftbild(Eingabe):
+    papier: Literal["auto", "hell", "sepia", "dunkel", "schwarz"] | None = None
+    schrift: Literal["Literata", "Vollkorn", "Atkinson"] | None = None
+    groesse: Annotated[int, Field(ge=14, le=32)] | None = None
+    abstand: Annotated[float, Field(ge=1.2, le=2.2)] | None = None
+    rand: Annotated[float, Field(ge=.4, le=2)] | None = None
+    satz: Literal["block", "flatter"] | None = None
+    blaettern: Literal["papier", "schieben", "ohne"] | None = None
 
 
 class Einstellungen(Eingabe):
     sperre_min: Annotated[int, Field(ge=0, le=240)] | None = None
     anfuehrung: Anfuehrung | None = None
+    lesen: Schriftbild | None = None
 
 
 @api.patch("/ich")
 def einstellungen_aendern(e: Einstellungen, g=Depends(ich), con=Depends(verbindung)):
     for k, v in e.model_dump(exclude_none=True).items():
+        if k == "lesen":
+            v = json.dumps(v)
         con.execute(f"UPDATE profil SET {k}=? WHERE id=?", (v, g["profil_id"]))
     return {}
 
@@ -198,7 +212,8 @@ def _karte(z, ich_id: int) -> dict:
 
 @api.get("/geschichten")
 def geschichten(g=Depends(ich), con=Depends(verbindung)):
-    return [_karte(z, g["profil_id"]) for z in con.execute(LISTE.format(SICHTBAR) + " ORDER BY g.geaendert DESC, g.id", {"ich": g["profil_id"]})]
+    da = gelesen(con, g["profil_id"])
+    return [{**_karte(z, g["profil_id"]), "gelesen": da.get(z["id"])} for z in con.execute(LISTE.format(SICHTBAR) + " ORDER BY g.geaendert DESC, g.id", {"ich": g["profil_id"]})]
 
 
 @api.get("/geschichten/{gid}")
@@ -210,7 +225,43 @@ def geschichte(gid: str, g=Depends(ich), con=Depends(verbindung)):
     original = z["besitzer"] == g["profil_id"] and con.execute("SELECT 1 FROM rohtext WHERE geschichte_id=?", (gid,)).fetchone()
     zf = con.execute("SELECT text FROM zusammenfassung WHERE geschichte_id=?", (gid,)).fetchone()
     return {**_karte(z, g["profil_id"]), "zusammenfassung": zf["text"] if zf else "",
-            "original": bool(original), "text": lesen(con, gid)}
+            "original": bool(original), "text": lesen(con, gid), "gelesen": gelesen(con, g["profil_id"], gid).get(gid),
+            "lesestand": lesestand(con, g["profil_id"], gid), "markierungen": marken(con, g["profil_id"], gid)}
+
+
+class Stelle(Eingabe):
+    block: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    zeichen: Annotated[int, Field(ge=0, le=1_000_000)] = 0
+    zeit: Annotated[int, Field(ge=0, le=2**53)]
+
+
+class Lesestand(Stelle):
+    ende: bool = False
+
+
+class Markierung(Stelle):
+    art: Literal["markierung", "lesezeichen"]
+    notiz: Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)] = ""
+    weg: bool = False
+
+
+@api.put("/geschichten/{gid}/lesestand")
+def lesestand_melden(gid: str, e: Lesestand, g=Depends(ich), con=Depends(verbindung)):
+    with transaktion(con):
+        sichtbar(con, g, gid)
+        if not lesestand_setzen(con, g["profil_id"], gid, e.block, e.zeichen, e.zeit, e.ende):
+            raise fehler(404, "stelle")
+    return {}
+
+
+@api.put("/geschichten/{gid}/markierungen")
+def markieren(gid: str, e: Markierung, g=Depends(ich), con=Depends(verbindung)):
+    """Eigene Markierung, Notiz oder Lesezeichen. Braucht kein Schreibrecht, denn am Text ändert sich nichts."""
+    with transaktion(con):
+        sichtbar(con, g, gid)
+        if not marke_setzen(con, g["profil_id"], gid, e.block, e.art, e.zeichen, e.notiz, e.zeit, e.weg):
+            raise fehler(404, "stelle")
+    return {}
 
 
 class Angaben(Eingabe):
