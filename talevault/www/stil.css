@@ -240,3 +240,5 @@ button:disabled{opacity:.45;cursor:default}.warn{color:var(--rothell)}
 .taten{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.btn{flex:1 1 auto;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:8px 14px}.btn.main{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
 .waise{padding:12px 0;border-bottom:1px solid var(--line)}.waise .btn{margin-top:10px}
 .zitat{font:16px/1.5 var(--buchschrift);border-radius:12px;background:var(--paper);padding:12px 14px;max-height:9.500em;overflow:auto;overflow-wrap:anywhere}
+#bNetz{display:flex}#bNetz i{background:none;border:2px solid var(--matt);animation:none}
+button:disabled{opacity:.5;cursor:default}.r:disabled{opacity:1}

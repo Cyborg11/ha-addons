@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Offline: Die App und alle Geschichten liegen auf dem Handy. Öffnen, PIN, Lesen, Suchen und Notizen gehen ohne Netz. Nach dem Update einmal mit Verbindung öffnen und die PIN eingeben.
+- Notizen und Lesestand warten auf dem Handy und gehen von selbst an TaleVault, sobald es wieder erreichbar ist.
+- Die Einstellungen zeigen, ob alles auf dem Handy liegt, wann zuletzt abgeglichen wurde und was noch wartet.
+- Endet eine Freigabe oder wird ein Gerät abgemeldet, löscht es seine Kopien beim nächsten Kontakt.
+- Am PC speichert die App keine Geschichten.
+- Eine geänderte PIN gilt sofort für alle Geräte des Profils.
+- Oben im Regal liegt nach dem Start das zuletzt gelesene Buch.
+
 ## 0.4.0
 
 - Lesen: Am Leseband ziehen schlägt das Buch auf. Seiten lassen sich umblättern wie Papier, im Querformat und am PC als Doppelseite.
