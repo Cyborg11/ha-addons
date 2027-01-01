@@ -3,7 +3,8 @@
 import{$,$$,el,Z,zu,tun,ansicht,beimGehen,ruhig,klamm,knopf,meldung,minuten}from'./basis.js';
 import{bandrgb}from'./einband.js';
 import{satz,auswahl}from'./geschichte.js';
-import{aendern,buch as holen,beiNeuem,schriftbild as schriftbildMerken}from'./abgleich.js';
+import{aendern,absatzAendern,BRUCH,woerter,buch as holen,beiNeuem,schriftbild as schriftbildMerken}from'./abgleich.js';
+import{lies,setze as lagern,entferne}from'./lager.js';
 import{Blatt}from'./blatt.js';
 import{bandOrt,haengen,bandWeg}from'./band.js';
 
@@ -90,13 +91,12 @@ function gehe(k,still){L.cur=rasten(k);zeigen();if(!still){stelle=hier();geblaet
 
 /* ---------- Lesestand: kurz nach dem Blättern, spätestens beim Weggehen ---------- */
 let warte=0,ungesendet=null,geblaettert=false;
-const woerter=s=>s.replaceAll('*','').match(/[\p{L}\p{N}]+/gu)?.length||0;
 /* Fortschritt wie auf dem Server (stand.py), damit Regal und Faden auch ohne Netz stimmen. */
 function fortschrittBei(s){const i=g.text.findIndex(k=>k.bloecke.some(b=>b.id===s.block)),k=g.text[i];if(!k)return null;let hier=k.worte;
   if(!s.ende){hier=0;for(const b of k.bloecke){if(b.id===s.block){hier+=woerter(b.s.replaceAll('*','').slice(0,s.zeichen));break}hier+=woerter(b.s||'')}}
   return{kapitel:i,anteil:+(hier/(k.worte||1)).toFixed(4),rest:g.text.slice(i).reduce((n,x)=>n+x.worte,0)-hier}}
 function merkeStand(){const a=stelle,b=bl[a.b];if(b?.t!=='p')return;ungesendet={block:b.id,zeichen:a.o,ende:L.cur>=L.max,zeit:Date.now()};clearTimeout(warte);warte=setTimeout(()=>standSenden(),1500)}
-export async function standSenden(){clearTimeout(warte);const s=ungesendet,id=g?.id;if(!s||!id)return;ungesendet=null;g.lesestand=s;await aendern(id,'lesestand',s,{gelesen:fortschrittBei(s)})}
+export async function standSenden(){if(entwurf.size)entwurfMerken();clearTimeout(warte);const s=ungesendet,id=g?.id;if(!s||!id)return;ungesendet=null;g.lesestand=s;await aendern(id,'lesestand',s,{gelesen:fortschrittBei(s)})}
 /* Auf einem anderen Gerät weitergelesen: Solange hier noch niemand geblättert hat, springt das Buch dorthin. */
 beiNeuem(()=>{const s=offen()&&!geblaettert&&Z.liste.find(x=>x.id===g?.id)?.lesestand;if(!s||s.zeit<=(g.lesestand?.zeit||0))return;const b=nachId(s.block);if(b<0)return;g.lesestand=s;stelle={b,o:s.zeichen};gehe(seiteVon(stelle),true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)standSenden();else if(offen()){geblaettert=false;wach()}});
@@ -138,7 +138,7 @@ function blaettern(d,phi=.27){
 let P=null;const leiste=an=>{haus.classList.toggle('menue',an);$('lOben').inert=$('lUnten').inert=!an};leiste(false);
 buehne.addEventListener('pointerdown',e=>{if(e.button||P)return;blatt.ende(blatt.F?.ja);
   P={id:e.pointerId,x:e.clientX,y:e.clientY,h:[],e:e.target.closest?.('[data-i]')};try{buehne.setPointerCapture(e.pointerId)}catch{}
-  P.lang=setTimeout(()=>{if(P&&!P.d&&P.e&&bl[P.e.dataset.i]?.t==='p'){const i=+P.e.dataset.i;P=null;navigator.vibrate?.(12);absatz(i)}},480)});
+  P.lang=setTimeout(()=>{if(P&&!P.d&&P.e&&(bl[P.e.dataset.i]?.t==='p'||darf()&&bl[P.e.dataset.i]?.t==='b')){const i=+P.e.dataset.i;P=null;navigator.vibrate?.(12);absatz(i)}},480)});
 buehne.addEventListener('pointermove',e=>{if(!P||e.pointerId!==P.id)return;const dx=e.clientX-P.x,dy=e.clientY-P.y;P.h.push([e.clientX,e.timeStamp]);if(P.h.length>6)P.h.shift();
   if(!P.d&&Math.hypot(dx,dy)>9){clearTimeout(P.lang);leiste(false);if(Math.abs(dx)<Math.abs(dy)*.8){P.d=9;return}
     P.d=dx<0?1:-1;P.s=(P.y-L.oy)/L.ph>.42?1:-1;P.x0=P.x+(dx<0?-9:9);if(S().blaettern!=='papier'||!blatt.beginnen(P.d,.12*P.s))P.flach=true}
@@ -203,14 +203,38 @@ async function marke(block,art,w){
   try{await aendern(g.id,'markierungen',{block,art,zeit,...(w||{weg:true})},{stelle:marken.get(k)?.stelle||''})}
   catch(e){if(offen()){alt?marken.set(k,alt):marken.delete(k);zeige()}throw e}}
 $('lMerken').onclick=e=>tun(e.currentTarget,async()=>{const m=zeichenHier();if(m)return marke(m.block,'lesezeichen',null);const a=hier();if(bl[a.b].t==='p')await marke(bl[a.b].id,'lesezeichen',{zeichen:a.o})});
+const darf=()=>g.meine||g.sichtbarkeit==='schreiben';
 function absatz(i){
+  if(bl[i].t==='b')return zettel('Szenenwechsel',el('div',{className:'taten'},knopf('Szenenwechsel entfernen','btn',e=>tun(e.target,()=>ersetze(i,[],'Entfernt.')))));
   const b=bl[i],m=marken.get(b.id+'|markierung'),feld=el('textarea',{className:'feld',rows:4,maxLength:10000,value:m?.notiz||'',placeholder:'Nur du siehst sie.'});
   const sichern=(w,t)=>e=>tun(e.target,async()=>{await marke(b.id,'markierung',w());zettelZu();meldung(t)});
   zettel('Absatz',el('div',{className:'zitat',textContent:els[i].textContent}),el('label',{},'Notiz',feld),
     el('div',{className:'taten'},m?knopf('Markierung entfernen','btn',sichern(()=>null,m.notiz?'Markierung und Notiz entfernt.':'Markierung entfernt.')):knopf('Nur markieren','btn',sichern(()=>({}),'Markiert.')),
-      knopf('Notiz speichern','btn main',sichern(()=>({notiz:feld.value.trim()}),'Gespeichert.'))))}
+      knopf('Notiz speichern','btn main',sichern(()=>({notiz:feld.value.trim()}),'Gespeichert.'))),
+    ...(darf()?[el('h3',{textContent:'Text'}),el('div',{className:'taten'},knopf(entwurf.has(b.id)?'Weiter bearbeiten':'Text bearbeiten','btn',()=>schreiben(i)))]:[]))}
+
+/* ---------- Bearbeiten: absatzweise, auch ohne Netz. Jede Änderung ist auf dem Server eine neue Fassung ---------- */
+let entwurf=new Map(),entwurfT=0;  // Angefangenes bleibt auf dem Handy liegen, auch wenn das Buch zugeht oder die App sperrt
+const entwurfMerken=()=>{clearTimeout(entwurfT);if(!g||!Z.ich)return;const k=`${Z.ich}/entwurf/${g.id}`;(entwurf.size?lagern(k,new Map(entwurf)):entferne(k)).catch(()=>{})};
+function schreiben(i){
+  const b=bl[i],feld=el('textarea',{className:'feld schreibfeld',rows:10,maxLength:100000,value:entwurf.get(b.id)??b.s,spellcheck:true,lang:'de',oninput:()=>{entwurf.set(b.id,feld.value);clearTimeout(entwurfT);entwurfT=setTimeout(entwurfMerken,400)}});feld.setAttribute('aria-label','Text des Absatzes');
+  zettel('Text bearbeiten',feld,el('p',{className:'hilfe',textContent:'Eine neue Zeile beginnt einen neuen Absatz. *Sternchen* machen kursiv, *** allein in einer Zeile ist ein Szenenwechsel. Die bisherige Fassung bleibt im Verlauf.'}),
+    el('div',{className:'taten'},knopf('Absatz löschen','btn',e=>tun(e.target,()=>ersetze(i,[],'Absatz gelöscht. Im Verlauf ist er noch da.'))),
+      knopf('Speichern','btn main',e=>tun(e.target,()=>ersetze(i,feld.value.split('\n').map(s=>s.split(/\s+/).join(' ').trim()).filter(Boolean).map(s=>/^(\* ?\* ?\*|⁂|---+)$/.test(s)?BRUCH:s),'Gespeichert.')))));
+  $('lZettel').querySelector('.x').textContent='Schließen';feld.focus({preventScroll:true})}
+/* Im selben Teil des Kapitels muss ein Absatz übrig bleiben. */
+function letzter(i,texte){if(texte.some(t=>t!==BRUCH))return false;const k=g.text.find(k=>k.bloecke.some(b=>b.id===bl[i].id)),j=k.bloecke.findIndex(b=>b.id===bl[i].id),naht=b=>b.id.startsWith('naht-');
+  const von=k.bloecke.findLastIndex((b,n)=>n<j&&naht(b)),bis=k.bloecke.findIndex((b,n)=>n>j&&naht(b));return!k.bloecke.slice(von+1,bis<0?undefined:bis).some(b=>b.t==='p'&&b.id!==bl[i].id)}
+async function ersetze(i,texte,text){
+  const b=bl[i];if(b.id.startsWith('naht-'))return meldung('Hier treffen zwei zusammengelegte Kapitel aufeinander. Trennen kannst du sie unter Kapitel ordnen.');
+  if(letzter(i,texte))return meldung('Das ist der letzte Absatz in diesem Kapitel. Er muss bleiben.');
+  if(texte.length===1&&texte[0]===b.s){entwurf.delete(b.id);entwurfMerken();return zettelZu()}
+  const n=await absatzAendern(g,b,texte);entwurf.delete(b.id);entwurfMerken();zettelZu();
+  // Wer weiter hinten steht, bleibt beim selben Absatz
+  stelle=stelle.b>i?{b:stelle.b+n-1,o:stelle.o}:stelle;bauen();blatt.leeren();stelle.b=klamm(stelle.b,0,bl.length-1);umbrechen(stelle);
+  if(g.lesestand&&nachId(g.lesestand.block)<0)merkeStand();meldung(text)}
 /* Der sichtbare Weg zum langen Druck: alle Absätze dieser Seite zur Auswahl. */
-function absaetze(){const l=[],bis=L.cur+(L.breit?1:0);for(let i=ersterAuf(L.cur);i<els.length&&frag[i][0]<=bis;i++)if(bl[i].t==='p')l.push(reihe(kurz(els[i].textContent,90),null,()=>absatz(i)));
+function absaetze(){const l=[],bis=L.cur+(L.breit?1:0);for(let i=ersterAuf(L.cur);i<els.length&&frag[i][0]<=bis;i++)if(bl[i].t==='p'||bl[i].t==='b'&&darf())l.push(reihe(bl[i].t==='b'?'Szenenwechsel':kurz(els[i].textContent,90),null,()=>absatz(i)));
   zettel('Welcher Absatz?',el('ul',{},...l))}
 
 $('lZurueck').onclick=()=>history.back();
@@ -226,11 +250,11 @@ function beginn(kid){
   const s=g.lesestand;if(!s)return{b:0,o:0};if(s.ende&&g.gelesen)return{b:kap[g.gelesen.kapitel+1]?.b??0,o:0};
   const b=nachId(s.block);return{b:Math.max(0,b),o:b<0?0:s.zeichen}}
 ansicht('leser',async arg=>{
-  const[id,kid]=arg.split('/'),v=geladen;geladen=null;const x=await(v?.id===id&&Date.now()-v.t<20000?v.p:vorladen(id));geladen=null;
-  return()=>{g=x;geblaettert=!!kid;Z.cur=id;marken=new Map(g.markierungen.map(m=>[m.block+'|'+m.art,m]));leiste(false);papier();bauen();umbrechen(beginn(kid));haengen(true);wach()}});
+  const[id,kid]=arg.split('/'),v=geladen;geladen=null;const x=await(v?.id===id&&Date.now()-v.t<20000?v.p:vorladen(id));geladen=null;const offenes=await lies(`${Z.ich}/entwurf/${id}`).catch(()=>null);
+  return()=>{g=x;entwurf=new Map(offenes||[]);geblaettert=!!kid;Z.cur=id;marken=new Map(g.markierungen.map(m=>[m.block+'|'+m.art,m]));leiste(false);papier();bauen();umbrechen(beginn(kid));haengen(true);wach()}});
 beimGehen('leser',standSenden,leeren);
 /* Nach dem Schließen und beim Sperren bleibt kein Text in der Seite und keiner in der Grafikkarte. */
-export function leeren(){clearTimeout(warte);ungesendet=null;blatt.ende(false);blatt.leeren();zettelZu();schlaf();g=null;geladen=null;bl=[];els=[];kap=[];frag=[];marken.clear();P=null;fluss.replaceChildren();$('lTitel').textContent=$('lWo').textContent='';for(const s of $$('.fur span'))s.textContent=''}
+export function leeren(){clearTimeout(warte);ungesendet=null;blatt.ende(false);blatt.leeren();zettelZu();schlaf();g=null;geladen=null;bl=[];els=[];kap=[];frag=[];marken.clear();clearTimeout(entwurfT);entwurf=new Map();P=null;fluss.replaceChildren();$('lTitel').textContent=$('lWo').textContent='';for(const s of $$('.fur span'))s.textContent=''}
 bandOrt('leser',{wo:()=>({x:innerWidth-34,y:-8,laenge:L.W-L.ox-(L.breit||L.pw<L.W?L.pw:L.W)>64?112:46,farben:bandrgb(g),name:'Buch schließen'}),los:satt=>{if(satt)zu('regal')}});
 
 let rt=0;new ResizeObserver(()=>{if(!offen()||!g)return;const w=buehne.clientWidth,h=buehne.clientHeight;if(w===L.W&&h===L.H)return;

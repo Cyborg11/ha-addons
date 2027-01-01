@@ -16,7 +16,7 @@ from . import db
 from .anmeldung import FARBEN, Einrichtung, PinReset
 from .api import api
 from .eingang import MAX_DATEI
-from . import sicherung  # noqa: F401  meldet seine Wege bei api an
+from . import bearbeiten, sicherung  # noqa: F401  melden ihre Wege bei api an
 
 log = logging.getLogger("talevault")
 WWW = Path(__file__).resolve().parent.parent / "www"

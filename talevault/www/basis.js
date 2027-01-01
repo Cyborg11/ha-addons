@@ -41,7 +41,10 @@ export async function tun(k,f){if(k)k.disabled=true;try{return await f()}catch(e
 const ANSICHT={},GEHEN={};export const ansicht=(n,f)=>ANSICHT[n]=f;
 /* vorher: wird abgewartet, bevor die nächste Ansicht lädt. nachher: räumt auf, sobald sie zu sehen ist. */
 export const beimGehen=(n,vorher,nachher)=>GEHEN[n]=[vorher,nachher];
-export const wechsel=f=>{if(!document.startViewTransition||ruhig||document.hidden){f();return{finished:Promise.resolve()}}const t=document.startViewTransition(f);t.ready.catch(()=>{});return t};
+export const wechsel=f=>{if(!document.startViewTransition||ruhig||document.hidden){f();return{finished:Promise.resolve()}}const t=document.startViewTransition(f);laeuft=t;t.ready.catch(()=>{});t.finished.catch(()=>{}).then(()=>{if(laeuft===t)laeuft=null});return t};
+/* Während eines Übergangs trifft ein Tipp nur die Seite selbst. Er beendet ihn dann und gilt dem, was darunter liegt. */
+let laeuft=null;
+addEventListener('click',e=>{if(!laeuft||e.target!==document.documentElement)return;const t=laeuft;t.updateCallbackDone.catch(()=>{}).then(()=>{t.skipTransition();return t.finished}).catch(()=>{}).then(()=>{const z=document.elementFromPoint(e.clientX,e.clientY)?.closest('button,summary,input,textarea');z?.focus({preventScroll:true});z?.click()})});
 export const nachWechsel=[netzMalen];
 /* Zeigt eine Ansicht. Der Verlauf des Browsers führt mit „Zurück“ immer eine Ebene zurück. */
 export async function zeige(n,arg){

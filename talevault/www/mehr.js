@@ -4,7 +4,7 @@ import{hintergrund}from'./einband.js';
 import{auswahl}from'./geschichte.js';
 import{sperren}from'./sperre.js';
 import{neuePinMerken}from'./schloss.js';
-import{A,abgleich}from'./abgleich.js';
+import{A,abgleich,entscheiden}from'./abgleich.js';
 import{DAUER,wartend,verwerfen}from'./lager.js';
 const neu=()=>zeige('mehr');
 const zeitpunkt=s=>new Date(s*1000).toLocaleString('de-DE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
@@ -16,14 +16,20 @@ function sicherung(s){
     s.nur_pi&&el('p',{className:'warn',textContent:'Eine neuere Sicherung liegt nur auf dem Pi selbst. Geht er kaputt, ist sie mit weg.'}),
     s.moeglich&&!s.abfrage&&el('p',{className:'leise',textContent:'Home Assistant antwortet gerade nicht auf die Frage nach Sicherungen.'})].filter(Boolean)}
 /* Was auf diesem Gerät liegt und was noch wartet. */
-const WAS={lesestand:()=>'Lesestand',lesen:()=>'Schriftbild',markierungen:d=>d.art==='lesezeichen'?'Lesezeichen':d.notiz?'Notiz':'Markierung'};
+/* Dieselbe Stelle an zwei Orten geändert: beide Fassungen nebeneinander, nichts wird still überschrieben. */
+function wahl(e,titel){
+  const text=l=>l.length?l.map(t=>el('q',{textContent:t.replaceAll('*','')||'⁂'})):[el('q',{textContent:'Absatz gelöscht'})],nimm=(meine,t)=>b=>tun(b.target,async()=>{await entscheiden(e,meine);await neu();meldung(t)}),weg=e.jetzt===null;
+  return el('div',{className:'kasten'},el('p',{},el('b',{textContent:`Zwei Fassungen${titel?` in »${titel}«`:''}`})),el('b',{textContent:'Deine'}),...text(e.daten.neu.map(b=>b.s||'***')),el('b',{textContent:'Jetzt im Buch'}),...text(weg?[]:[e.jetzt]),
+    weg&&el('p',{className:'klein',textContent:'Der Absatz wurde inzwischen gelöscht. Kopiere deinen Text, wenn du ihn woanders einfügen willst.'}),
+    el('div',{className:'reihe'},knopf(weg?'Meine verwerfen':'So lassen','neben',nimm(false,'Die Fassung im Buch bleibt.')),!weg&&knopf('Meine nehmen','haupt',nimm(true,'Deine Fassung gilt. Die andere bleibt im Verlauf.'))))}
+const WAS={text:d=>d.neu.length?'Geänderter Text':'Gelöschter Absatz',lesestand:()=>'Lesestand',lesen:()=>'Schriftbild',markierungen:d=>d.art==='lesezeichen'?'Lesezeichen':d.notiz?'Notiz':'Markierung'};
 async function handy(){
-  const l=await wartend(Z.ich),fest=DAUER&&await navigator.storage?.persisted?.().catch(()=>false),n=Z.liste.length,fehlt=A.fehlt,hat=n-fehlt;
+  const alle=await wartend(Z.ich),l=alle.filter(e=>!e.konflikt),fest=DAUER&&await navigator.storage?.persisted?.().catch(()=>false),n=Z.liste.length,fehlt=A.fehlt,hat=n-fehlt;
   const titel=e=>Z.liste.find(g=>g.id===e.gid)?.titel,stand=A.zeit?` Abgeglichen ${new Date(A.zeit).toLocaleString('de-DE',{weekday:'long',hour:'2-digit',minute:'2-digit'})}.`:'';
-  return[el('h2',{textContent:Z.netz?'Auf diesem Gerät':'Offline'}),
-    !Z.netz&&el('p',{textContent:`${DAUER?'Lesen, Suchen und Notizen gehen weiter.':'Ohne Verbindung geht am PC nur weiter, was schon geöffnet ist.'}${navigator.onLine?' Dieses Gerät hat Netz, erreicht TaleVault aber nicht. Ist Tailscale an?':''}`}),
+  return[...alle.filter(e=>e.konflikt).map(e=>wahl(e,titel(e))),el('h2',{textContent:Z.netz?'Auf diesem Gerät':'Offline'}),
+    !Z.netz&&el('p',{textContent:`${DAUER?'Lesen, Suchen, Notizen und Bearbeiten gehen weiter.':'Ohne Verbindung geht am PC nur weiter, was schon geöffnet ist.'}${navigator.onLine?' Dieses Gerät hat Netz, erreicht TaleVault aber nicht. Ist Tailscale an?':''}`}),
     el('p',{className:'leise',textContent:(DAUER?fehlt?`${hat} von ${n} Geschichten liegen hier, der Rest wird geladen.`:n===1?'Die eine Geschichte liegt vollständig hier.':`Alle ${n} Geschichten liegen vollständig hier.`:'Am PC bleibt nichts gespeichert, außer was noch auf den Abgleich wartet.')+stand}),
-    l.length>0&&el('ul',{className:'liste'},...l.map(e=>el('li',{className:'zeile'},el('div',{},el('b',{textContent:WAS[e.art](e.daten)+(titel(e)?` in »${titel(e)}«`:'')}),el('p',{textContent:e.fehlt?`Die Stelle gibt es nicht mehr. Deine Notiz: ${e.daten.notiz}`:'Wartet auf den Abgleich'})),e.fehlt&&knopf('Verwerfen','neben',b=>tun(b.target,async()=>{await verwerfen(e);await neu()}))))),
+    l.length>0&&el('ul',{className:'liste'},...l.map(e=>el('li',{className:'zeile'},el('div',{},el('b',{textContent:WAS[e.art](e.daten)+(titel(e)?` in »${titel(e)}«`:'')}),el('p',{textContent:e.fehlt?`Ließ sich nicht übernehmen. Dein Text: ${e.daten.notiz||e.daten.neu?.map(b=>b.s||'***').join(' ')||''}`:'Wartet auf den Abgleich'})),e.fehlt&&knopf('Verwerfen','neben',b=>tun(b.target,async()=>{await verwerfen(e);await neu()}))))),
     DAUER&&!fest&&el('p',{className:'klein',textContent:'Der Browser hat dauerhaften Speicher noch nicht zugesagt. Wird das Handy sehr voll, könnte er die Kopien löschen. Als installierte App ist das unwahrscheinlicher.'}),
     knopf('Jetzt abgleichen','neben breit',b=>tun(b.target,async()=>{await abgleich();await neu();meldung('Abgeglichen.')}))].filter(Boolean)}
 async function exportieren(){
