@@ -129,10 +129,12 @@ function fakeHa(opts = {}) {
 }
 const quietLog = () => { const lines = []; return { lines, log: (m) => lines.push(m), error: (m) => lines.push('FEHLER ' + m) }; };
 
-test('Abgleich: anlegen, nur Änderungen schicken, nach HA-Neustart neu anlegen, umbenennen', async () => {
+test('Abgleich: anlegen, nur Änderungen schicken, nach HA-Neustart neu anlegen, umbenennen', async (t) => {
+  // Feste Uhrzeit: zwischen 0 und 1 Uhr läge die Flasche von vor einer Stunde sonst am Vortag.
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const ha = await fakeHa();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trink-ha-'));
-  const state = { order: ['main'], babies: { main: baby('Emma', { a: { type: 'flasche', ts: Date.now() - H, ml: 100 } }) } };
+  const state = { order: ['main'], babies: { main: baby('Emma', { a: { type: 'flasche', ts: NOW - H, ml: 100 } }) } };
   const log = quietLog();
   const sync = createSync({ enabled: true, url: ha.url, token: 'geheim', dataDir: dir, getState: () => state, log, debounce: 0 });
   try {
@@ -148,7 +150,7 @@ test('Abgleich: anlegen, nur Änderungen schicken, nach HA-Neustart neu anlegen,
 
     // Neuer Eintrag: nur die betroffenen Sensoren
     ha.calls.length = 0;
-    state.babies.main.events.b = { type: 'windel', ts: Date.now() - 60e3, diaper: 'nass' };
+    state.babies.main.events.b = { type: 'windel', ts: NOW - 60e3, diaper: 'nass' };
     await sync.sync();
     const posted = ha.calls.filter((c) => c.method === 'POST').map((c) => c.url);
     assert.deepEqual(posted, ['/api/states/sensor.trinkprotokoll_emma_letzte_windel']);
