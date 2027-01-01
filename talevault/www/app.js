@@ -1,6 +1,6 @@
 import{$,$$,zu,meldung}from'./basis.js';
 import{hintergrund}from'./einband.js';
-import'./regal.js';import'./geschichte.js';import'./einlesen.js';import'./mehr.js';
+import'./regal.js';import'./geschichte.js';import'./leser.js';import'./einlesen.js';import'./mehr.js';
 import{sperren,start}from'./sperre.js';
 $$('#nav [data-zu]').forEach(b=>b.onclick=()=>zu(b.dataset.zu));
 $('bWer').onclick=()=>zu('mehr');$('bZu').onclick=sperren;$('bWarn').onclick=()=>zu('mehr');

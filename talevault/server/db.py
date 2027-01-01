@@ -56,6 +56,19 @@ SCHEMA = [
     """
     ALTER TABLE kapitel ADD COLUMN angehaengt INTEGER NOT NULL DEFAULT 0;
     """,
+    # 4: Lesen. zeit in Millisekunden, so wie das Gerät sie meldet
+    """
+    ALTER TABLE profil ADD COLUMN lesen TEXT NOT NULL DEFAULT '{}';
+    CREATE TABLE lesestand (
+      profil_id INTEGER NOT NULL REFERENCES profil(id), geschichte_id TEXT NOT NULL REFERENCES geschichte(id) ON DELETE CASCADE,
+      kapitel_id TEXT NOT NULL REFERENCES kapitel(id) ON DELETE CASCADE, block_id TEXT NOT NULL, zeichen INTEGER NOT NULL DEFAULT 0,
+      worte_davor INTEGER NOT NULL, ende INTEGER NOT NULL DEFAULT 0, zeit INTEGER NOT NULL, PRIMARY KEY (profil_id, geschichte_id));
+    CREATE TABLE markierung (
+      profil_id INTEGER NOT NULL REFERENCES profil(id), geschichte_id TEXT NOT NULL REFERENCES geschichte(id) ON DELETE CASCADE,
+      block_id TEXT NOT NULL, art TEXT NOT NULL CHECK (art IN ('markierung','lesezeichen')), zeichen INTEGER NOT NULL DEFAULT 0,
+      notiz TEXT NOT NULL DEFAULT '', stelle TEXT NOT NULL DEFAULT '', zeit INTEGER NOT NULL, weg INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (profil_id, geschichte_id, block_id, art));
+    """,
 ]
 KOPIE = "sicherung/bestand.db"  # heißt anders als die laufende Datei, denn Home Assistant schließt nach Dateinamen aus
 

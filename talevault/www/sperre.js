@@ -2,6 +2,8 @@
 import{$,$$,el,Z,ruf,zeige,tun,erklaere,wennGesperrt,knopf,meldung}from'./basis.js';
 import{BAND,hintergrund}from'./einband.js';
 import{regalLeeren}from'./regal.js';
+import{leeren as leserLeeren,standSenden}from'./leser.js';
+import{bandWeg}from'./band.js';
 import{importLeeren,importOffen,importStarten,hochladen,bericht}from'./einlesen.js';
 let pin='',wahl=null,warten=0,uhr=0,arbeitet=false,letzter=null;
 const hinweis=t=>$('sHinweis').textContent=t;
@@ -42,9 +44,9 @@ async function holeGeteiltes(){let c,q;try{c=await caches.open('geteilt');q=awai
 let sperrt=false;
 async function zusperren(){
   if(sperrt)return;sperrt=true;try{Z.sicht='sperre';Z.ich=null;Z.arg=undefined;$('meldung').classList.remove('da');$('meldung').textContent='';
-    for(const s of $$('.v'))s.hidden=s.id!=='v-sperre';$('nav').hidden=true;regalLeeren();$('v-geschichte').replaceChildren();$('v-mehr').replaceChildren();if(!importOffen())$('v-import').replaceChildren();
+    for(const s of $$('.v'))s.hidden=s.id!=='v-sperre';$('nav').hidden=true;leserLeeren();bandWeg();regalLeeren();$('v-geschichte').replaceChildren();$('v-mehr').replaceChildren();if(!importOffen())$('v-import').replaceChildren();
     hintergrund('sperre',{titel:'TaleVault'});pin='';knoten();await start(true)}finally{sperrt=false}}
-export async function sperren(){try{await ruf('POST','/sperren',{})}catch{}await zusperren()}
+export async function sperren(){if(Z.sicht==='leser')await standSenden();try{await ruf('POST','/sperren',{})}catch{}await zusperren()}
 wennGesperrt(()=>{if(Z.sicht!=='sperre')zusperren()});
 export async function start(nurSperre){
   try{const s=await ruf('GET','/start');Z.profile=s.profile;if(!s.profile.length)return formular(s);

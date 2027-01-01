@@ -13,6 +13,7 @@
 </head>
 <body>
 <canvas id="tinte" aria-hidden="true"></canvas>
+<canvas id="band" aria-hidden="true"></canvas>
 
 <section class="v" id="v-regal" aria-label="Regal" hidden>
   <header class="oben">
@@ -22,7 +23,7 @@
     <button class="rund" id="bZu" aria-label="Sperren"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></button>
   </header>
   <div class="tisch" id="tisch">
-    <button class="buch" id="buch"><span class="k"><span class="hinten"></span><span class="schnitt"></span><span class="fuss"></span><span class="deckel"><span class="innen"></span><span class="vorn" id="vorn"></span></span></span></button>
+    <button class="buch" id="buch"><span class="k"><span class="hinten"></span><span class="schnitt"></span><span class="fuss"></span><span class="seite"><b></b><span></span></span><span class="deckel"><span class="innen"></span><span class="vorn" id="vorn"></span></span><span class="anker"></span></span></button>
   </div>
   <div class="unter" id="unter"><p><b id="uTitel"></b></p><p id="uText"></p></div>
   <div class="leer" id="leer" hidden><h1>Dein Regal ist noch leer</h1><p>Hol dir die erste Geschichte aus einem Export.</p><button class="haupt" id="bErste">Geschichte importieren</button></div>
@@ -32,6 +33,31 @@
 </section>
 
 <section class="v blatt" id="v-geschichte" aria-label="Geschichte" hidden></section>
+<section class="v" id="v-leser" aria-label="Lesen" hidden>
+  <main id="buehne">
+    <div id="lTafel"></div>
+    <div id="lBuch"><div class="pg" id="pgL"></div><div class="pg" id="pgR"></div>
+      <div id="lSicht"><div id="lStreifen"><div id="lFluss" lang="de"></div></div></div>
+      <div class="fur" id="furL" aria-hidden="true"><span class="h"></span><span class="f"></span><span class="n"></span></div>
+      <div class="fur" id="furR" aria-hidden="true"><span class="h"></span><span class="f"></span><span class="n"></span></div>
+    </div>
+    <canvas id="lBlatt" aria-hidden="true"></canvas>
+  </main>
+  <header class="leiste" id="lOben"><button class="ico" id="lZurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button><strong id="lTitel"></strong>
+    <button class="ico" id="lMerken" aria-pressed="false" aria-label="Lesezeichen"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg></button></header>
+  <footer class="leiste" id="lUnten">
+    <div id="lStelle"><span id="lWo"></span><span id="lSeite"></span></div>
+    <input type="range" id="lRegler" min="0" value="0" aria-label="Seite">
+    <nav>
+      <button class="ico" id="lInhalt"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Inhalt</button>
+      <button class="ico" id="lSuche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg>Suchen</button>
+      <button class="ico" id="lSchrift"><svg viewBox="0 0 24 24"><path d="M3 19 8.500 5 14 19M5 14h7M15.500 19l3-8 3 8M16.500 16.500h4"/></svg>Schrift</button>
+      <button class="ico" id="lAbsatz"><svg viewBox="0 0 24 24"><path d="M5 19.500h14M7 15.500l1-4L16.500 3l3 3L11 14.500z"/></svg>Notiz</button>
+    </nav>
+  </footer>
+  <div id="lSchatten" hidden></div>
+  <section id="lZettel" role="dialog" hidden></section>
+</section>
 <section class="v blatt" id="v-import" aria-label="Importieren" hidden></section>
 <section class="v blatt" id="v-mehr" aria-label="Einstellungen" hidden></section>
 
@@ -61,6 +87,7 @@
   <p class="klein" id="sHinweis" role="status"></p>
 </section>
 
+<button id="zug" hidden></button>
 <div id="meldung" role="status"></div>
 <script src="marmor.js"></script>
 <script type="module" src="app.js"></script>

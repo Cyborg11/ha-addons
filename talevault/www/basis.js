@@ -13,11 +13,11 @@ export const meldung=t=>{$('meldung').textContent=t;$('meldung').classList.add('
 
 const TEXTE={netz:'Keine Verbindung zu TaleVault. Ist Tailscale an?',veraltet:'Inzwischen wurde hier etwas geändert. Du siehst jetzt den neuen Stand, deine Änderung ist nicht gespeichert.',
   geschichte:'Diese Geschichte gibt es nicht mehr.',nur_lesen:'Diese Geschichte darfst du nur lesen.',eingabe:'Eine Angabe passt nicht. Bitte prüfe die Felder.',leer:'Darin ist kein Text für ein Buch.',
-  zu_gross:'Die Datei ist zu groß.',server:'Da ist auf dem Server etwas schiefgegangen.',code:'Der Code stimmt nicht.',name:'Diesen Namen gibt es schon.',voll:'Es gibt schon zwei Profile.',pin:'Die PIN stimmt nicht.',warten:'Zu viele Versuche. Bitte warte kurz.',datei:'Diese Datei lässt sich nicht lesen.',fragen:'Hier ist noch etwas offen. Bitte prüfe die Geschichte einzeln.',eingang:'Dieser Eintrag ist nicht mehr in der Liste.',vorhanden:'Diese Geschichte gibt es schon.'};
+  zu_gross:'Die Datei ist zu groß.',server:'Da ist auf dem Server etwas schiefgegangen.',code:'Der Code stimmt nicht.',name:'Diesen Namen gibt es schon.',voll:'Es gibt schon zwei Profile.',pin:'Die PIN stimmt nicht.',warten:'Zu viele Versuche. Bitte warte kurz.',datei:'Diese Datei lässt sich nicht lesen.',fragen:'Hier ist noch etwas offen. Bitte prüfe die Geschichte einzeln.',eingang:'Dieser Eintrag ist nicht mehr in der Liste.',vorhanden:'Diese Geschichte gibt es schon.',stelle:'Diesen Absatz gibt es nicht mehr.'};
 export const erklaere=e=>TEXTE[e.code]||TEXTE.server;
 const beiSperre=[];export const wennGesperrt=f=>beiSperre.push(f);
 export async function ruf(art,pfad,daten){
-  let r;try{r=await fetch('/api'+pfad,{method:art,headers:{'X-TaleVault':'1',...(daten?{'Content-Type':'application/json'}:{})},body:daten&&JSON.stringify(daten)})}catch{throw{code:'netz'}}
+  let r;try{r=await fetch('/api'+pfad,{method:art,keepalive:art==='PUT',headers:{'X-TaleVault':'1',...(daten?{'Content-Type':'application/json'}:{})},body:daten&&JSON.stringify(daten)})}catch{throw{code:'netz'}}
   return antwort(r)}
 /* Eine Datei als roher Rumpf. Ihr Name steht im Kopf, damit er in keiner Adresse auftaucht. */
 export async function hoch(pfad,datei){let r;try{r=await fetch('/api'+pfad,{method:'POST',headers:{'X-TaleVault':'1','X-Datei':encodeURIComponent(datei.name)},body:datei})}catch{throw{code:'netz'}}return antwort(r)}
@@ -33,15 +33,18 @@ export async function tun(k,f){if(k)k.disabled=true;try{return await f()}catch(e
 /* Das zweite Profil kann später dazukommen, während die App schon offen ist. */
 export const profile=async()=>{if(Z.profile.length<2)Z.profile=(await ruf('GET','/start')).profile};
 
-const ANSICHT={};export const ansicht=(n,f)=>ANSICHT[n]=f;
-export const wechsel=f=>document.startViewTransition&&!ruhig&&!document.hidden?document.startViewTransition(f):(f(),{finished:Promise.resolve()});
+const ANSICHT={},GEHEN={};export const ansicht=(n,f)=>ANSICHT[n]=f;
+/* vorher: wird abgewartet, bevor die nächste Ansicht lädt. nachher: räumt auf, sobald sie zu sehen ist. */
+export const beimGehen=(n,vorher,nachher)=>GEHEN[n]=[vorher,nachher];
+export const wechsel=f=>{if(!document.startViewTransition||ruhig||document.hidden){f();return{finished:Promise.resolve()}}const t=document.startViewTransition(f);t.ready.catch(()=>{});return t};
+export const nachWechsel=[];
 /* Zeigt eine Ansicht. Der Verlauf des Browsers führt mit „Zurück“ immer eine Ebene zurück. */
 export async function zeige(n,arg){
-  Z.sicht=n;Z.arg=arg;
+  const alt=Z.sicht;Z.vorher=alt;Z.sicht=n;Z.arg=arg;if(alt!==n)await GEHEN[alt]?.[0]();
   const fertig=await ANSICHT[n]?.(arg);if(Z.sicht!==n||Z.arg!==arg)return;
-  await wechsel(()=>{for(const s of $$('.v'))s.hidden=s.id!=='v-'+n;$('nav').hidden=n==='sperre';
+  await wechsel(()=>{for(const s of $$('.v'))s.hidden=s.id!=='v-'+n;$('nav').hidden=n==='sperre'||n==='leser';
     $$('#nav [data-zu]').forEach(b=>b.dataset.zu===n||n==='geschichte'&&b.dataset.zu==='regal'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-    if(n!=='regal')$('v-'+n).scrollTop=0;fertig?.()}).finished.catch(()=>{})}
+    if(n!=='regal')$('v-'+n).scrollTop=0;fertig?.();if(alt!==n)GEHEN[alt]?.[1]();nachWechsel.forEach(f=>f())}).finished.catch(()=>{})}
 export const zu=(n,arg)=>{if(n===Z.sicht&&arg===Z.arg)return;
-  n==='regal'&&Z.sicht!=='sperre'?history.state?.tiefe?history.go(-history.state.tiefe):tun(null,()=>zeige('regal')):(history.pushState({sicht:n,arg,tiefe:(history.state?.tiefe||0)+1},''),tun(null,()=>zeige(n,arg)))};
+  return n==='regal'&&Z.sicht!=='sperre'?history.state?.tiefe?history.go(-history.state.tiefe):tun(null,()=>zeige('regal')):(history.pushState({sicht:n,arg,tiefe:(history.state?.tiefe||0)+1},''),tun(null,()=>zeige(n,arg)))};
 addEventListener('popstate',e=>{if(Z.sicht!=='sperre')tun(null,()=>zeige(e.state?.sicht||'regal',e.state?.arg))});

@@ -22,6 +22,7 @@ from .anmeldung import fehler, ich, jetzt, verbindung
 from .api import (Eingabe, Import, ImportFertig, _setzen, anzahl, api, importieren, neue_id, text_hash, version_anlegen,
                   vorhanden)
 from .db import transaktion
+from .stand import lesestand_setzen, marke_setzen, marken
 
 MAX_DATEI = 300_000_000
 MAX_TEXT, MAX_GESCHICHTE, MAX_ENTPACKT, MAX_EINTRAEGE = 5_000_000, 60_000_000, 1_000_000_000, 20_000
@@ -31,7 +32,7 @@ FORMAT = 1
 # --- Export
 
 def sammeln(con, gid: str) -> dict:
-    """Eine Geschichte vollständig, mit allen Fassungen und Originaltexten."""
+    """Eine Geschichte vollständig, mit allen Fassungen und Originaltexten. Lesestand und Notizen nur die des Besitzers."""
     g = con.execute("SELECT * FROM geschichte WHERE id=?", (gid,)).fetchone()
     namen = {p["id"]: p["name"] for p in con.execute("SELECT id, name FROM profil")}
     kapitel = []
@@ -41,8 +42,10 @@ def sammeln(con, gid: str) -> dict:
             {**{s: x[s] for s in ("nr", "herkunft", "zeit", "sw_zeit", "anweisung", "modell", "persoenlichkeit")}, "von": namen.get(x["profil_id"], ""),
              "bloecke": json.loads(x["bloecke"])} for x in v]})
     zf = con.execute("SELECT text, herkunft, stand FROM zusammenfassung WHERE geschichte_id=?", (gid,)).fetchone()
+    ls = con.execute("SELECT block_id AS block, zeichen, ende, zeit FROM lesestand WHERE geschichte_id=? AND profil_id=?", (gid, g["besitzer"])).fetchone()
     return {"format": FORMAT, **{s: g[s] for s in ("id", "titel", "status", "reihe", "band", "bewertung", "klappentext", "sichtbarkeit", "angelegt",
                                                  "geaendert", "papierkorb")},
+            "lesestand": dict(ls) if ls else None, "markierungen": marken(con, g["besitzer"], gid),
             "tags": json.loads(g["tags"]), "zusammenfassung": dict(zf) if zf else None, "kapitel": kapitel,
             "rohtexte": [{**{s: x[s] for s in ("original", "hash", "sw_titel", "sw_erstellt", "sw_geaendert", "zeit")}, "optionen": json.loads(x["optionen"])}
                          for x in con.execute("SELECT * FROM rohtext WHERE geschichte_id=? ORDER BY zeit, rowid", (gid,))]}
@@ -52,7 +55,7 @@ LIESMICH = """Export aus TaleVault
 
 Jede Geschichte hat einen eigenen Ordner:
   geschichte.md      der Text zum Lesen
-  geschichte.json    alles zum Wiedereinlesen, mit allen Fassungen
+  geschichte.json    alles zum Wiedereinlesen, mit allen Fassungen, deinen Notizen und deinem Lesestand
   original-1.md      der unveränderte Originaltext
 
 Zurückholen: diese ZIP-Datei in TaleVault unter Import auswählen. Vorhandenes wird dabei nie überschrieben.
@@ -142,6 +145,21 @@ class Rohtext(BaseModel):
     optionen: dict = {}
 
 
+class Stelle(BaseModel):
+    block: str
+    zeichen: Annotated[int, Field(ge=0, le=1_000_000)] = 0
+    zeit: Annotated[int, Field(ge=0, le=2**53)] = 0
+
+
+class Lesestand(Stelle):
+    ende: bool = False
+
+
+class Marke(Stelle):
+    art: Literal["markierung", "lesezeichen"]
+    notiz: Annotated[str, Field(max_length=10_000)] = ""
+
+
 class Geschichte(BaseModel):
     format: int
     id: Annotated[str, Field(max_length=40)]
@@ -158,6 +176,8 @@ class Geschichte(BaseModel):
     zusammenfassung: Zusammenfassung | None = None
     kapitel: list[Kapitel]
     rohtexte: list[Rohtext] = []
+    lesestand: Lesestand | None = None
+    markierungen: list[Marke] = []
 
 
 def _anlegen(con, g, d: Geschichte) -> str:
@@ -185,6 +205,11 @@ def _anlegen(con, g, d: Geschichte) -> str:
     for r in d.rohtexte:
         con.execute("INSERT INTO rohtext (id, geschichte_id, original, hash, sw_titel, sw_erstellt, sw_geaendert, zeit, optionen) VALUES (?,?,?,?,?,?,?,?,?)",
                     (neue_id(), gid, r.original, text_hash(r.original), r.sw_titel, r.sw_erstellt, r.sw_geaendert, r.zeit, json.dumps(r.optionen)))
+    if (s := d.lesestand) and s.block in ids:
+        lesestand_setzen(con, pid, gid, ids[s.block], s.zeichen, s.zeit, s.ende)
+    for m in d.markierungen:
+        if m.block in ids:
+            marke_setzen(con, pid, gid, ids[m.block], m.art, m.zeichen, m.notiz, m.zeit, False)
     return gid
 
 
