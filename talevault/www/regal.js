@@ -1,12 +1,14 @@
 /* Regal: ein Buch auf dem Tisch, die Sammlung darunter, Suche in allen Texten */
-import{$,$$,el,Z,ruf,zu,klamm,ruhig,ansicht,mehrzahl,minuten,meldung,wechsel,profile,erklaere,zahl}from'./basis.js';
+import{$,$$,el,Z,ruf,zu,klamm,ruhig,ansicht,mehrzahl,minuten,meldung,wechsel,erklaere,zahl}from'./basis.js';
 import{einband,einbandbild,papierfarben,hoehe,hell,bandfarben,hintergrund,hintergrundRegal,bandrgb}from'./einband.js';
 import{bandOrt,haengen,bandWeg}from'./band.js';
 import{vorladen}from'./leser.js';
+import{A,auffrischen,suchen,beiNeuem,beiAnzeige}from'./abgleich.js';
 const breit=matchMedia('(min-width:900px),(min-width:640px) and (max-height:560px)');
 let filter='alle',treffer=null,lauf=0;
 const passt=g=>(filter==='alle'||(filter==='wir')===(g.sichtbarkeit!=='privat'))&&(!treffer||treffer.has(g.id));
-const jetzt=()=>Z.liste.find(g=>g.id===Z.cur)||Z.liste[0];
+/* Oben liegt das gewählte Buch, nach dem Start das zuletzt gelesene. */
+const jetzt=()=>Z.liste.find(g=>g.id===Z.cur)||Z.liste.reduce((a,g)=>(g.lesestand?.zeit||0)>(a?.lesestand?.zeit||0)?g:a,Z.liste[0]);
 
 function zeigeBuch(){
   const g=jetzt();if(!g)return;Z.cur=g.id;
@@ -53,18 +55,21 @@ const nachbar=d=>{const l=Z.liste.filter(passt),i=l.findIndex(g=>g.id===Z.cur);r
  addEventListener('keydown',e=>{if(Z.sicht==='regal'&&!/INPUT|TEXTAREA/.test(e.target.tagName)&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))waehle(nachbar(e.key==='ArrowRight'?1:-1))})}
 $$('.filter button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;$$('.filter button').forEach(x=>x.setAttribute('aria-pressed',x===b));markieren(true);if(!Z.liste.some(passt))meldung('Hier steht noch nichts.')});
 
-/* Titel, Reihe und Tags sucht das Handy sofort, den Text der Geschichten der Server. */
+/* Titel, Reihe und Tags sofort, danach der Text: auf dem Handy, solange dort alles liegt, sonst auf dem Server. */
 let warte=0;
 $('suche').oninput=()=>{clearTimeout(warte);const q=$('suche').value.trim(),n=++lauf;if(!q){treffer=null;$('treffer').hidden=true;$('treffer').replaceChildren();haengen();return markieren()}
   const k=q.toLowerCase(),t=Z.liste.filter(g=>[g.titel,g.reihe,...g.tags].some(x=>x.toLowerCase().includes(k))).map(g=>({id:g.id,stelle:''}));zeigeTreffer(t);
-  if(q.length>1)warte=setTimeout(async()=>{try{const s=await ruf('POST','/suche',{text:q});if(n===lauf)zeigeTreffer([...t,...s],true)}catch(e){if(n===lauf&&e.code==='netz')meldung('Der Text lässt sich gerade nicht durchsuchen.')}},250)};
+  if(q.length>1)warte=setTimeout(async()=>{try{const s=await suchen(q,()=>n===lauf)??await ruf('POST','/suche',{text:q});if(n===lauf)zeigeTreffer([...t,...s],true)}catch(e){if(n===lauf&&e.code==='netz')meldung('Der Text lässt sich gerade nicht durchsuchen.')}},250)};
 function zeigeTreffer(l,fertig){treffer=new Set(l.map(t=>t.id));$('treffer').hidden=false;haengen();
   $('treffer').replaceChildren(...l.flatMap(t=>{const g=Z.liste.find(x=>x.id===t.id);return g?[el('li',{},el('button',{onclick:()=>zu('geschichte',g.id)},el('b',{textContent:g.titel}),t.stelle&&el('p',{textContent:`${t.kapitel}: ${t.stelle}`})))]:[]}));
   if(!l.length)$('treffer').append(el('li',{className:'leise',textContent:fertig?'Nichts gefunden.':'Suche läuft'}));markieren(true)}
 export function regalLeeren(){lauf++;clearTimeout(warte);Z.liste=[];treffer=null;$('suche').value='';$('treffer').hidden=true;$('treffer').replaceChildren();$('ruecken').replaceChildren();$('vorn').replaceChildren();$('uTitel').textContent=$('uText').textContent='';$('buch').removeAttribute('aria-label')}
 /* Still, solange alles gut ist. Die Abfrage hält das Regal nicht auf. */
-async function warnen(){try{const s=await ruf('GET','/sicherung'),t=s.uebernommen?'Aus Sicherung zurückgeholt':s.warnung?s.letzte?`Seit ${s.tage} Tagen nicht gesichert`:'Noch nie gesichert':'';$('bWarn').textContent=t;$('bWarn').hidden=!t}catch{}}
-ansicht('regal',async()=>{warnen();try{await profile();Z.liste=await ruf('GET','/geschichten')}catch(e){if(e?.code!=='netz'||!Z.liste.length)throw e;meldung(erklaere(e))}
+/* Neues vom Pi erscheint von selbst, aber nicht mitten in einer Bewegung oder Suche. */
+beiNeuem(()=>{if(Z.sicht==='regal'&&!$('v-regal').hidden&&!document.body.classList.contains('belegt')&&$('treffer').hidden&&!$('buch').classList.contains('zieht'))zeigeRegal()});
+beiAnzeige(()=>{const t=A.pin?'PIN für den Abgleich':Z.netz?'':'Offline';$('bNetz').hidden=!t;$('bNetz').lastElementChild.textContent=t;if(t)$('bWarn').hidden=true});
+async function warnen(){if(!Z.netz)return;try{const s=await ruf('GET','/sicherung'),t=s.uebernommen?'Aus Sicherung zurückgeholt':s.warnung?s.letzte?`Seit ${s.tage} Tagen nicht gesichert`:'Noch nie gesichert':'';$('bWarn').textContent=t;$('bWarn').hidden=!t}catch{}}
+ansicht('regal',async()=>{warnen();try{await auffrischen()}catch(e){if(e?.code!=='netz')throw e}
   const zurueck=Z.vorher==='leser';return()=>{zeigeRegal();if(zurueck)zuklappen()}});
 
 /* ---------- Aufschlagen: Das Band zieht den Deckel auf, das Buch wächst bis an den Rand ---------- */

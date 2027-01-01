@@ -19,7 +19,9 @@ export const bericht=n=>[mehrzahl(n.neu,'Geschichte','Geschichten')+' eingelesen
 const FRAGE={titel:'Der Titel ist automatisch vergeben',umgeschrieben:'Umgeschriebene Stellen',kommentar:'Am Anfang steht vielleicht ein Kommentar der KI',gespraech:'Ein Gespräch wurde aussortiert',leer:'Kein erzählender Text gefunden',stand:'Neuer Stand einer Geschichte, die du schon hast',gleich:'Genau diesen Text hast du schon',papierkorb_stand:'Ein anderer Stand liegt im Papierkorb',papierkorb:'Lag beim Export im Papierkorb',doppelt:'Diese Geschichte hast du schon. Es entsteht eine zweite'};
 const absatz=(t,k='')=>el('p',{className:k,textContent:t});
 async function anfang(){
-  const[liste,bestand]=await Promise.all([ruf('GET','/eingang'),ruf('GET','/import/bestand')]);return()=>anfangZeigen(liste,bestand)}
+  let liste,bestand;try{[liste,bestand]=await Promise.all([ruf('GET','/eingang'),ruf('GET','/import/bestand')])}catch(e){if(e?.code!=='netz')throw e;return ohne}
+  return()=>anfangZeigen(liste,bestand)}
+const ohne=()=>{hintergrund('import');$('v-import').replaceChildren(el('h1',{textContent:'Import'}),absatz('Der Import braucht eine Verbindung zu TaleVault. Lesen und Notizen gehen weiter.','leise'),knopf('Noch einmal versuchen','neben breit',e=>tun(e.target,async()=>{const f=await anfang();if(Z.sicht==='import')f()})))};
 const neuLaden=async()=>{const f=await anfang();if(Z.sicht==='import'&&!I)f()};
 function anfangZeigen(liste,bestand){
   const v=$('v-import'),datei=el('input',{type:'file',multiple:true,accept:'.md,.markdown,.txt,.zip,.db,text/markdown,text/plain,application/zip',hidden:true}),feld=el('textarea',{className:'feld',placeholder:'Text hier einfügen',spellcheck:false}),weiter=knopf('Vorschau ansehen','haupt breit',()=>los(feld.value)),wahl=knopf('Dateien auswählen','haupt breit',()=>datei.click()),stand=el('p',{className:'leise',role:'status'});

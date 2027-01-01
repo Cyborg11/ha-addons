@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from . import ablage
 from . import abgleich as ab
-from .anmeldung import (COOKIE, FARBEN, Einrichtung, PinReset, fehler, geraet_oeffnen, geraet_zu, ich, ist_gesperrt, jetzt, pin_hash, pin_pruefen,
+from .anmeldung import (COOKIE, FARBEN, Einrichtung, PinReset, fehler, geraet, geraet_oeffnen, geraet_zu, ich, ist_gesperrt, jetzt, pin_hash, pin_pruefen,
                         verbindung)
 from .db import transaktion
 from .format import format as formatieren
@@ -68,8 +68,12 @@ def _bezeichnung(request: Request) -> str:
 @api.get("/start")
 def start(request: Request, con=Depends(verbindung)):
     g = geraet_zu(con, request)
-    profile = [{"id": p["id"], "name": p["name"], "farbe": i, "neue_pin": bool(PinReset.code) and p["id"] == PinReset.profil} for i, p in enumerate(con.execute("SELECT id, name FROM profil ORDER BY id"))]
+    profile = _profile(con)
     return {"profile": profile, "platz": len(profile) < FARBEN, "ich": g["profil_id"] if g else None, "gesperrt": not g or ist_gesperrt(g)}
+
+
+def _profile(con) -> list[dict]:
+    return [{"id": p["id"], "name": p["name"], "farbe": i, "neue_pin": bool(PinReset.code) and p["id"] == PinReset.profil} for i, p in enumerate(con.execute("SELECT id, name FROM profil ORDER BY id"))]
 
 
 class NeuesProfil(Eingabe):
@@ -185,6 +189,8 @@ class PinWechsel(Eingabe):
 def pin_aendern(e: PinWechsel, g=Depends(ich), con=Depends(verbindung)):
     pin_pruefen(con, g["profil_id"], e.alt)
     con.execute("UPDATE profil SET pin_hash=? WHERE id=?", (pin_hash(e.neu), g["profil_id"]))
+    # Andere Geräte kennen für den Betrieb ohne Netz noch die alte PIN. Gesperrt fragen sie beim nächsten Kontakt nach der neuen.
+    con.execute("UPDATE geraet SET gesperrt=1 WHERE profil_id=? AND id<>?", (g["profil_id"], g["id"]))
     return {}
 
 
@@ -216,6 +222,16 @@ def geschichten(g=Depends(ich), con=Depends(verbindung)):
     return [{**_karte(z, g["profil_id"]), "gelesen": da.get(z["id"])} for z in con.execute(LISTE.format(SICHTBAR) + " ORDER BY g.geaendert DESC, g.id", {"ich": g["profil_id"]})]
 
 
+@api.get("/abgleich")
+def abgleich(g=Depends(ich), con=Depends(verbindung)):
+    """Alles, was das Handy außer den Texten vorhält. Einen Text holt es nur, wenn sich `stand` geändert hat.
+
+    Was hier fehlt, darf das Profil nicht mehr sehen: Das Handy löscht dann seine Kopie."""
+    pid = g["profil_id"]
+    return {"ich": einstellungen(g, con), "profile": _profile(con),
+            "geschichten": [{**k, "lesestand": lesestand(con, pid, k["id"]), "markierungen": marken(con, pid, k["id"])} for k in geschichten(g, con)]}
+
+
 @api.get("/geschichten/{gid}")
 def geschichte(gid: str, g=Depends(ich), con=Depends(verbindung)):
     sichtbar(con, g, gid)
@@ -233,6 +249,7 @@ class Stelle(Eingabe):
     block: Annotated[str, StringConstraints(min_length=1, max_length=40)]
     zeichen: Annotated[int, Field(ge=0, le=1_000_000)] = 0
     zeit: Annotated[int, Field(ge=0, le=2**53)]
+    profil: int | None = None  # wem die Meldung gehört, falls das Handy inzwischen das Profil gewechselt hat
 
 
 class Lesestand(Stelle):
@@ -245,8 +262,14 @@ class Markierung(Stelle):
     weg: bool = False
 
 
+def _eigene(e: Stelle, g):
+    if e.profil not in (None, g["profil_id"]):
+        raise fehler(409, "profil")
+
+
 @api.put("/geschichten/{gid}/lesestand")
-def lesestand_melden(gid: str, e: Lesestand, g=Depends(ich), con=Depends(verbindung)):
+def lesestand_melden(gid: str, e: Lesestand, g=Depends(geraet), con=Depends(verbindung)):
+    _eigene(e, g)
     with transaktion(con):
         sichtbar(con, g, gid)
         if not lesestand_setzen(con, g["profil_id"], gid, e.block, e.zeichen, e.zeit, e.ende):
@@ -255,8 +278,9 @@ def lesestand_melden(gid: str, e: Lesestand, g=Depends(ich), con=Depends(verbind
 
 
 @api.put("/geschichten/{gid}/markierungen")
-def markieren(gid: str, e: Markierung, g=Depends(ich), con=Depends(verbindung)):
+def markieren(gid: str, e: Markierung, g=Depends(geraet), con=Depends(verbindung)):
     """Eigene Markierung, Notiz oder Lesezeichen. Braucht kein Schreibrecht, denn am Text ändert sich nichts."""
+    _eigene(e, g)
     with transaktion(con):
         sichtbar(con, g, gid)
         if not marke_setzen(con, g["profil_id"], gid, e.block, e.art, e.zeichen, e.notiz, e.zeit, e.weg):

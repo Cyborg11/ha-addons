@@ -1,4 +1,5 @@
 """TaleVault-Server: liefert die PWA und die Schnittstelle."""
+import hashlib
 import json
 import logging
 import os
@@ -8,7 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import db
@@ -125,6 +126,19 @@ def health():
 def teilen():
     """Geteilte Dateien nimmt der Service Worker an. Kommt die Anfrage hier an, lief er nicht, und die Datei wird nicht gelesen."""
     return RedirectResponse("/?teilen=fehler", 303)
+
+
+@app.get("/sw.js")
+def service_worker():
+    """Der Service Worker mit der Liste aller Dateien. Ändert sich eine, ändert sich die Version, und das Handy lädt die App neu."""
+    h, dateien = hashlib.sha256(), []
+    for p in sorted(WWW.rglob("*")):
+        if p.is_file() and p.suffix != ".txt":
+            h.update(p.relative_to(WWW).as_posix().encode() + b"\0" + p.read_bytes())
+            dateien.append("/" + p.relative_to(WWW).as_posix())
+    dateien = ["/"] + [d for d in dateien if d not in ("/sw.js", "/index.html")]
+    text = (WWW / "sw.js").read_text("utf-8").replace('const VERSION="",DATEIEN=[];', f'const VERSION="{h.hexdigest()[:16]}",DATEIEN={json.dumps(dateien)};')
+    return Response(text, media_type="text/javascript")
 
 
 app.include_router(api)

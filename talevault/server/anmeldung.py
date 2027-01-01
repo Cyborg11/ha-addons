@@ -102,17 +102,26 @@ def ist_gesperrt(g) -> bool:
 
 
 def geraet_oeffnen(con, request, response, profil_id: int, bezeichnung: str):
-    """Nach richtiger PIN. Das Gerät bekommt jedes Mal ein frisches Token."""
-    token, t, alt = secrets.token_urlsafe(32), jetzt(), geraet_zu(con, request)
+    """Nach richtiger PIN. Dasselbe Gerät behält sein Token: Käme die Antwort mit einem neuen nicht an, gälte das Handy als abgemeldet
+    und würde seine Kopien löschen."""
+    t, alt = jetzt(), geraet_zu(con, request)
+    token = request.cookies[COOKIE] if alt and alt["profil_id"] == profil_id else secrets.token_urlsafe(32)
     with transaktion(con):
         if alt and alt["profil_id"] == profil_id:
-            con.execute("UPDATE geraet SET token_hash=?, gesperrt=0, beruehrt=?, zuletzt_gesehen=? WHERE id=?", (_hash(token), t, t, alt["id"]))
+            con.execute("UPDATE geraet SET gesperrt=0, beruehrt=?, zuletzt_gesehen=? WHERE id=?", (t, t, alt["id"]))
         else:
             if alt:  # ein Handy gehört immer nur zu einem Profil
                 con.execute("UPDATE geraet SET abgemeldet=? WHERE id=?", (t, alt["id"]))
             con.execute("INSERT INTO geraet (id, profil_id, token_hash, bezeichnung, angelegt, zuletzt_gesehen, beruehrt) VALUES (?,?,?,?,?,?,?)",
                         (secrets.token_hex(8), profil_id, _hash(token), bezeichnung, t, t, t))
     response.set_cookie(COOKIE, token, max_age=400 * 86400, httponly=True, secure=True, samesite="lax", path="/")
+
+
+def geraet(request: Request, con=Depends(verbindung)):
+    """Das angemeldete Gerät, auch wenn es gesperrt ist. Nur für Meldungen, auf die nichts Lesbares zurückkommt."""
+    if not (g := geraet_zu(con, request)):
+        raise fehler(401, "anmelden")
+    return g
 
 
 def ich(request: Request, con=Depends(verbindung)):

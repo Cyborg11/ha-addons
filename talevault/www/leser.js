@@ -1,8 +1,9 @@
 /* Der Reader: Text als echtes HTML in Spalten, eine Spalte ist eine Seite. Vorlage ist referenz/lesemodus.html.
    Nur während des Umblätterns zeigt blatt.js ein Abbild der Seite. */
-import{$,$$,el,Z,ruf,zu,tun,ansicht,beimGehen,profile,ruhig,klamm,knopf,meldung,minuten}from'./basis.js';
+import{$,$$,el,Z,zu,tun,ansicht,beimGehen,ruhig,klamm,knopf,meldung,minuten}from'./basis.js';
 import{bandrgb}from'./einband.js';
 import{satz,auswahl}from'./geschichte.js';
+import{aendern,buch as holen,beiNeuem,schriftbild as schriftbildMerken}from'./abgleich.js';
 import{Blatt}from'./blatt.js';
 import{bandOrt,haengen,bandWeg}from'./band.js';
 
@@ -85,14 +86,20 @@ function zeigen(){
   const letzte=Math.min(k+(L.breit?2:1),L.n);$('lWo').textContent=kname(kapitelAuf(letzte-1));$('lSeite').textContent=`Seite ${letzte} von ${L.n}`;
   $('lRegler').value=k;$('lRegler').setAttribute('aria-valuetext',$('lSeite').textContent);$('lMerken').setAttribute('aria-pressed',!!zeichenHier())}
 /* stelle wandert nur durch Blättern. Ein Umbruch in anderer Größe geht von ihr aus, sonst rutschte man jedes Mal ein Stück zurück. */
-function gehe(k,still){L.cur=rasten(k);zeigen();if(!still){stelle=hier();merkeStand()}blatt.vorwaermen()}
+function gehe(k,still){L.cur=rasten(k);zeigen();if(!still){stelle=hier();geblaettert=true;merkeStand()}blatt.vorwaermen()}
 
 /* ---------- Lesestand: kurz nach dem Blättern, spätestens beim Weggehen ---------- */
-let warte=0,ungesendet=null;
+let warte=0,ungesendet=null,geblaettert=false;
+const woerter=s=>s.replaceAll('*','').match(/[\p{L}\p{N}]+/gu)?.length||0;
+/* Fortschritt wie auf dem Server (stand.py), damit Regal und Faden auch ohne Netz stimmen. */
+function fortschrittBei(s){const i=g.text.findIndex(k=>k.bloecke.some(b=>b.id===s.block)),k=g.text[i];if(!k)return null;let hier=k.worte;
+  if(!s.ende){hier=0;for(const b of k.bloecke){if(b.id===s.block){hier+=woerter(b.s.replaceAll('*','').slice(0,s.zeichen));break}hier+=woerter(b.s||'')}}
+  return{kapitel:i,anteil:+(hier/(k.worte||1)).toFixed(4),rest:g.text.slice(i).reduce((n,x)=>n+x.worte,0)-hier}}
 function merkeStand(){const a=stelle,b=bl[a.b];if(b?.t!=='p')return;ungesendet={block:b.id,zeichen:a.o,ende:L.cur>=L.max,zeit:Date.now()};clearTimeout(warte);warte=setTimeout(()=>standSenden(),1500)}
-export async function standSenden(){clearTimeout(warte);const s=ungesendet,id=g?.id;if(!s||!id)return;ungesendet=null;
-  try{await ruf('PUT',`/geschichten/${id}/lesestand`,s)}catch(e){if(e?.code==='netz'&&g?.id===id)ungesendet??=s}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)standSenden();else if(offen())wach()});
+export async function standSenden(){clearTimeout(warte);const s=ungesendet,id=g?.id;if(!s||!id)return;ungesendet=null;g.lesestand=s;await aendern(id,'lesestand',s,{gelesen:fortschrittBei(s)})}
+/* Auf einem anderen Gerät weitergelesen: Solange hier noch niemand geblättert hat, springt das Buch dorthin. */
+beiNeuem(()=>{const s=offen()&&!geblaettert&&Z.liste.find(x=>x.id===g?.id)?.lesestand;if(!s||s.zeit<=(g.lesestand?.zeit||0))return;const b=nachId(s.block);if(b<0)return;g.lesestand=s;stelle={b,o:s.zeichen};gehe(seiteVon(stelle),true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)standSenden();else if(offen()){geblaettert=false;wach()}});
 let sperre=null;async function wach(){try{sperre=await navigator.wakeLock?.request('screen');if(!offen())schlaf()}catch{}}
 const schlaf=()=>{sperre?.release().catch(()=>{});sperre=null};
 
@@ -180,9 +187,9 @@ function suche(){
   zettel('Suchen',q,ul);q.focus()}
 
 let malT=0,sendT=0;
-function setze(k,w,gleich){Z.einst.lesen={...Z.einst.lesen,[k]:w};clearTimeout(malT);
+function setze(k,w,gleich){const l=Z.einst.lesen={...Z.einst.lesen,[k]:w};clearTimeout(malT);
   malT=setTimeout(async()=>{await schriften();if(!offen())return;papier();umbrechen(stelle)},gleich?0:60);
-  clearTimeout(sendT);sendT=setTimeout(()=>ruf('PATCH','/ich',{lesen:Z.einst.lesen}).catch(()=>meldung('Das Schriftbild ist noch nicht gespeichert.')),700)}
+  clearTimeout(sendT);sendT=setTimeout(()=>Z.einst&&schriftbildMerken(Z.einst.lesen=l).catch(()=>meldung('Das Schriftbild ist noch nicht gespeichert.')),700)}
 function schriftbild(){const s=S(),gruppe=(t,k,w)=>[el('h3',{textContent:t}),auswahl(t,w,s[k],x=>setze(k,x,true))],regler=(t,k,min,max,step)=>el('label',{},t,el('input',{type:'range',min,max,step,value:s[k],oninput:e=>setze(k,+e.target.value)}));
   const schrift=gruppe('Schriftart','schrift',[['Literata','Literata'],['Vollkorn','Vollkorn'],['Atkinson','Atkinson']]);[...schrift[1].children].forEach(b=>b.style.fontFamily=`"${b.textContent}"`);
   zettel('Schriftbild',...gruppe('Papier','papier',[['auto','Auto'],['hell','Hell'],['sepia','Sepia'],['dunkel','Dunkel'],['schwarz','Schwarz']]),...schrift,regler('Schriftgröße','groesse',14,32,1),regler('Zeilenabstand','abstand',1.3,2,.05),regler('Seitenrand','rand',.5,1.8,.1),
@@ -193,7 +200,7 @@ const zeichenHier=()=>[...marken.values()].find(m=>m.art==='lesezeichen'&&nachId
 async function marke(block,art,w){
   const k=block+'|'+art,alt=marken.get(k),i=nachId(block),zeit=Date.now(),zeige=()=>{if(art==='markierung'&&i>=0){fuelle(i);blatt.leeren();blatt.vorwaermen()}zeigen()};
   if(w)marken.set(k,{zeichen:0,notiz:'',stelle:i<0?'':els[i].textContent.slice(0,160),...w,block,art,zeit});else marken.delete(k);zeige();
-  try{await ruf('PUT',`/geschichten/${g.id}/markierungen`,{block,art,zeit,...(w||{weg:true})})}
+  try{await aendern(g.id,'markierungen',{block,art,zeit,...(w||{weg:true})},{stelle:marken.get(k)?.stelle||''})}
   catch(e){if(offen()){alt?marken.set(k,alt):marken.delete(k);zeige()}throw e}}
 $('lMerken').onclick=e=>tun(e.currentTarget,async()=>{const m=zeichenHier();if(m)return marke(m.block,'lesezeichen',null);const a=hier();if(bl[a.b].t==='p')await marke(bl[a.b].id,'lesezeichen',{zeichen:a.o})});
 function absatz(i){
@@ -212,15 +219,15 @@ $('lRegler').oninput=e=>gehe(+e.target.value);
 
 /* ---------- Öffnen und Schließen ---------- */
 /* Holt Text und Schrift vorab, während das Buch noch aufschlägt. */
-export function vorladen(id){const p=Promise.all([ruf('GET',`/geschichten/${id}`),schriften()]).then(([x])=>x);geladen={id,p,t:Date.now()};p.catch(()=>{});return p}
+export function vorladen(id){const p=Promise.all([holen(id),schriften()]).then(([x])=>x);geladen={id,p,t:Date.now()};p.catch(()=>{});return p}
 /* Wo es losgeht: am gewünschten Kapitel, sonst am Lesestand. Zu Ende gelesen heißt: weiter mit dem ersten neuen Kapitel oder von vorn. */
 function beginn(kid){
   if(kid){const k=kap.find(k=>k.id===kid);if(k)return{b:k.b,o:0}}
   const s=g.lesestand;if(!s)return{b:0,o:0};if(s.ende&&g.gelesen)return{b:kap[g.gelesen.kapitel+1]?.b??0,o:0};
   const b=nachId(s.block);return{b:Math.max(0,b),o:b<0?0:s.zeichen}}
 ansicht('leser',async arg=>{
-  const[id,kid]=arg.split('/'),v=geladen;geladen=null;await profile();const[x]=await Promise.all([v?.id===id&&Date.now()-v.t<20000?v.p:vorladen(id)]);geladen=null;
-  return()=>{g=x;Z.cur=id;marken=new Map(g.markierungen.map(m=>[m.block+'|'+m.art,m]));leiste(false);papier();bauen();umbrechen(beginn(kid));haengen(true);wach()}});
+  const[id,kid]=arg.split('/'),v=geladen;geladen=null;const x=await(v?.id===id&&Date.now()-v.t<20000?v.p:vorladen(id));geladen=null;
+  return()=>{g=x;geblaettert=!!kid;Z.cur=id;marken=new Map(g.markierungen.map(m=>[m.block+'|'+m.art,m]));leiste(false);papier();bauen();umbrechen(beginn(kid));haengen(true);wach()}});
 beimGehen('leser',standSenden,leeren);
 /* Nach dem Schließen und beim Sperren bleibt kein Text in der Seite und keiner in der Grafikkarte. */
 export function leeren(){clearTimeout(warte);ungesendet=null;blatt.ende(false);blatt.leeren();zettelZu();schlaf();g=null;geladen=null;bl=[];els=[];kap=[];frag=[];marken.clear();P=null;fluss.replaceChildren();$('lTitel').textContent=$('lWo').textContent='';for(const s of $$('.fur span'))s.textContent=''}

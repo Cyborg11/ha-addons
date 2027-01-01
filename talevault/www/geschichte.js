@@ -1,5 +1,6 @@
 /* Eine Geschichte: Angaben, Teilen, Papierkorb und der Faden durch die Kapitel. Gelesen wird im Reader. */
-import{$,el,Z,ruf,zu,tun,ansicht,knopf,mehrzahl,minuten,meldung,zahl,profile,ruhig,klamm}from'./basis.js';
+import{$,el,Z,ruf,zu,tun,ansicht,knopf,mehrzahl,minuten,meldung,zahl,ruhig,klamm,nurNetz,ohneNetz}from'./basis.js';
+import{buch,ablegen}from'./abgleich.js';
 import{einband,hintergrund,bandfarben}from'./einband.js';
 import{name,fertig}from'./regal.js';
 import{importStarten}from'./einlesen.js';
@@ -18,13 +19,14 @@ function zeigen(g){
   v.replaceChildren(el('div',{className:'bk'},zurueck()),
     el('div',{className:'gkopf'},bild,el('div',{},el('h1',{textContent:g.titel}),el('p',{textContent:`${teilt}. ${mehrzahl(g.kapitel,'Kapitel','Kapitel')}, ${zahl(g.worte)} Wörter, ${minuten(g.worte)}.`}),knopf(!g.gelesen?'Lesen':fertig(g)?'Noch einmal lesen':'Weiterlesen','haupt',()=>zu('leser',g.id)),(g.reihe||g.tags.length||g.bewertung)&&el('p',{textContent:[g.reihe&&(g.band?`${g.reihe}, Band ${g.band}`:g.reihe),g.bewertung&&`${g.bewertung} von 5 Sternen`,...g.tags].filter(Boolean).join(', ')}))),
     g.klappentext&&el('p',{textContent:g.klappentext}),
-    darf&&el('div',{className:'reihe'},knopf('Angaben ändern','neben',()=>bearbeiten(g)),(g.kapitel>1||g.text.some(k=>k.teile.length>1))&&knopf('Kapitel ordnen','neben',()=>{ordnen(g);v.scrollTop=0}),
-      g.original&&knopf('Neu aufbereiten','neben',e=>tun(e.target,async()=>{const o=await ruf('GET',`/geschichten/${g.id}/original`);importStarten(o.text,{zu:g.id});zu('import')}))),
+    darf&&nurNetz(el('div',{className:'reihe'},knopf('Angaben ändern','neben',()=>bearbeiten(g)),(g.kapitel>1||g.text.some(k=>k.teile.length>1))&&knopf('Kapitel ordnen','neben',()=>{ordnen(g);v.scrollTop=0}),
+      g.original&&knopf('Neu aufbereiten','neben',e=>tun(e.target,async()=>{const o=await ruf('GET',`/geschichten/${g.id}/original`);importStarten(o.text,{zu:g.id});zu('import')})))),
+    darf&&ohneNetz('Ändern, Teilen und der Papierkorb brauchen eine Verbindung zu TaleVault.'),
     faden(g),
     g.zusammenfassung&&el('details',{},el('summary',{},'Zusammenfassung aus dem Export ',el('span',{textContent:'verrät die Handlung'})),el('p',{className:'text',textContent:g.zusammenfassung})),
-    ...(g.meine?[el('h2',{textContent:'Teilen'}),auswahl('Teilen',[['privat','Nur ich'],['lesen','Nur lesen'],['schreiben','Gemeinsam schreiben']],g.sichtbarkeit,(w,b)=>tun(b,async()=>{neu(await ruf('POST',`/geschichten/${g.id}/teilen`,{stand:g.stand,sichtbarkeit:w}));meldung(w==='privat'?'Jetzt nur noch für dich.':'Geteilt.')})),
-      el('p',{className:'klein',textContent:'Geteilt heißt: Die andere Person sieht Text, Angaben und Zusammenfassung. Du kannst es jederzeit zurücknehmen.'}),
-      el('div',{className:'reihe'},knopf('In den Papierkorb','neben',e=>tun(e.target,async()=>{await ruf('POST',`/geschichten/${g.id}/papierkorb`,{});Z.cur=null;zu('regal');meldung('Liegt im Papierkorb. Du findest ihn in den Einstellungen.')})))]:[]).filter(Boolean));
+    ...(g.meine?[el('h2',{textContent:'Teilen'}),nurNetz(auswahl('Teilen',[['privat','Nur ich'],['lesen','Nur lesen'],['schreiben','Gemeinsam schreiben']],g.sichtbarkeit,(w,b)=>tun(b,async()=>{neu(await ablegen(await ruf('POST',`/geschichten/${g.id}/teilen`,{stand:g.stand,sichtbarkeit:w})));meldung(w==='privat'?'Jetzt nur noch für dich.':'Geteilt.')}))),
+      el('p',{className:'klein',textContent:'Geteilt heißt: Die andere Person sieht Text, Angaben und Zusammenfassung. Du kannst es jederzeit zurücknehmen. Das andere Handy löscht seine Kopie dann beim nächsten Kontakt mit TaleVault.'}),
+      nurNetz(el('div',{className:'reihe'},knopf('In den Papierkorb','neben',e=>tun(e.target,async()=>{await ruf('POST',`/geschichten/${g.id}/papierkorb`,{});Z.cur=null;zu('regal');meldung('Liegt im Papierkorb. Du findest ihn in den Einstellungen.')}))))]:[]).filter(Boolean));
   for(const x of[...v.childNodes])if(x.nodeType===3)x.remove()}
 
 /* Der Faden durch die Kapitel: farbig, was gelesen ist, und die Nadel dort, wo man steht. */
@@ -51,7 +53,7 @@ function zeichneFaden(f,v,liste,g,stand,zuerst){
 
 /* Zusammenlegen verbindet ein Kapitel mit dem vorigen, der Text bleibt derselbe und lässt sich jederzeit wieder trennen. */
 function ordnen(g){
-  const v=$('v-geschichte'),setze=(id,angehaengt,text)=>e=>tun(e.target,async()=>{const n=await ruf('POST',`/geschichten/${g.id}/kapitel/${id}`,{stand:g.stand,angehaengt}),y=v.scrollTop;ordnen(n);v.scrollTop=y;meldung(text)});
+  const v=$('v-geschichte'),setze=(id,angehaengt,text)=>e=>tun(e.target,async()=>{const n=await ablegen(await ruf('POST',`/geschichten/${g.id}/kapitel/${id}`,{stand:g.stand,angehaengt})),y=v.scrollTop;ordnen(n);v.scrollTop=y;meldung(text)});
   v.replaceChildren(kopf('Kapitel ordnen',knopf('Fertig','link',()=>{zeigen(g);v.scrollTop=0})),el('p',{className:'leise',textContent:'Lege Kapitel zusammen, die eigentlich eins sind. Die folgenden rücken in der Zählung auf.'}),
     el('ul',{className:'liste ordnen'},...g.text.flatMap((k,i)=>{const n=g.text[i+1];return[
       el('li',{},el('b',{textContent:kname(k,i)}),...k.teile.flatMap((t,j)=>[j>0&&el('div',{className:'zeile naht'},el('span',{textContent:t.titel||'⁂'}),knopf('Hier trennen','link',setze(t.id,false,'Wieder getrennt.'))),el('p',{textContent:t.anfang.replaceAll('*','')})]).filter(Boolean),
@@ -63,6 +65,6 @@ function bearbeiten(g){
   const band=el('input',{className:'feld',name:'band',type:'number',min:1,max:999,value:g.band??''}),tags=el('input',{className:'feld',name:'tags',value:g.tags.join(', ')}),ok=el('button',{className:'haupt',textContent:'Speichern'});
   const form=el('form',{autocomplete:'off'},el('label',{},'Titel',f('titel',{pflicht:1})),el('div',{className:'zwei'},el('label',{},'Reihe',f('reihe')),el('label',{},'Band',band)),el('label',{},'Tags, mit Komma getrennt',tags),el('label',{},'Klappentext',f('klappentext',{lang:1,max:4000})),
     el('p',{className:'feldname',textContent:'Bewertung'}),sterne,el('p',{className:'feldname',textContent:'Stand'}),auswahl('Stand',[['offen','Unfertig'],['fertig','Fertig']],status,w=>status=w),el('div',{className:'reihe'},knopf('Abbrechen','neben',()=>zeigen(g)),ok));
-  form.onsubmit=e=>{e.preventDefault();const d=form.elements;tun(ok,async()=>{zeigen(await ruf('PATCH',`/geschichten/${g.id}`,{stand:g.stand,titel:d.titel.value,reihe:d.reihe.value,band:band.value?+band.value:null,tags:tags.value.split(',').map(t=>t.trim()).filter(Boolean),klappentext:d.klappentext.value,bewertung:stern,status}));$('v-geschichte').scrollTop=0;meldung('Gespeichert.')})};
+  form.onsubmit=e=>{e.preventDefault();const d=form.elements;tun(ok,async()=>{zeigen(await ablegen(await ruf('PATCH',`/geschichten/${g.id}`,{stand:g.stand,titel:d.titel.value,reihe:d.reihe.value,band:band.value?+band.value:null,tags:tags.value.split(',').map(t=>t.trim()).filter(Boolean),klappentext:d.klappentext.value,bewertung:stern,status})));$('v-geschichte').scrollTop=0;meldung('Gespeichert.')})};
   v.replaceChildren(kopf('Angaben ändern'),form);v.scrollTop=0}
-ansicht('geschichte',async id=>{await profile();const g=await ruf('GET',`/geschichten/${id}`);Z.cur=id;return()=>{zeigen(g);hintergrund('geschichte')}});
+ansicht('geschichte',async id=>{const g=await buch(id);Z.cur=id;return()=>{zeigen(g);hintergrund('geschichte')}});
