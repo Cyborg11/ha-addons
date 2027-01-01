@@ -35,7 +35,7 @@ function faden(g){
   const liste=el('ol',{id:'kapitel'},...g.text.map((k,i)=>{
     const lage=stand>=i+1?'Gelesen':i===hier&&stand>i?`Hier bist du, noch ${minuten(k.worte*(1-stand+i))}`:minuten(k.worte);
     const d=el('details',{open:i===hier||g.kapitel===1},el('summary',{},el('h2',{textContent:kname(k,i)}),el('p',{textContent:lage+(k.fassungen>1?`, ${k.fassungen} Fassungen`:'')})),
-      el('div',{className:'kakt'},el('p',{textContent:k.teile[0].anfang.replaceAll('*','')+(k.teile[0].anfang.length>=160?' …':'')}),el('div',{className:'reihe'},knopf('Lesen','neben',()=>zu('leser',`${g.id}/${k.id}`)))));d.name='kapitel';return el('li',{},d)}),
+      el('div',{className:'kakt'},el('p',{textContent:k.teile[0].anfang.replaceAll('*','')+(k.teile[0].anfang.length>=160?' …':'')}),el('div',{className:'reihe'},knopf('Lesen','neben',()=>zu('leser',`${g.id}/${k.id}`)),k.fassungen>1&&nurNetz(knopf('Fassungen','neben',e=>tun(e.target,()=>verlauf(g,k,i)))))));d.name='kapitel';return el('li',{},d)}),
     el('li',{className:'ende'},el('p',{textContent:g.status==='fertig'?'Hier endet die Geschichte.':'Hier hört die Geschichte bisher auf.'})));
   const bild=document.createElementNS('http://www.w3.org/2000/svg','svg');bild.id='fadenbild';bild.setAttribute('aria-hidden','true');const f=el('div',{className:'faden'},bild,liste);let erst=true;
   new ResizeObserver(()=>{if(f.isConnected&&f.offsetWidth){zeichneFaden(f,bild,liste,g,stand,erst);erst=false}}).observe(liste);return f}
@@ -50,6 +50,18 @@ function zeichneFaden(f,v,liste,g,stand,zuerst){
     s+=`<clipPath id="bis"><rect x="-20" y="${y0-6}" width="100" height="${bis-y0+6}"/></clipPath><g clip-path="url(#bis)"><path d="${d}" stroke="#160a14" stroke-width="9" opacity=".45" transform="translate(2 3)"/><path d="${d}" style="stroke:${c1}" stroke-width="6.5"/><path d="${d}" style="stroke:${c2}" stroke-width="6.5" stroke-dasharray="4 6" stroke-linecap="butt" opacity=".8"/>${g.text.map((c,i)=>stand>i?w(i):'').join('')}</g>`;
     if(teil<1)s+=`<g transform="translate(${x} ${bis}) rotate(8)"><path d="M0-6C4 6 3 26 0 40-3 26-4 6 0-6z" fill="#f2ecf0" stroke="#8d7d8a" stroke-width=".8"/><path d="M0 1v8" stroke="#6d5a69" stroke-width="1.6"/></g>`}
   v.innerHTML=s;const b=v.querySelector('#bis rect');if(zuerst&&b&&!ruhig)b.animate([{height:'0px'},{height:bis-y0+6+'px'}],{duration:900,easing:'cubic-bezier(.3,.1,.2,1)'})}
+
+/* Verlauf eines Kapitels: wer wann was geändert hat, und der Weg zurück. Nur mit Verbindung. */
+const WIE={import:'Importiert',hand:'Bearbeitet',sw:'Von SpicyWriter',ollama:'Von Ollama',korrektur:'Korrigiert'};
+const stellen=l=>l.slice(0,40).flatMap(s=>[[s.alt,'Vorher'],[s.neu,'Danach']].filter(x=>x[0].length).flatMap(([t,w])=>[el('b',{textContent:w}),...t.map(x=>el('q',{},...satz(x==='***'?'⁂':x)))]));
+async function verlauf(g,k,i){
+  const v=$('v-geschichte'),darf=g.meine||g.sichtbarkeit==='schreiben',teile=await Promise.all(k.teile.map(t=>ruf('GET',`/geschichten/${g.id}/kapitel/${t.id}/fassungen`)));
+  const zeit=s=>new Date(s*1000).toLocaleString('de-DE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const eine=(t,f)=>{const ganz=el('details',{},el('summary',{textContent:'Ganzer Text'}));ganz.ontoggle=()=>{if(!ganz.open||ganz.childElementCount>1)return;tun(null,async()=>{const x=await ruf('GET',`/geschichten/${g.id}/kapitel/${t.id}/fassungen/${f.nr}`);ganz.append(el('div',{className:'text',lang:'de'},...x.bloecke.map(b=>b.t==='b'?el('p',{className:'bruch',textContent:'⁂'}):el('p',{},...satz(b.s)))))})};
+    return el('div',{className:'kasten'},el('p',{},el('b',{textContent:f.aktuell?'Diese Fassung liest du':`Fassung ${f.nr}`})),el('p',{className:'leise',textContent:`${WIE[f.herkunft]||f.herkunft} von ${name(f.von)}, ${zeit(f.zeit)}. ${mehrzahl(f.worte,'Wort','Wörter')}.`}),
+      f.stellen.length>0&&el('details',{},el('summary',{textContent:mehrzahl(f.stellen.length,'Stelle geändert','Stellen geändert')}),...stellen(f.stellen)),ganz,
+      darf&&!f.aktuell&&nurNetz(knopf('Zurückholen','neben',e=>tun(e.target,async()=>{await ruf('POST',`/geschichten/${g.id}/kapitel/${t.id}/fassungen/${f.nr}/zurueck`,{stand:g.stand});zeigen(await buch(g.id));v.scrollTop=0;meldung('Zurückgeholt. Die andere Fassung bleibt im Verlauf.')}))))};
+  v.replaceChildren(kopf(kname(k,i),knopf('Fertig','link',()=>{zeigen(g);v.scrollTop=0})),...k.teile.flatMap((t,j)=>[k.teile.length>1&&el('h2',{textContent:t.titel||`Teil ${j+1}`}),...teile[j].map(f=>eine(t,f))]).filter(Boolean));v.scrollTop=0}
 
 /* Zusammenlegen verbindet ein Kapitel mit dem vorigen, der Text bleibt derselbe und lässt sich jederzeit wieder trennen. */
 function ordnen(g){

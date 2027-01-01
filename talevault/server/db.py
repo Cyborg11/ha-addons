@@ -69,6 +69,11 @@ SCHEMA = [
       notiz TEXT NOT NULL DEFAULT '', stelle TEXT NOT NULL DEFAULT '', zeit INTEGER NOT NULL, weg INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (profil_id, geschichte_id, block_id, art));
     """,
+    # 5: Bearbeiten. Die Kennung vergibt das Gerät, damit eine doppelt zugestellte Änderung nur einmal zählt
+    """
+    ALTER TABLE version ADD COLUMN kennung TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX version_kennung ON version(kennung) WHERE kennung<>'';
+    """,
 ]
 KOPIE = "sicherung/bestand.db"  # heißt anders als die laufende Datei, denn Home Assistant schließt nach Dateinamen aus
 

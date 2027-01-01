@@ -67,7 +67,7 @@ export function regalLeeren(){lauf++;clearTimeout(warte);Z.liste=[];treffer=null
 /* Still, solange alles gut ist. Die Abfrage hält das Regal nicht auf. */
 /* Neues vom Pi erscheint von selbst, aber nicht mitten in einer Bewegung oder Suche. */
 beiNeuem(()=>{if(Z.sicht==='regal'&&!$('v-regal').hidden&&!document.body.classList.contains('belegt')&&$('treffer').hidden&&!$('buch').classList.contains('zieht'))zeigeRegal()});
-beiAnzeige(()=>{const t=A.pin?'PIN für den Abgleich':Z.netz?'':'Offline';$('bNetz').hidden=!t;$('bNetz').lastElementChild.textContent=t;if(t)$('bWarn').hidden=true});
+beiAnzeige(()=>{const t=A.pin?'PIN für den Abgleich':A.konflikte?'Zwei Fassungen':Z.netz?'':'Offline';$('bNetz').hidden=!t;$('bNetz').lastElementChild.textContent=t;if(t)$('bWarn').hidden=true});
 async function warnen(){if(!Z.netz)return;try{const s=await ruf('GET','/sicherung'),t=s.uebernommen?'Aus Sicherung zurückgeholt':s.warnung?s.letzte?`Seit ${s.tage} Tagen nicht gesichert`:'Noch nie gesichert':'';$('bWarn').textContent=t;$('bWarn').hidden=!t}catch{}}
 ansicht('regal',async()=>{warnen();try{await auffrischen()}catch(e){if(e?.code!=='netz')throw e}
   const zurueck=Z.vorher==='leser';return()=>{zeigeRegal();if(zurueck)zuklappen()}});

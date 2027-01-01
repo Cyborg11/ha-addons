@@ -242,3 +242,5 @@ button:disabled{opacity:.45;cursor:default}.warn{color:var(--rothell)}
 .zitat{font:16px/1.5 var(--buchschrift);border-radius:12px;background:var(--paper);padding:12px 14px;max-height:9.500em;overflow:auto;overflow-wrap:anywhere}
 #bNetz{display:flex}#bNetz i{background:none;border:2px solid var(--matt);animation:none}
 button:disabled{opacity:.5;cursor:default}.r:disabled{opacity:1}
+#lZettel .schreibfeld{font:18px/1.55 var(--buchschrift);min-height:min(46vh,360px);resize:vertical}#lZettel .hilfe{font-size:14px;color:var(--mute);margin-top:8px}
+.kasten q{user-select:text;-webkit-user-select:text}.kasten .text p{margin-bottom:.8em}

@@ -83,10 +83,10 @@ def vergleichen(con, gid: str, r: dict, genau=False) -> dict:
     return {"kapitel": out, "nur_hier": len(da) - len(weg)}
 
 
-def unterschied(alt, neu) -> list[dict]:
-    """Nur die Absätze, die sich unterscheiden, in Lesereihenfolge."""
-    out = []
-    for art, i1, i2, j1, j2 in SequenceMatcher(None, abdruck(alt), abdruck(neu), autojunk=False).get_opcodes():
+def unterschied(alt, neu, genau=False) -> list[dict]:
+    """Nur die Absätze, die sich unterscheiden, in Lesereihenfolge. genau: auch Anführungszeichen und Kursives zählen."""
+    out, druck = [], (lambda bl: tuple(b.get("s", "***") for b in bl)) if genau else abdruck
+    for art, i1, i2, j1, j2 in SequenceMatcher(None, druck(alt), druck(neu), autojunk=False).get_opcodes():
         if art != "equal":
             out.append({"alt": [b.get("s", "***") for b in alt[i1:i2]], "neu": [b.get("s", "***") for b in neu[j1:j2]]})
     return out

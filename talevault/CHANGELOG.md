@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Text bearbeiten: im Reader lange auf einen Absatz drücken, dann „Text bearbeiten“. Geht auch ohne Netz.
+- Jede Änderung bleibt als Fassung erhalten. „Fassungen“ beim Kapitel zeigt, wer wann was geändert hat, und holt frühere zurück.
+- Ändern beide denselben Absatz, zeigt TaleVault beide Fassungen zur Wahl. Nichts wird still überschrieben.
+- Lesestand und Notizen bleiben nach einer Bearbeitung an ihrer Stelle.
+- Schnelles Tippen während eines Übergangs geht nicht mehr verloren.
+
 ## 0.5.0
 
 - Offline: Die App und alle Geschichten liegen auf dem Handy. Öffnen, PIN, Lesen, Suchen und Notizen gehen ohne Netz. Nach dem Update einmal mit Verbindung öffnen und die PIN eingeben.
